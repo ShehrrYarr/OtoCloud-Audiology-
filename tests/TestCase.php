@@ -15,6 +15,19 @@ abstract class TestCase extends BaseTestCase
 {
     public const PASSWORD = 'Secret#123';
 
+    /**
+     * Switching users like a real sign-in does: Auth::login() stores the new user's password
+     * hash for AuthenticateSession, while actingAs() alone would keep the previous user's.
+     */
+    public function be(\Illuminate\Contracts\Auth\Authenticatable $user, $guard = null)
+    {
+        if ($this->app->bound('session.store')) {
+            $this->app['session.store']->forget('password_hash_'.($guard ?? config('auth.defaults.guard')));
+        }
+
+        return parent::be($user, $guard);
+    }
+
     /** A lab provisioned the real way: lab + its single lab admin. */
     protected function createLab(array $attributes = []): Lab
     {

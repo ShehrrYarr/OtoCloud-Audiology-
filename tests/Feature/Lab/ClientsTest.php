@@ -34,7 +34,7 @@ it('suggests a DDMMYY + counter Person ID for a new client', function () {
 });
 
 it('creates a client with every OtoAccess field and normalised identifiers', function () {
-    Storage::fake('public');
+    Storage::fake('lab_files');
 
     $component = fillClient(Volt::test('pages.lab.clients'), [
         'initials' => 'SA', 'phone' => '062-2881234', 'fax' => '062-2881235', 'address' => 'Circular Road',
@@ -54,7 +54,7 @@ it('creates a client with every OtoAccess field and normalised identifiers', fun
         ->and($patient->with_schedule_today)->toBeTrue()
         ->and($patient->picture_path)->not->toBeNull();
 
-    Storage::disk('public')->assertExists($patient->picture_path);
+    Storage::disk('lab_files')->assertExists($patient->picture_path);
     $component->assertSet('selectedId', $patient->id)->assertSet('form.cnic', '31202-1234567-8');
     $this->assertDatabaseHas('audit_logs', ['action' => 'patient.created', 'subject_id' => $patient->id]);
 });

@@ -94,8 +94,8 @@ it('explains when the PDF service is down', function () {
 });
 
 it('embeds images in the PDF instead of linking them', function () {
-    Illuminate\Support\Facades\Storage::fake('public');
-    Illuminate\Support\Facades\Storage::disk('public')->put('labs/'.$this->lab->id.'/branding/logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+    Illuminate\Support\Facades\Storage::fake('lab_files');
+    Illuminate\Support\Facades\Storage::disk('lab_files')->put('labs/'.$this->lab->id.'/branding/logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
     $this->lab->update(['logo_path' => 'labs/'.$this->lab->id.'/branding/logo.png']);
 
     $html = app(App\Reports\ReportBuilder::class)->html($this->session->fresh(), app(App\Reports\TemplateRepository::class)->find($this->lab->fresh(), 'audiogram'), forPdf: true);
@@ -188,7 +188,7 @@ it('cannot open or delete another lab\'s template', function () {
 });
 
 it('uploads pictures for image blocks into the lab\'s report assets', function () {
-    Illuminate\Support\Facades\Storage::fake('public');
+    Illuminate\Support\Facades\Storage::fake('lab_files');
 
     Volt::test('pages.lab.report-designer')
         ->set('upload', Illuminate\Http\UploadedFile::fake()->image('banner.png'))

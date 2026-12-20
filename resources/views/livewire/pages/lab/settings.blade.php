@@ -137,7 +137,7 @@ new #[Layout('layouts.app')] class extends Component {
         abort_unless($path !== false, 400);
 
         if ($path) {
-            Storage::disk('public')->delete($path);
+            \App\Support\LabFiles::disk()->delete($path);
         }
         $this->writeImagePath($kind === 'stamp' ? 'reports.stamp_path' : $kind.'_path', null);
         $audit->log('lab.image_removed', $lab, ucfirst($kind).' removed');
@@ -161,10 +161,10 @@ new #[Layout('layouts.app')] class extends Component {
         app(\App\Services\StorageQuota::class)->ensureRoom($this->lab, $this->{$property}, $property);
 
         if ($old = $this->imagePath($property)) {
-            Storage::disk('public')->delete($old);
+            \App\Support\LabFiles::disk()->delete($old);
         }
 
-        $path = $this->{$property}->store('labs/'.$this->lab->id.'/branding', 'public');
+        $path = $this->{$property}->store('labs/'.$this->lab->id.'/branding', \App\Support\LabFiles::DISK);
         $this->writeImagePath($target, $path);
         app(\App\Services\StorageQuota::class)->forget($this->lab->id);
         $this->{$property} = null;
@@ -264,7 +264,7 @@ new #[Layout('layouts.app')] class extends Component {
                     <div class="card-body d-flex align-items-center gap-3">
                         <div class="oto-brand-preview">
                             @if ($path)
-                                <img src="{{ Storage::disk('public')->url($path) }}" alt="{{ $label }}">
+                                <img src="{{ \App\Support\LabFiles::url($path) }}" alt="{{ $label }}">
                             @else
                                 <i class="ri-image-line fs-2 text-muted"></i>
                             @endif

@@ -10,14 +10,14 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Plan storage limit (plans.max_storage_mb). Every lab file lives under
- * labs/{id}/ on the public disk, so usage is the size of that folder.
+ * labs/{id}/ on the private lab_files disk, so usage is the size of that folder.
  */
 class StorageQuota
 {
     public function usedBytes(Lab $lab): int
     {
-        return Cache::remember($this->key($lab), now()->addMinutes(10), fn () => collect(Storage::disk('public')->allFiles("labs/{$lab->id}"))
-            ->sum(fn (string $path) => Storage::disk('public')->size($path)));
+        return Cache::remember($this->key($lab), now()->addMinutes(10), fn () => collect(\App\Support\LabFiles::disk()->allFiles("labs/{$lab->id}"))
+            ->sum(fn (string $path) => \App\Support\LabFiles::disk()->size($path)));
     }
 
     public function limitBytes(Lab $lab): ?int

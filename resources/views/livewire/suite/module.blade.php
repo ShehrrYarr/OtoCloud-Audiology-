@@ -93,7 +93,7 @@ new class extends Component {
         $quota->ensureRoom($this->session->lab, array_slice($this->photos[$ear], 0, max(0, $room)), "photos.{$ear}");
 
         foreach (array_slice($this->photos[$ear], 0, max(0, $room)) as $photo) {
-            $existing[] = $photo->store("labs/{$this->session->lab_id}/sessions/{$this->sessionId}/otoscopy", 'public');
+            $existing[] = $photo->store("labs/{$this->session->lab_id}/sessions/{$this->sessionId}/otoscopy", \App\Support\LabFiles::DISK);
         }
 
         if (count($this->photos[$ear]) > $room) {
@@ -111,7 +111,7 @@ new class extends Component {
         $path = $this->data['images'][$ear][$index] ?? null;
         abort_unless($path, 404);
 
-        Storage::disk('public')->delete($path);
+        \App\Support\LabFiles::disk()->delete($path);
         $images = $this->data['images'][$ear];
         array_splice($images, $index, 1);
         $this->data['images'][$ear] = $images;
@@ -121,7 +121,7 @@ new class extends Component {
     public function clear(AuditLogger $audit): void
     {
         foreach ($this->data['images'] ?? [] as $paths) {
-            Storage::disk('public')->delete($paths);
+            \App\Support\LabFiles::disk()->delete($paths);
         }
 
         if ($record = $this->record()) {
@@ -370,7 +370,7 @@ new class extends Component {
                                 <div class="d-flex flex-wrap gap-2">
                                     @foreach ($data['images'][$ear] ?? [] as $i => $path)
                                         <div class="oto-otoscopy-thumb" wire:key="img-{{ $ear }}-{{ $i }}-{{ md5($path) }}">
-                                            <img src="{{ Storage::disk('public')->url($path) }}" alt="{{ $earLabel }} ear capture {{ $i + 1 }}">
+                                            <img src="{{ \App\Support\LabFiles::url($path) }}" alt="{{ $earLabel }} ear capture {{ $i + 1 }}">
                                             <button type="button" class="btn btn-sm btn-danger" wire:click="removeImage('{{ $ear }}', {{ $i }})" title="Remove picture"><i class="ri-close-line"></i></button>
                                         </div>
                                     @endforeach

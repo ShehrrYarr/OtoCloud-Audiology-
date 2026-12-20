@@ -35,7 +35,7 @@ it('rejects an unknown default template', function () {
 });
 
 it('uploads and removes the logo, signature and stamp', function () {
-    Storage::fake('public');
+    Storage::fake('lab_files');
 
     $page = Volt::test('pages.lab.settings')
         ->set('logo', UploadedFile::fake()->image('logo.png'))
@@ -44,15 +44,15 @@ it('uploads and removes the logo, signature and stamp', function () {
         ->assertHasNoErrors();
 
     $lab = $this->lab->fresh();
-    Storage::disk('public')->assertExists([$lab->logo_path, $lab->signature_path, $lab->setting('reports.stamp_path')]);
+    Storage::disk('lab_files')->assertExists([$lab->logo_path, $lab->signature_path, $lab->setting('reports.stamp_path')]);
 
     $page->call('removeImage', 'stamp');
-    Storage::disk('public')->assertMissing($lab->setting('reports.stamp_path'));
+    Storage::disk('lab_files')->assertMissing($lab->setting('reports.stamp_path'));
     expect($this->lab->fresh()->setting('reports.stamp_path'))->toBeNull();
 });
 
 it('refuses a non-image logo', function () {
-    Storage::fake('public');
+    Storage::fake('lab_files');
 
     Volt::test('pages.lab.settings')->set('logo', UploadedFile::fake()->create('logo.exe', 5))->assertHasErrors('logo');
 });

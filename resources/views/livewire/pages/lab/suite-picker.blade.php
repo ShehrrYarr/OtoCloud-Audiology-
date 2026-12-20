@@ -42,11 +42,10 @@ new #[Layout('layouts.app')] class extends Component {
         $term = trim($this->search);
 
         return Patient::query()
-            ->withMax('audiologySessions', 'session_datetime')
             ->when($term !== '', fn ($q) => $q->where(fn ($q) => $q->where('first_name', 'like', "%{$term}%")
                 ->orWhere('last_name', 'like', "%{$term}%")->orWhere('person_id', 'like', "%{$term}%")))
             ->orderByDesc('with_schedule_today')
-            ->orderByDesc('audiology_sessions_max_session_datetime')
+            ->orderByDesc('last_session_at')
             ->orderByDesc('id')
             ->limit(24)
             ->get();
@@ -77,8 +76,8 @@ new #[Layout('layouts.app')] class extends Component {
                         <span class="d-block fs-12 text-muted">{{ $patient->person_id }} · {{ $patient->city ?? '—' }}</span>
                     </span>
                     <span class="fs-12 text-muted text-end">
-                        @if ($patient->audiology_sessions_max_session_datetime)
-                            Last session {{ \Illuminate\Support\Carbon::parse($patient->audiology_sessions_max_session_datetime)->format('d M Y') }}
+                        @if ($patient->last_session_at)
+                            Last session {{ $patient->last_session_at->format('d M Y') }}
                         @else
                             No sessions
                         @endif

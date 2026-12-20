@@ -26,5 +26,13 @@ class AppServiceProvider extends ServiceProvider
         Password::defaults(fn () => Password::min(8)->letters()->numbers());
 
         Gate::policy(Patient::class, PatientPolicy::class);
+
+        // Livewire's update requests (every click and autosave on a page) go to /livewire/update,
+        // not the page's route. Re-run the page's role and lab checks there too, so a suspended
+        // lab or a changed role stops working at once instead of at the next page load.
+        \Livewire\Livewire::addPersistentMiddleware([
+            \App\Http\Middleware\EnsureRole::class,
+            \App\Http\Middleware\EnsureLabIsActive::class,
+        ]);
     }
 }

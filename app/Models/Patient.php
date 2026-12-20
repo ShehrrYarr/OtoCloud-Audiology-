@@ -31,6 +31,7 @@ class Patient extends Model
             'birth_date' => 'date',
             'gender' => Gender::class,
             'with_schedule_today' => 'boolean',
+            'last_session_at' => 'datetime',
         ];
     }
 
@@ -43,6 +44,19 @@ class Patient extends Model
             $patient->phone = $patient->phone ? Identifiers::normalizePhone($patient->phone) : null;
             $patient->fax = $patient->fax ? Identifiers::normalizePhone($patient->fax) : null;
         });
+    }
+
+    /**
+     * Recompute the stored latest-session date (all clients, or one). Maintained by
+     * AudiologySession on save/delete; bulk imports call this afterwards.
+     */
+    public static function refreshLastSessionAt(?int $patientId = null): void
+    {
+        \Illuminate\Support\Facades\DB::table('patients')
+            ->when($patientId, fn ($q) => $q->where('id', $patientId))
+            ->update(['last_session_at' => \Illuminate\Support\Facades\DB::raw(
+                '(select max(session_datetime) from audiology_sessions where audiology_sessions.patient_id = patients.id)'
+            )]);
     }
 
     public function user(): BelongsTo
@@ -97,6 +111,6 @@ class Patient extends Model
 
     public function pictureUrl(): ?string
     {
-        return $this->picture_path ? Storage::disk('public')->url($this->picture_path) : null;
+        return $this->picture_path ? \App\Support\LabFiles::url($this->picture_path) : null;
     }
 }

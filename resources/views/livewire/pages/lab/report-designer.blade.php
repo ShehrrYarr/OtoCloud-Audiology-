@@ -42,11 +42,11 @@ new #[PageLayout('layouts.app')] class extends Component {
         }
 
         if (! $this->previewSessionId || ! AudiologySession::whereKey($this->previewSessionId)->exists()) {
-            $this->previewSessionId = AudiologySession::query()
-                ->withCount('audiogramPoints')
-                ->orderByDesc('audiogram_points_count')
-                ->orderByDesc('session_datetime')
-                ->value('id');
+            // The most recent session that has an audiogram. Two indexed lookups: MySQL turns a
+            // whereHas() here into a scan of every audiogram point in the lab (~1 s for busy labs).
+            $recent = AudiologySession::query()->latest('session_datetime')->limit(50)->pluck('id');
+            $withPoints = \App\Models\AudiogramPoint::query()->whereIn('audiology_session_id', $recent)->distinct()->pluck('audiology_session_id');
+            $this->previewSessionId = $recent->first(fn ($id) => $withPoints->contains($id)) ?? $recent->first();
         }
     }
 
@@ -177,7 +177,7 @@ new #[PageLayout('layouts.app')] class extends Component {
         $this->validate(['upload' => ['image', 'max:4096']], [], ['upload' => 'picture']);
         $quota = app(\App\Services\StorageQuota::class);
         $quota->ensureRoom(auth()->user()->lab, $this->upload, 'upload');
-        $path = $this->upload->store('labs/'.auth()->user()->lab_id.'/report-assets', 'public');
+        $path = $this->upload->store('labs/'.auth()->user()->lab_id.'/report-assets', \App\Support\LabFiles::DISK);
         $quota->forget(auth()->user()->lab_id);
         $this->upload = null;
         $this->dispatch('designer-image', path: $path);

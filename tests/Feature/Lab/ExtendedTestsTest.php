@@ -73,7 +73,7 @@ it('clears a test', function () {
 });
 
 it('uploads and removes video otoscopy pictures', function () {
-    Storage::fake('public');
+    Storage::fake('lab_files');
 
     $component = Volt::test('suite.module', ['session' => $this->session, 'module' => 'video_otoscopy'])
         ->set('photos.right', [UploadedFile::fake()->image('r1.jpg'), UploadedFile::fake()->image('r2.jpg')])
@@ -81,16 +81,16 @@ it('uploads and removes video otoscopy pictures', function () {
 
     $paths = DiagnosticModuleData::sole()->payload_json['images']['right'];
     expect($paths)->toHaveCount(2);
-    Storage::disk('public')->assertExists($paths);
+    Storage::disk('lab_files')->assertExists($paths);
     expect($paths[0])->toStartWith("labs/{$this->lab->id}/sessions/{$this->session->id}/otoscopy/");
 
     $component->call('removeImage', 'right', 0);
-    Storage::disk('public')->assertMissing($paths[0]);
+    Storage::disk('lab_files')->assertMissing($paths[0]);
     expect(DiagnosticModuleData::sole()->payload_json['images']['right'])->toBe([$paths[1]]);
 });
 
 it('refuses non-images as otoscopy pictures', function () {
-    Storage::fake('public');
+    Storage::fake('lab_files');
 
     Volt::test('suite.module', ['session' => $this->session, 'module' => 'video_otoscopy'])
         ->set('photos.left', [UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')])

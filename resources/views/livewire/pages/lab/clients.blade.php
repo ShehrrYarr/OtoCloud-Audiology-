@@ -184,10 +184,13 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
         $patient = $this->selected;
         abort_unless($patient, 404);
         $this->authorize('delete', $patient);
+        if ($this->keepsDemoWorking($patient)) {
+            return;
+        }
 
         $portal->revoke($patient);
         if ($patient->picture_path) {
-            Storage::disk('public')->delete($patient->picture_path);
+            \App\Support\LabFiles::disk()->delete($patient->picture_path);
         }
 
         $audit->log('patient.deleted', $patient, 'Client deleted: '.$patient->full_name, ['person_id' => $patient->person_id]);
@@ -240,6 +243,9 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
     public function revokePortal(PortalAccountManager $portal): void
     {
         $this->authorize('manageCredentials', $this->selected);
+        if ($this->keepsDemoWorking($this->selected)) {
+            return;
+        }
         $portal->revoke($this->selected);
 
         unset($this->selected);
@@ -247,9 +253,24 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
         $this->dispatch('toast', message: 'Portal access removed.', type: 'secondary');
     }
 
+    /**
+     * In the shared demo lab, the patient behind "Try the patient portal" must survive
+     * visitors, or the customer demo breaks for everyone until the nightly reset.
+     */
+    private function keepsDemoWorking(Patient $patient): bool
+    {
+        if (! auth()->user()->lab?->is_demo || ! $patient->user?->is_demo) {
+            return false;
+        }
+
+        $this->dispatch('toast', message: 'This client powers the patient-portal demo, so it can\'t be deleted or lose portal access here. Try another client.', type: 'warning');
+
+        return true;
+    }
+
     private function storePicture(Patient $patient): void
     {
-        $disk = Storage::disk('public');
+        $disk = \App\Support\LabFiles::disk();
 
         if (($this->picture || $this->removePicture) && $patient->picture_path) {
             $disk->delete($patient->picture_path);
@@ -259,9 +280,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
         if ($this->picture) {
             $path = $this->picture->storeAs(
                 "labs/{$patient->lab_id}/patients",
-                $patient->id.'-'.Str::random(8).'.'.$this->picture->extension(),
-                'public'
-            );
+                $patient->id.'-'.Str::random(8).'.'.$this->picture->extension(), \App\Support\LabFiles::DISK);
             $patient->update(['picture_path' => $path]);
         }
 

@@ -37,7 +37,7 @@ class extends Component {
             ->whereIn('id', $pending['ids'])
             ->where('role', Role::Customer->value)
             ->get()
-            ->filter(fn (User $user) => $user->lab?->is_active)
+            ->filter(fn (User $user) => (bool) $user->lab?->hasAccess())
             ->values();
     }
 

@@ -16,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Written by the browser (layout switch), read by the server: not encrypted.
         $middleware->encryptCookies(except: [\App\Support\LabLayout::COOKIE]);
+        $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
+        // A password change or reset signs that account out everywhere else.
+        $middleware->authenticateSessions();
         $middleware->alias([
             'role' => EnsureRole::class,
             'lab.active' => EnsureLabIsActive::class,

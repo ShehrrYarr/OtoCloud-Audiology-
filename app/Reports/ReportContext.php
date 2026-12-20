@@ -70,17 +70,17 @@ final class ReportContext
     /** URL for the browser, or a data: URI when the HTML is rendered to PDF. */
     public function asset(?string $path): ?string
     {
-        if (! $path || ! Storage::disk('public')->exists($path)) {
+        if (! $path || ! \App\Support\LabFiles::disk()->exists($path)) {
             return null;
         }
 
         if (! $this->embedAssets) {
-            return Storage::disk('public')->url($path);
+            return \App\Support\LabFiles::url($path);
         }
 
-        $mime = Storage::disk('public')->mimeType($path) ?: 'image/png';
+        $mime = \App\Support\LabFiles::disk()->mimeType($path) ?: 'image/png';
 
-        return 'data:'.$mime.';base64,'.base64_encode(Storage::disk('public')->get($path));
+        return 'data:'.$mime.';base64,'.base64_encode(\App\Support\LabFiles::disk()->get($path));
     }
 
     public function setting(string $key, mixed $default = null): mixed

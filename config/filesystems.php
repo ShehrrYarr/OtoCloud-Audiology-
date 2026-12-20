@@ -38,6 +38,17 @@ return [
             'report' => false,
         ],
 
+        // Everything a lab uploads (patient pictures, otoscopy images, logo, signature,
+        // report images) under labs/{id}/. Private: served only by LabFileController,
+        // which checks who is asking. Never symlinked into public/.
+        'lab_files' => [
+            'driver' => 'local',
+            'root' => storage_path('app/lab-files'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

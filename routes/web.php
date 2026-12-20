@@ -82,4 +82,12 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('ops')->name('ops.')->gr
     Route::post('/labs/{lab}/impersonate', [ImpersonationController::class, 'start'])->name('impersonate');
 });
 
+/*
+| Uploaded lab files (private disk; LabFileController decides who may see each one)
+*/
+Route::get('/files/{path}', \App\Http\Controllers\LabFileController::class)
+    ->where('path', 'labs/.+')
+    ->middleware(['auth', 'lab.active'])
+    ->name('lab-files.show');
+
 Route::post('/impersonation/stop', [ImpersonationController::class, 'stop'])->middleware('auth')->name('impersonation.stop');

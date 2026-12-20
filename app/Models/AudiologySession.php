@@ -30,6 +30,17 @@ class AudiologySession extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Keep patients.last_session_at (used to sort client lists) in step.
+        static::saved(function (AudiologySession $session) {
+            if ($session->wasRecentlyCreated || $session->wasChanged('session_datetime')) {
+                Patient::refreshLastSessionAt($session->patient_id);
+            }
+        });
+        static::deleted(fn (AudiologySession $session) => Patient::refreshLastSessionAt($session->patient_id));
+    }
+
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class);

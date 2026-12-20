@@ -41,18 +41,18 @@ it('keeps a plan that labs still use', function () {
 });
 
 it('enforces the plan storage limit on uploads', function () {
-    Storage::fake('public');
+    Storage::fake('lab_files');
     $plan = Plan::create(['name' => 'Tiny', 'slug' => 'tiny', 'max_storage_mb' => 1]);
     $lab = $this->createLab(['code' => 'HLC']);
     $lab->update(['plan_id' => $plan->id]);
-    Storage::disk('public')->put("labs/{$lab->id}/branding/big.bin", str_repeat('x', 1024 * 1024 - 1000));
+    Storage::disk('lab_files')->put("labs/{$lab->id}/branding/big.bin", str_repeat('x', 1024 * 1024 - 1000));
 
     $this->actingAs($this->adminOf($lab));
     Volt::test('pages.lab.settings')
         ->set('logo', UploadedFile::fake()->image('logo.png')->size(20))
         ->assertHasErrors('logo');
 
-    Storage::disk('public')->delete("labs/{$lab->id}/branding/big.bin");
+    Storage::disk('lab_files')->delete("labs/{$lab->id}/branding/big.bin");
     app(StorageQuota::class)->forget($lab);
     Volt::test('pages.lab.settings')->set('logo', UploadedFile::fake()->image('logo.png')->size(20))->assertHasNoErrors();
 });

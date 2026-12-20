@@ -59,11 +59,10 @@ new #[Layout('layouts.app')] class extends Component {
         $term = trim($this->search);
 
         return Patient::query()
-            ->withMax('audiologySessions', 'session_datetime')
-            ->has('audiologySessions')
+            ->whereNotNull('last_session_at')
             ->when($term !== '', fn ($q) => $q->where(fn ($q) => $q->where('first_name', 'like', "%{$term}%")
                 ->orWhere('last_name', 'like', "%{$term}%")->orWhere('person_id', 'like', "%{$term}%")))
-            ->orderByDesc('audiology_sessions_max_session_datetime')
+            ->orderByDesc('last_session_at')
             ->limit(12)
             ->get();
     }
@@ -146,7 +145,7 @@ new #[Layout('layouts.app')] class extends Component {
                         <button type="button" wire:key="cl-{{ $c->id }}" wire:click="chooseClient({{ $c->id }})"
                                 @class(['list-group-item list-group-item-action py-2', 'active' => $c->id === $clientId])>
                             <span class="d-block fw-medium">{{ $c->full_name }}</span>
-                            <span @class(['d-block fs-12', 'text-white-50' => $c->id === $clientId, 'text-muted' => $c->id !== $clientId])>{{ $c->person_id }} · last {{ \Illuminate\Support\Carbon::parse($c->audiology_sessions_max_session_datetime)->format('d M Y') }}</span>
+                            <span @class(['d-block fs-12', 'text-white-50' => $c->id === $clientId, 'text-muted' => $c->id !== $clientId])>{{ $c->person_id }} · last {{ $c->last_session_at->format('d M Y') }}</span>
                         </button>
                     @empty
                         <div class="list-group-item text-muted fs-13">No clients with sessions found.</div>

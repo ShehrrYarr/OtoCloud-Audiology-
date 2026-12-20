@@ -256,7 +256,7 @@ new #[Layout('layouts.app')] class extends Component {
 
         $audit->log('lab.deleted', null, "Lab {$lab->name} ({$lab->code}) deleted with all of its data", ['lab_id' => $lab->id]);
         $lab->delete();
-        \Illuminate\Support\Facades\Storage::disk('public')->deleteDirectory("labs/{$lab->id}");
+        \App\Support\LabFiles::disk()->deleteDirectory("labs/{$lab->id}");
 
         $this->deleteLabId = null;
         $this->dispatch('close-modal', name: 'delete-lab');
