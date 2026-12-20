@@ -156,7 +156,7 @@ new #[Layout('layouts.app')] class extends Component {
                                 <tr wire:key="act-{{ $log->id }}">
                                     <td class="text-nowrap text-muted fs-13">{{ $log->created_at->format('d M H:i') }}</td>
                                     <td><code class="fs-12">{{ $log->action }}</code></td>
-                                    <td>
+                                    <td class="oto-cell-wrap">
                                         {{ $log->description }}
                                         @if ($log->impersonator)
                                             <span class="badge bg-info-subtle text-info ms-1" title="Done by {{ $log->impersonator->name }} while signed in as the lab admin">support</span>

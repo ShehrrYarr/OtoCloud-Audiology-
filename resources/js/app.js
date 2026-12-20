@@ -3,8 +3,13 @@ import datePicker from './components/date-picker';
 import confirmAction from './components/confirm';
 import audiometer from './components/audiometer';
 import reportDesigner from './components/report-designer';
+import { initBusy, withConfirmTracking } from './ux/busy';
+import { initDownloads } from './ux/downloads';
+import { initSaveStatus } from './ux/save-status';
+import { initConnection } from './ux/connection';
+import { initTransitions } from './ux/transitions';
 
-window.otoConfirm = confirmAction;
+window.otoConfirm = withConfirmTracking(confirmAction);
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('datePicker', datePicker);
@@ -13,3 +18,8 @@ document.addEventListener('alpine:init', () => {
 });
 
 bootHeroziShell();
+initBusy();
+initDownloads();
+initSaveStatus();
+initConnection();
+initTransitions();

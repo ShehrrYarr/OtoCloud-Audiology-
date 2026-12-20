@@ -192,13 +192,18 @@ new #[PageLayout('layouts.app')] class extends Component {
 <div class="oto-designer">
     <x-page-header title="Report designer" subtitle="Drag blocks onto the page, then resize and arrange them. Changes apply to printed reports and PDFs." />
 
+    <div class="alert alert-info d-flex gap-2 align-items-start d-md-none" role="note">
+        <i class="ri-computer-line fs-18 lh-1"></i>
+        <div class="fs-13">The designer is <strong>view-only on phones</strong>. Open OtoCloud on a tablet or computer to edit templates.</div>
+    </div>
+
     <div class="row g-4">
         {{-- Templates --}}
         <div class="col-xxl-2 col-xl-3">
             <div class="card mb-0">
                 <div class="card-header d-flex justify-content-between align-items-center py-3">
                     <h6 class="mb-0 fw-semibold">Templates</h6>
-                    <button type="button" class="btn btn-sm btn-primary" wire:click="newTemplate" title="New blank template"><i class="ri-add-line"></i></button>
+                    <button type="button" class="btn btn-sm btn-primary" data-edit-only wire:click="newTemplate" title="New blank template"><i class="ri-add-line"></i></button>
                 </div>
                 @foreach (['Built-in' => $this->templates->where('builtin', true), 'My templates' => $this->templates->where('builtin', false)] as $heading => $list)
                     <div class="px-3 pt-3 pb-1 fs-11 text-uppercase text-muted fw-semibold">{{ $heading }}</div>
@@ -220,7 +225,7 @@ new #[PageLayout('layouts.app')] class extends Component {
                         @endforelse
                     </div>
                 @endforeach
-                <div class="card-body border-top d-grid gap-2">
+                <div class="card-body border-top d-grid gap-2" data-edit-only>
                     <button type="button" class="btn btn-sm btn-light" wire:click="duplicate('{{ $templateKey }}')"><i class="ri-file-copy-line me-1"></i>Duplicate this template</button>
                     @unless ($current['default'])
                         <button type="button" class="btn btn-sm btn-light" wire:click="setDefault('{{ $templateKey }}')"><i class="ri-checkbox-circle-line me-1"></i>Use by default</button>
@@ -257,8 +262,8 @@ new #[PageLayout('layouts.app')] class extends Component {
                         </template>
                         <span class="text-warning fs-12" x-show="dirty" x-cloak><i class="ri-edit-circle-line"></i> Unsaved</span>
 
-                        <div class="vr mx-1"></div>
-                        <div class="btn-group btn-group-sm">
+                        <div class="vr mx-1" data-edit-only></div>
+                        <div class="btn-group btn-group-sm" data-edit-only>
                             <button type="button" class="btn btn-light" x-on:click="undo()" :disabled="!history.length" title="Undo (Ctrl+Z)"><i class="ri-arrow-go-back-line"></i></button>
                             <button type="button" class="btn btn-light" x-on:click="redo()" :disabled="!future.length" title="Redo (Ctrl+Y)"><i class="ri-arrow-go-forward-line"></i></button>
                         </div>
@@ -267,14 +272,14 @@ new #[PageLayout('layouts.app')] class extends Component {
                             <button type="button" class="btn btn-light" x-on:click="fit()" title="Fit to width"><span x-text="Math.round(zoom * 100) + '%'"></span></button>
                             <button type="button" class="btn btn-light" x-on:click="setZoom(0.1)" title="Zoom in"><i class="ri-zoom-in-line"></i></button>
                         </div>
-                        <select class="form-select form-select-sm w-auto" x-model.number="snap" title="Snap to grid">
+                        <select class="form-select form-select-sm w-auto" data-edit-only x-model.number="snap" title="Snap to grid">
                             <option value="0">No snap</option>
                             <option value="1">Snap 1 mm</option>
                             <option value="2.5">Snap 2.5 mm</option>
                             <option value="5">Snap 5 mm</option>
                         </select>
-                        <button type="button" class="btn btn-sm" :class="showGrid ? 'btn-secondary' : 'btn-light'" x-on:click="showGrid = !showGrid" title="Show grid"><i class="ri-grid-line"></i></button>
-                        <button type="button" class="btn btn-sm btn-light" x-on:click="toggleOrientation()" :disabled="readOnly" title="Portrait / landscape">
+                        <button type="button" class="btn btn-sm" data-edit-only :class="showGrid ? 'btn-secondary' : 'btn-light'" x-on:click="showGrid = !showGrid" title="Show grid"><i class="ri-grid-line"></i></button>
+                        <button type="button" class="btn btn-sm btn-light" data-edit-only x-on:click="toggleOrientation()" :disabled="readOnly" title="Portrait / landscape">
                             <i class="ri-file-paper-2-line" :class="layout.orientation === 'landscape' && 'rotate-90'"></i>
                         </button>
 
@@ -290,7 +295,7 @@ new #[PageLayout('layouts.app')] class extends Component {
                                 <a class="btn btn-sm btn-light" target="_blank" rel="noopener" title="Print preview of the saved template"
                                    href="{{ route('lab.reports.preview', [$previewSessionId, 'template' => $templateKey]) }}"><i class="ri-printer-line"></i></a>
                             @endif
-                            <template x-if="!readOnly">
+                            <template x-if="!locked">
                                 <div class="btn-group btn-group-sm">
                                     <button type="button" class="btn btn-primary" x-on:click="save()" :disabled="saving" title="Save (Ctrl+S)">
                                         <span x-show="saving" class="spinner-border spinner-border-sm me-1"></span>Save
@@ -299,7 +304,7 @@ new #[PageLayout('layouts.app')] class extends Component {
                                 </div>
                             </template>
                             <template x-if="readOnly">
-                                <button type="button" class="btn btn-sm btn-primary" x-on:click="$wire.duplicate(@js($templateKey))"><i class="ri-file-copy-line me-1"></i>Duplicate to edit</button>
+                                <button type="button" class="btn btn-sm btn-primary" data-edit-only x-on:click="$wire.duplicate(@js($templateKey))"><i class="ri-file-copy-line me-1"></i>Duplicate to edit</button>
                             </template>
                         </div>
                     </div>
@@ -326,7 +331,7 @@ new #[PageLayout('layouts.app')] class extends Component {
                                              x-on:pointerdown="startMove($event, block)">
                                             <div class="oto-designer-content" x-html="html[block.id] ?? `<div class='r-placeholder'>${label(block)}</div>`"></div>
                                             <span class="oto-designer-tag" x-text="label(block)"></span>
-                                            <template x-if="selectedId === block.id && !readOnly">
+                                            <template x-if="selectedId === block.id && !locked">
                                                 <div>
                                                     <template x-for="h in ['n','s','e','w','ne','nw','se','sw']" :key="h">
                                                         <span class="oto-designer-handle" :class="'h-' + h" x-on:pointerdown="startResize($event, block, h)"></span>
@@ -344,16 +349,16 @@ new #[PageLayout('layouts.app')] class extends Component {
                             <template x-for="(p, i) in layout.pages" :key="i">
                                 <div class="btn-group btn-group-sm">
                                     <button type="button" class="btn" :class="i === pageIndex ? 'btn-primary' : 'btn-light'" x-on:click="goToPage(i)" x-text="'Page ' + (i + 1)"></button>
-                                    <button type="button" class="btn btn-light text-danger" x-show="!readOnly && layout.pages.length > 1" x-on:click="removePage(i)" title="Delete page"><i class="ri-close-line"></i></button>
+                                    <button type="button" class="btn btn-light text-danger" x-show="!locked && layout.pages.length > 1" x-on:click="removePage(i)" title="Delete page"><i class="ri-close-line"></i></button>
                                 </div>
                             </template>
-                            <button type="button" class="btn btn-sm btn-light" x-on:click="addPage()" x-show="!readOnly && layout.pages.length < 6"><i class="ri-add-line me-1"></i>Page</button>
-                            <span class="ms-auto text-muted fs-12">Drag to move · handles resize · arrows nudge (Shift = 5 mm) · Del removes · Ctrl+D duplicates</span>
+                            <button type="button" class="btn btn-sm btn-light" x-on:click="addPage()" x-show="!locked && layout.pages.length < 6"><i class="ri-add-line me-1"></i>Page</button>
+                            <span class="ms-auto text-muted fs-12" data-edit-only>Drag to move · handles resize · arrows nudge (Shift = 5 mm) · Del removes · Ctrl+D duplicates</span>
                         </div>
                     </div>
 
                     {{-- Palette + properties --}}
-                    <div class="col-lg-4 col-xxl-3">
+                    <div class="col-lg-4 col-xxl-3" data-edit-only>
                         {{-- Properties of the selected block --}}
                         <template x-if="selected">
                             <div class="card mb-3 oto-designer-props">

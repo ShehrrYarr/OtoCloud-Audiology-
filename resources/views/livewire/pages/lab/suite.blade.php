@@ -184,7 +184,7 @@ new #[Layout('layouts.app')] class extends Component {
         {{-- Left panel: Protocols and sessions --}}
         <div class="col-xxl-2 col-xl-3">
             <div class="card oto-suite-panel mb-4">
-                <div class="card-header py-3"><h6 class="mb-0 fw-semibold">Protocols and sessions</h6></div>
+                <div class="card-header py-3 d-flex align-items-center gap-2"><h6 class="mb-0 fw-semibold me-auto">Protocols and sessions</h6><span class="oto-save-status" data-save-status wire:ignore data-save-ignore="switchSession,newSession,deleteSession"></span></div>
                 <div class="card-body">
                     @if ($sessionId)
                         <label class="form-label fs-12 text-muted mb-1" for="protocol_name">Protocol</label>
@@ -263,7 +263,7 @@ new #[Layout('layouts.app')] class extends Component {
 
         {{-- Test area + vertical AUD / IMP tabs --}}
         <div class="col-xxl-10 col-xl-9">
-            <div class="d-flex gap-3 align-items-start">
+            <div class="d-flex gap-3 align-items-start oto-suite-area">
                 <div class="flex-grow-1 min-w-0">
                     @if (! $sessionId)
                         <div class="card mb-0">

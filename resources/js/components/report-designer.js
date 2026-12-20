@@ -13,12 +13,15 @@ const HISTORY_LIMIT = 60;
 const uid = () => 'b' + Math.random().toString(36).slice(2, 10);
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const round = (value) => Math.round(value * 10) / 10;
+const PHONE_QUERY = '(max-width: 767.98px)';
 
 export default function reportDesigner(config) {
     return {
         layout: clone(config.layout),
         catalog: config.catalog,
         readOnly: config.readOnly,
+        // Phones get a view-only designer: dragging blocks with a finger on a 360px screen isn't workable.
+        phone: window.matchMedia(PHONE_QUERY).matches,
         name: config.name,
         description: config.description ?? '',
         pageIndex: 0,
@@ -47,7 +50,11 @@ export default function reportDesigner(config) {
             this.onKey = (event) => this.keydown(event);
             window.addEventListener('keydown', this.onKey);
 
-            this.onResize = () => this.fit();
+            this.onResize = () => {
+                this.phone = window.matchMedia(PHONE_QUERY).matches;
+                if (this.phone) this.selectedId = null;
+                this.fit();
+            };
             window.addEventListener('resize', this.onResize);
 
             this.onBeforeUnload = (event) => {
@@ -92,6 +99,11 @@ export default function reportDesigner(config) {
             return this.page?.blocks.find((b) => b.id === this.selectedId) ?? null;
         },
 
+        /** No edits: a built-in template, or a phone. */
+        get locked() {
+            return this.readOnly || this.phone;
+        },
+
         get scale() {
             return PX_PER_MM * this.zoom;
         },
@@ -100,7 +112,9 @@ export default function reportDesigner(config) {
             const viewport = this.$refs.viewport;
             if (!viewport) return;
             const [pw] = this.pageSize;
-            this.zoom = Math.max(0.4, Math.min(1.6, round((viewport.clientWidth - 48) / (pw * PX_PER_MM))));
+            const gutter = this.phone ? 16 : 48;
+            const fitted = (viewport.clientWidth - gutter) / (pw * PX_PER_MM);
+            this.zoom = Math.max(this.phone ? 0.2 : 0.4, Math.min(1.6, this.phone ? Math.floor(fitted * 100) / 100 : round(fitted)));
         },
 
         setZoom(delta) {
@@ -160,7 +174,7 @@ export default function reportDesigner(config) {
         },
 
         addBlock(type, x = null, y = null) {
-            if (this.readOnly || !this.catalog[type]) return;
+            if (this.locked || !this.catalog[type]) return;
             const [pw, ph] = this.pageSize;
             const def = this.catalog[type];
             const w = Math.min(def.w, pw - 2 * MARGIN);
@@ -191,14 +205,14 @@ export default function reportDesigner(config) {
         },
 
         remove() {
-            if (this.readOnly || !this.selected) return;
+            if (this.locked || !this.selected) return;
             this.remember();
             this.page.blocks = this.page.blocks.filter((b) => b.id !== this.selectedId);
             this.selectedId = null;
         },
 
         duplicate() {
-            if (this.readOnly || !this.selected) return;
+            if (this.locked || !this.selected) return;
             this.remember();
             const source = this.selected;
             const copy = { ...clone(source), id: uid() };
@@ -211,7 +225,7 @@ export default function reportDesigner(config) {
         },
 
         reorder(direction) {
-            if (this.readOnly || !this.selected) return;
+            if (this.locked || !this.selected) return;
             const blocks = this.page.blocks;
             const index = blocks.findIndex((b) => b.id === this.selectedId);
             const target = direction === 'front' ? blocks.length - 1 : direction === 'back' ? 0 : index + (direction === 'forward' ? 1 : -1);
@@ -223,7 +237,7 @@ export default function reportDesigner(config) {
 
         align(where) {
             const b = this.selected;
-            if (this.readOnly || !b) return;
+            if (this.locked || !b) return;
             const [pw, ph] = this.pageSize;
             this.remember();
             switch (where) {
@@ -239,7 +253,7 @@ export default function reportDesigner(config) {
 
         setGeometry(key, value) {
             const b = this.selected;
-            if (this.readOnly || !b || value === '' || isNaN(Number(value))) return;
+            if (this.locked || !b || value === '' || isNaN(Number(value))) return;
             const [pw, ph] = this.pageSize;
             this.remember();
             const v = round(Number(value));
@@ -252,7 +266,7 @@ export default function reportDesigner(config) {
 
         nudge(dx, dy) {
             const b = this.selected;
-            if (this.readOnly || !b) return;
+            if (this.locked || !b) return;
             this.remember();
             b.x = this.clampX(b.x + dx, b.w);
             b.y = this.clampY(b.y + dy, b.h);
@@ -270,7 +284,7 @@ export default function reportDesigner(config) {
          */
         setOption(key, value) {
             const b = this.selected;
-            if (this.readOnly || !b) return;
+            if (this.locked || !b) return;
             if (!this.pending) {
                 this.remember();
                 this.pending = true;
@@ -291,7 +305,7 @@ export default function reportDesigner(config) {
 
         toggleCheck(key, value) {
             const b = this.selected;
-            if (this.readOnly || !b) return;
+            if (this.locked || !b) return;
             this.remember();
             const list = Array.isArray(b.options[key]) ? [...b.options[key]] : [];
             const i = list.indexOf(value);
@@ -316,14 +330,14 @@ export default function reportDesigner(config) {
         },
 
         addPage() {
-            if (this.readOnly || this.layout.pages.length >= 6) return;
+            if (this.locked || this.layout.pages.length >= 6) return;
             this.remember();
             this.layout.pages.push({ blocks: [] });
             this.goToPage(this.layout.pages.length - 1);
         },
 
         removePage(index) {
-            if (this.readOnly || this.layout.pages.length <= 1) return;
+            if (this.locked || this.layout.pages.length <= 1) return;
             window.otoConfirm('Delete this page?', 'Its blocks will be removed from the template.', 'Delete page').then((ok) => {
                 if (!ok) return;
                 this.remember();
@@ -334,7 +348,7 @@ export default function reportDesigner(config) {
 
         moveToPage(target) {
             const b = this.selected;
-            if (this.readOnly || !b || target === this.pageIndex || !this.layout.pages[target]) return;
+            if (this.locked || !b || target === this.pageIndex || !this.layout.pages[target]) return;
             this.remember();
             this.page.blocks = this.page.blocks.filter((x) => x.id !== b.id);
             this.layout.pages[target].blocks.push(b);
@@ -343,7 +357,7 @@ export default function reportDesigner(config) {
         },
 
         toggleOrientation() {
-            if (this.readOnly) return;
+            if (this.locked) return;
             this.remember();
             this.layout.orientation = this.layout.orientation === 'landscape' ? 'portrait' : 'landscape';
             const [pw, ph] = this.pageSize;
@@ -364,13 +378,13 @@ export default function reportDesigner(config) {
         startMove(event, block) {
             if (this.selectedId !== block.id) this.endEdit();
             this.selectedId = block.id;
-            if (this.readOnly || event.button !== 0) return;
+            if (this.locked || event.button !== 0) return;
             event.preventDefault();
             this.beginDrag(event, block, 'move');
         },
 
         startResize(event, block, handle) {
-            if (this.readOnly || event.button !== 0) return;
+            if (this.locked || event.button !== 0) return;
             event.preventDefault();
             event.stopPropagation();
             this.beginDrag(event, block, handle);
@@ -520,7 +534,7 @@ export default function reportDesigner(config) {
         /* ---------- save ---------- */
 
         async save(asCopy = false) {
-            if (this.saving) return;
+            if (this.saving || this.phone) return;
             if (this.readOnly && !asCopy) return this.save(true);
             this.saving = true;
             try {

@@ -272,7 +272,7 @@ new class extends Component {
         <div class="card-body p-3">
             <div class="row g-3 align-items-stretch">
                 {{-- Channel 1: output + input --}}
-                <div class="col-lg-auto d-flex gap-3">
+                <div class="col-lg-auto d-flex gap-3 oto-channel-col">
                     <div class="oto-channel-list">
                         <div class="oto-channel-heading">Output</div>
                         <template x-for="(o, key) in outputs" :key="key">
@@ -324,7 +324,7 @@ new class extends Component {
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-between align-items-center gap-2 mt-3">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mt-3 oto-stimuli-row">
                         <div class="oto-stimuli">
                             <button type="button" x-on:click="stepLevel(-1)" title="Level down (↓)"><i class="ri-arrow-down-s-fill"></i></button>
                             <button type="button" class="oto-stimuli-main" x-on:click="store(false)" :disabled="busy" title="Store threshold (Enter)">Stimuli</button>
@@ -347,7 +347,7 @@ new class extends Component {
                 </div>
 
                 {{-- Channel 2: input + output (masking) --}}
-                <div class="col-lg-auto d-flex gap-3">
+                <div class="col-lg-auto d-flex gap-3 oto-channel-col">
                     <div class="oto-channel-list">
                         <div class="oto-channel-heading">Input</div>
                         <template x-for="(label, key) in inputs" :key="key">
@@ -362,7 +362,7 @@ new class extends Component {
                     </div>
                 </div>
             </div>
-            <p class="fs-12 text-muted text-center mb-0 mt-3">
+            <p class="fs-12 text-muted text-center mb-0 mt-3 d-none d-sm-block">
                 Keyboard: <kbd>↑</kbd><kbd>↓</kbd> level · <kbd>←</kbd><kbd>→</kbd> frequency · <kbd>Enter</kbd> store · <kbd>N</kbd> no response ·
                 <kbd>M</kbd> masking · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> masking level · <kbd>Del</kbd> remove. Click a chart to store there (Shift+click = no response).
             </p>
@@ -419,7 +419,11 @@ new class extends Component {
                     @php($pta = $this->pta($ear))
                     <div class="col-md-6" wire:key="chart-col-{{ $side }}">
                         <div class="card mb-0 h-100">
-                            <div class="card-body p-3">
+                            <div class="card-body p-3 position-relative">
+                                @if ($side === 'right')
+                                    {{-- One status for the whole audiogram (points, table, chart options). --}}
+                                    <span class="oto-save-status oto-save-corner" data-save-status wire:ignore data-save-ignore="curve,showTable"></span>
+                                @endif
                                 <h5 class="text-center {{ $tone }} mb-2">
                                     <span x-text="side === '{{ $side }}' ? outputs[ch1.output].label + ' - ' + inputs[ch1.input] : '{{ $title }}'">{{ $title }}</span>
                                 </h5>

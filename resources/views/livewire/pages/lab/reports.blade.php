@@ -231,7 +231,7 @@ new #[Layout('layouts.app')] class extends Component {
                         <a class="btn btn-light" target="_blank" rel="noopener" href="{{ route('lab.reports.preview', [$sessionId, 'template' => $templateKey]) }}">
                             <i class="ri-eye-line me-1"></i>Print preview
                         </a>
-                        <a class="btn btn-primary" href="{{ route('lab.reports.pdf', [$sessionId, 'template' => $templateKey]) }}">
+                        <a class="btn btn-primary" data-download href="{{ route('lab.reports.pdf', [$sessionId, 'template' => $templateKey]) }}">
                             <i class="ri-file-pdf-2-line me-1"></i>Download PDF
                         </a>
                     @else

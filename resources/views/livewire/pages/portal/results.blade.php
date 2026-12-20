@@ -118,7 +118,7 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                             <span class="fs-13 text-muted">{{ $s->protocol_name }}{{ $s->examiner_name ? ' · Examiner '.$s->examiner_name : '' }}</span>
                         </div>
                         <a href="{{ route('portal.reports.preview', $s) }}" target="_blank" class="btn btn-light btn-sm"><i class="ri-printer-line me-1"></i>Print</a>
-                        <a href="{{ route('portal.reports.pdf', $s) }}" class="btn btn-primary btn-sm"><i class="ri-download-2-line me-1"></i>PDF</a>
+                        <a data-download href="{{ route('portal.reports.pdf', $s) }}" class="btn btn-primary btn-sm"><i class="ri-download-2-line me-1"></i>PDF</a>
                     </div>
                     <div class="card-body">
                         @if ($points->isNotEmpty())

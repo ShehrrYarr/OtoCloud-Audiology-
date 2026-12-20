@@ -735,3 +735,114 @@ body[data-layout=sidebar] .oto-layout-option[data-layout-set=sidebar] .oto-layou
     .oto-topnav-link > i { display: none; }
     :root[data-main-layout=horizontal] .app-header .nav-header { gap: 1rem; }
 }
+
+/* ---------- Click feedback: spinner on the clicked button/link (resources/js/ux/busy.js) ---------- */
+@keyframes oto-spin { to { transform: rotate(360deg); } }
+.oto-busy { position: relative; pointer-events: none; cursor: progress; }
+/* Small controls: hide the label (keeping its width) and centre the spinner. */
+.oto-busy:not(.oto-busy-inline) { color: transparent !important; }
+.oto-busy:not(.oto-busy-inline) > :not(.oto-spinner) { visibility: hidden; }
+.oto-busy .oto-spinner {
+    position: absolute; top: 50%; left: 50%; width: 1rem; height: 1rem; margin: -.5rem 0 0 -.5rem;
+    border: 2px solid var(--oto-spin-color, currentColor); border-right-color: transparent; border-radius: 50%;
+    animation: oto-spin .6s linear infinite;
+}
+/* Big rows and cards: keep the content readable and spin at the right edge. */
+.oto-busy-inline { opacity: .7; }
+.oto-busy-inline .oto-spinner { left: auto; right: .85rem; }
+.btn.oto-busy:disabled { --bs-btn-disabled-bg: var(--bs-btn-bg); --bs-btn-disabled-border-color: var(--bs-btn-border-color); --bs-btn-disabled-opacity: 1; opacity: 1; }
+
+/* ---------- Autosave status (resources/js/ux/save-status.js) ---------- */
+.oto-save-status { display: inline-flex; align-items: center; gap: .3rem; min-height: 1.25rem; font-size: .75rem; font-weight: 500; color: var(--bs-secondary-color); white-space: nowrap; }
+.oto-save-status:empty { visibility: hidden; }
+.oto-save-status[data-state=saved] { color: var(--bs-success); animation: oto-fade-in .15s ease-out; }
+.oto-save-status[data-state=failed] { color: var(--bs-danger); white-space: normal; }
+.oto-save-spin { width: .75rem; height: .75rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: oto-spin .6s linear infinite; }
+.oto-save-corner { position: absolute; top: .6rem; right: .85rem; z-index: 1; }
+@keyframes oto-fade-in { from { opacity: 0; } }
+
+/* ---------- Connection banner (resources/js/ux/connection.js) ---------- */
+.oto-conn { position: fixed; top: 0; left: 0; right: 0; z-index: 2100; display: flex; align-items: center; justify-content: center; gap: .6rem; padding: .55rem 2.75rem .55rem 1rem; font-size: .875rem; line-height: 1.35; text-align: center; transform: translateY(-100%); transition: transform .25s ease; box-shadow: 0 4px 14px -6px rgba(15, 23, 42, .35); }
+.oto-conn.is-shown { transform: none; }
+.oto-conn i { font-size: 1.15rem; flex-shrink: 0; }
+.oto-conn-slow { background: #fef3c7; color: #78350f; }
+.oto-conn-offline { background: #dc2626; color: #fff; }
+.oto-conn .btn-close { position: absolute; right: .85rem; top: 50%; transform: translateY(-50%); }
+/* Keep page content clear of the fixed banner. */
+html.oto-conn-shown body { padding-top: 2.6rem; }
+@media (max-width: 575.98px) { html.oto-conn-shown body { padding-top: 3.6rem; } .oto-conn { font-size: .8125rem; } }
+
+/* ---------- Page transitions (resources/js/ux/transitions.js) ---------- */
+[data-page-content] { transition: opacity .12s ease; }
+[data-page-content].oto-page-leaving { opacity: .55; }
+[data-page-content].oto-page-enter { animation: oto-page-enter .2s ease-out; }
+@keyframes oto-page-enter { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+    [data-page-content], [data-page-content].oto-page-enter { transition: none; animation: none; }
+    .oto-conn { transition: none; }
+}
+
+/* Livewire's navigate progress bar: the clicked link shows its own spinner instead.
+   (Hidden with CSS because `navigate.show_progress_bar=false` crashes Livewire 3.8 on load.) */
+#nprogress { display: none !important; }
+
+/* ---------- Mobile: wide tables scroll sideways with the first column pinned ---------- */
+@media (max-width: 991.98px) {
+    .table-responsive { -webkit-overflow-scrolling: touch; }
+    .table-responsive > .table > :is(thead, tbody, tfoot) > tr > :is(th, td) { white-space: nowrap; }
+    /* Long free text (notes, audit details) wraps inside a sensible width instead. */
+    .table-responsive > .table > :is(thead, tbody, tfoot) > tr > .oto-cell-wrap { white-space: normal; min-width: 14rem; }
+    .table-responsive > .table > :is(thead, tbody, tfoot) > tr > :first-child {
+        position: sticky; left: 0; z-index: 1;
+        background-color: var(--bs-card-bg, var(--bs-body-bg));
+    }
+    .table-responsive > .table > :is(thead, tbody, tfoot) > tr > :first-child::after {
+        content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 1px;
+        background: var(--bs-border-color-translucent, var(--bs-border-color));
+    }
+}
+
+/* ---------- Mobile: Diagnostic Suite ---------- */
+@media (max-width: 767.98px) {
+    /* Vertical AUD / IMP / … tabs become a sticky strip above the test that scrolls sideways. */
+    .oto-suite-area { flex-direction: column-reverse; align-items: stretch !important; gap: .75rem !important; }
+    .oto-suite-tabs {
+        flex-direction: row !important; flex-wrap: nowrap; gap: .35rem; overflow-x: auto; scrollbar-width: none;
+        position: sticky; top: 0 !important; z-index: 6; margin: 0 -.25rem; padding: .5rem .25rem;
+        background: var(--bs-body-bg);
+    }
+    .oto-suite-tabs::-webkit-scrollbar { display: none; }
+    .oto-suite-tabs .nav-link { writing-mode: horizontal-tb; white-space: nowrap; margin: 0; padding: .45rem .85rem; border-radius: .5rem; letter-spacing: .04em; font-size: .8125rem; }
+
+    /* Compact audiometer: option lists become chip rows, controls go full width. */
+    .oto-channel-col { flex-direction: column; gap: .6rem !important; }
+    .oto-channel-list { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .25rem; min-width: 0; }
+    .oto-channel-heading { flex: 0 0 100%; text-align: left; margin-bottom: 0; }
+    .oto-channel-option { background: var(--bs-tertiary-bg); padding: .3rem .6rem; }
+    .oto-display { padding: .75rem .85rem; min-height: 0; }
+    .oto-display-db { font-size: 2rem; }
+    .oto-display-unit { font-size: .95rem; margin-left: .2rem; }
+    .oto-display-freq { font-size: 1.35rem; }
+    .oto-display-modes { position: static; grid-column: 1 / -1; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
+    .oto-display-modes button { font-size: .75rem; padding: .25rem .55rem; }
+    .oto-stimuli-row { flex-direction: column; align-items: stretch !important; }
+    .oto-stimuli { display: flex; }
+    .oto-stimuli button { flex: 1 1 0; padding: .65rem .5rem; }
+    .oto-stimuli .oto-stimuli-main { flex: 2 1 0; min-width: 0; }
+}
+
+/* Herozi gives .app-wrapper `overflow-y: auto`, which makes it a scroll container even though the
+   window is what scrolls, so `position: sticky` inside it (Suite tabs, toolbars) never sticks.
+   `clip` still hides sideways overflow without creating a scroll container. */
+.app-wrapper { overflow-x: clip; overflow-y: visible; }
+
+/* Auto-width selects never grow past their container (long option text on phones). */
+.form-select.w-auto, .oto-fit-select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+
+/* ---------- Mobile: report designer is view-only on phones ---------- */
+@media (max-width: 767.98px) {
+    .oto-designer [data-edit-only] { display: none !important; }
+    .oto-designer-handle, .oto-designer-tag { display: none !important; }
+    .oto-designer-block { cursor: default !important; }
+    .oto-designer-viewport { height: auto !important; min-height: 0 !important; max-height: none !important; padding: 8px !important; }
+}

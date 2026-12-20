@@ -246,8 +246,15 @@ export function bootHeroziShell() {
     document.addEventListener('livewire:navigating', (event) => {
         disposeBootstrapWidgets();
         // Livewire replaces <html> attributes with the server's on swap; re-apply in the
-        // same tick so the theme/sidebar never flashes back to defaults.
-        event.detail?.onSwap?.(() => applyLayoutAttributes());
+        // same tick so the theme/sidebar never flashes back to defaults. The server's
+        // "vertical" may already have been styled by then (phones: 240px sidebar margin),
+        // so switch Herozi's margin transitions off for this step or it slides back visibly.
+        event.detail?.onSwap?.(() => {
+            const moving = document.querySelectorAll('.app-wrapper, .app-sidebar, .app-header, .footer');
+            moving.forEach((el) => { el.style.transition = 'none'; });
+            applyLayoutAttributes();
+            requestAnimationFrame(() => requestAnimationFrame(() => moving.forEach((el) => { el.style.transition = ''; })));
+        });
     });
 
     document.addEventListener('livewire:navigated', afterPageReady);

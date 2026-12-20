@@ -36,7 +36,7 @@ new #[Layout('layouts.app')] #[Title('My reports')] class extends Component {
                             <td class="text-end text-nowrap">
                                 <a href="{{ route('portal.results', $s) }}" wire:navigate class="btn btn-sm btn-light">View</a>
                                 <a href="{{ route('portal.reports.preview', $s) }}" target="_blank" class="btn btn-sm btn-light"><i class="ri-printer-line me-1"></i>Print</a>
-                                <a href="{{ route('portal.reports.pdf', $s) }}" class="btn btn-sm btn-primary"><i class="ri-download-2-line me-1"></i>PDF</a>
+                                <a data-download href="{{ route('portal.reports.pdf', $s) }}" class="btn btn-sm btn-primary"><i class="ri-download-2-line me-1"></i>PDF</a>
                             </td>
                         </tr>
                     @empty

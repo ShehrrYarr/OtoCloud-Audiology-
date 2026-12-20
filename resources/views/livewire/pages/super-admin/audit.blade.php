@@ -122,7 +122,7 @@ new #[Layout('layouts.app')] #[Title('Audit log')] class extends Component {
                                 @if ($log->user) <div class="text-muted fs-12">{{ $log->user->role->label() }}</div> @endif
                             </td>
                             <td><code class="fs-12">{{ $log->action }}</code></td>
-                            <td class="fs-13">
+                            <td class="fs-13 oto-cell-wrap">
                                 {{ $log->description }}
                                 @if ($log->impersonator)
                                     <span class="badge bg-info-subtle text-info ms-1">by {{ $log->impersonator->name }} (support)</span>

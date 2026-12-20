@@ -13,7 +13,7 @@
     @endpersist
 
     <main class="app-wrapper">
-        <div class="app-container">
+        <div class="app-container" data-page-content>
             @include('layouts.partials.impersonation-banner')
 
             @if (auth()->user()->lab?->is_demo)

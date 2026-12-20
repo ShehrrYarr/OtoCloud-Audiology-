@@ -4,7 +4,7 @@
     @include('layouts.partials.head')
 </head>
 <body data-shell="public" class="bg-body">
-    {{ $slot }}
+    <div data-page-content>{{ $slot }}</div>
     <x-toasts />
 </body>
 </html>

@@ -192,9 +192,7 @@ new class extends Component {
             <h5 class="card-title mb-1">{{ $definition['label'] }}</h5>
             <p class="text-muted fs-12 mb-0">{{ $definition['intro'] }}</p>
         </div>
-        <span class="fs-12 text-success" x-data="{ shown: false }" x-on:module-saved.window="if ($event.detail.module === @js($moduleKey)) { shown = true; clearTimeout($el._t); $el._t = setTimeout(() => shown = false, 1500) }" x-show="shown" x-transition x-cloak>
-            <i class="ri-check-line"></i> Saved
-        </span>
+        <span class="oto-save-status" data-save-status wire:ignore data-save-ignore="addRow"></span>
         @if ($data !== [])
             <button type="button" class="btn btn-sm btn-light text-danger"
                     x-on:click="otoConfirm('Clear {{ $definition['label'] }}?', 'All values entered for this test in this session will be removed.', 'Clear').then(ok => ok && $wire.clear())">

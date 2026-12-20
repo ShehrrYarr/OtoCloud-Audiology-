@@ -5,13 +5,25 @@
 <meta name="description" content="OtoCloud — cloud audiology workspace: clients, audiograms, tympanometry and printable clinical reports.">
 <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 
-{{-- Apply the stored light/dark choice before first paint (runs once per hard load). --}}
+{{-- Apply the stored light/dark choice and the screen-size sidebar mode before first paint
+     (runs once per hard load; resources/js/herozi-shell.js keeps both up to date afterwards).
+     Without the sidebar part, phones briefly show the desktop sidebar margin while scripts load. --}}
 <script data-navigate-once>
     (function () {
         try {
+            var h = document.documentElement;
             var t = sessionStorage.getItem('otocloud:data-bs-theme');
             if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            if (t) document.documentElement.setAttribute('data-bs-theme', t);
+            if (t) h.setAttribute('data-bs-theme', t);
+
+            // Only the app shell's sidebar layout ("vertical" from the server); auth pages and the top bar are fixed.
+            if (h.getAttribute('data-main-layout') === 'vertical') {
+                var stored = sessionStorage.getItem('otocloud:data-main-layout') || 'vertical';
+                if (stored === 'horizontal') stored = 'vertical';
+                if (innerWidth < 769) stored = 'close-sidebar';
+                else if (innerWidth < 1250 && stored === 'vertical') stored = 'small-icon';
+                h.setAttribute('data-main-layout', stored);
+            }
         } catch (e) {}
     })();
 </script>

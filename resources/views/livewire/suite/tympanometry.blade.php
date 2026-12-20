@@ -248,6 +248,7 @@ new class extends Component {
             @if ($probe !== 226)
                 <span class="fs-12 text-muted">High-frequency probe (infants): Jerger types are only suggested for 226 Hz.</span>
             @endif
+            <span class="oto-save-status ms-auto" data-save-status wire:ignore data-save-ignore="probe,toggleTraceEdit,editingTrace"></span>
         </div>
     </div>
 
@@ -269,7 +270,7 @@ new class extends Component {
 
                         <div class="row g-2 mt-2 oto-tymp-values">
                             @foreach ([['volume_ml', 'Volume (ml)', '0.01'], ['pressure_dapa', 'Pressure (daPa)', '1'], ['compliance_ml', 'Compliance (ml)', '0.01'], ['gradient_dapa', 'Gradient (daPa)', '1']] as [$field, $label, $step])
-                                <div class="col-6" wire:key="tv-{{ $ear }}-{{ $field }}">
+                                <div class="col-sm-6" wire:key="tv-{{ $ear }}-{{ $field }}">
                                     <div class="input-group input-group-sm has-validation">
                                         <span class="input-group-text flex-grow-1 justify-content-end fw-semibold bg-body-tertiary">{{ $label }}</span>
                                         <input type="number" step="{{ $step }}" wire:model.blur="values.{{ $ear }}.{{ $field }}"
