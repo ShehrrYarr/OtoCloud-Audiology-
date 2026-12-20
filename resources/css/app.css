@@ -1,11 +1,46 @@
-@import 'tailwindcss';
+/*
+ * OtoCloud app styles, layered on top of the compiled Herozi CSS
+ * (public/assets/css/*.min.css). Keep Herozi's look; only add what
+ * the app needs.
+ */
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
-@source '../**/*.js';
+/* Livewire navigate progress bar uses Herozi's primary colour. */
+#nprogress .bar {
+    background: var(--bs-primary) !important;
+}
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+[x-cloak] {
+    display: none !important;
+}
+
+/* Brand mark used in sidebar/auth when no lab logo is uploaded. */
+.oto-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    color: var(--bs-heading-color, var(--bs-body-color));
+    text-decoration: none;
+}
+
+.oto-brand-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.6rem;
+    background: var(--bs-primary);
+    color: #fff;
+    font-size: 1.15rem;
+}
+
+.oto-brand-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Demo-lab banner pinned above page content. */
+.oto-demo-banner {
+    font-size: 0.8125rem;
 }

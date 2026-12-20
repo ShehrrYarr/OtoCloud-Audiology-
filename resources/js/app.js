@@ -1,1 +1,3 @@
-import './bootstrap';
+import { bootHeroziShell } from './herozi-shell';
+
+bootHeroziShell();

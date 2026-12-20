@@ -1,8 +1,12 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
+use App\Support\Demo\DemoLab;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+Artisan::command('demo:reset', function (DemoLab $demo) {
+    $lab = $demo->rebuild();
+    $this->info("Demo lab rebuilt: {$lab->name} ({$lab->code}), {$lab->patients()->withoutGlobalScopes()->count()} patients.");
+})->purpose('Wipe and re-seed the shared demo lab');
+
+Schedule::command('demo:reset')->dailyAt('03:00')->withoutOverlapping();
