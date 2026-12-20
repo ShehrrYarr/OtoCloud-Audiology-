@@ -19,6 +19,6 @@
         @endif
     </div>
     @if (trim($slot))
-        <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">{{ $slot }}</div>
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0" style="max-width: 100%">{{ $slot }}</div>
     @endif
 </div>
