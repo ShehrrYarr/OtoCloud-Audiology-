@@ -20,7 +20,7 @@ class AuditLogger
         $actor ??= Auth::user();
 
         return AuditLog::create([
-            'lab_id' => $labId ?? $subject?->getAttribute('lab_id') ?? $actor?->lab_id,
+            'lab_id' => $labId ?? $this->labOf($subject) ?? $actor?->lab_id,
             'user_id' => $actor?->id,
             'impersonator_id' => app()->runningInConsole() ? null : session(self::IMPERSONATOR_SESSION_KEY),
             'action' => $action,
@@ -31,5 +31,15 @@ class AuditLogger
             'ip_address' => Request::ip(),
             'user_agent' => substr((string) Request::userAgent(), 0, 255),
         ]);
+    }
+
+    /** The lab a subject belongs to: the lab itself, or its lab_id column (strict models throw on missing attributes). */
+    private function labOf(?Model $subject): ?int
+    {
+        return match (true) {
+            $subject instanceof \App\Models\Lab => $subject->getKey(),
+            $subject !== null && array_key_exists('lab_id', $subject->getAttributes()) => $subject->getAttribute('lab_id'),
+            default => null,
+        };
     }
 }

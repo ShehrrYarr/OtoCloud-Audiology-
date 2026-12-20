@@ -32,6 +32,20 @@ php vendor/bin/pest            # test suite (SQLite in memory)
 php artisan demo:reset         # rebuild the shared demo lab (also scheduled nightly at 03:00)
 ```
 
+## PDF reports (headless Chrome)
+
+PDFs are rendered by [Browsershot](https://github.com/spatie/browsershot) from the same HTML as
+the print preview. It needs Node, the `puppeteer` npm package (already in `package.json`) and a
+Chrome binary:
+
+- **Local / Windows**: point `PDF_CHROME_PATH` in `.env` at an installed Chrome,
+  e.g. `C:/Program Files/Google/Chrome/Application/chrome.exe`.
+- **VPS (Linux)**: `npx puppeteer browsers install chrome` (or install Chromium and set
+  `PDF_CHROME_PATH`); set `PDF_NO_SANDBOX=true` if Chrome runs as root.
+
+If Chrome is unavailable the PDF button shows a page that links to the print preview
+(which can be printed or saved as PDF from the browser).
+
 ## Architecture notes
 
 - **Tenancy**: lab-owned models use `App\Tenancy\BelongsToLab` (global scope + lab stamping
@@ -41,4 +55,12 @@ php artisan demo:reset         # rebuild the shared demo lab (also scheduled nig
 - **Identifiers**: `App\Support\Identifiers` normalises CNIC (13 digits) and phones (+92…).
 - **SPA navigation**: Herozi's layout scripts are replaced by `resources/js/herozi-shell.js`,
   which binds listeners once and re-applies theme/sidebar state on every `wire:navigate` swap.
+- **Extended tests**: `App\Diagnostics\Catalog` defines every extended test (fields, grids, lists,
+  pictures); the same definition drives the entry form, validation and the report block.
+  Derived values (SNR, SISI score, SNR loss, MLD…) are in `App\Diagnostics\Calculations`.
+- **Reports**: a template is a layout of absolutely positioned blocks in millimetres
+  (`App\Reports\Layout`, always normalised server-side). Blocks are listed in
+  `App\Reports\BlockCatalog` and rendered by `resources/views/reports/blocks/*` — the designer
+  canvas, print preview and PDF all use the same views. Built-in templates live in
+  `App\Reports\BuiltInTemplates`; lab templates in `report_templates`.
 - MySQL tables must be InnoDB (`DB_ENGINE`, default `InnoDB`), WAMP defaults to MyISAM.

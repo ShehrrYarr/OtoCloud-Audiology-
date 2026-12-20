@@ -15,12 +15,25 @@ new #[Layout('layouts.app')] class extends Component {
 
     public function mount(): void
     {
-        $this->test = request()->routeIs('lab.tympanometry') ? 'imp' : 'aud';
+        $this->test = match (true) {
+            request()->routeIs('lab.tympanometry') => 'imp',
+            request()->routeIs('lab.modules') => 'speech',
+            default => 'aud',
+        };
     }
 
     public function rendering($view): void
     {
-        $view->title($this->test === 'aud' ? 'Audiometry' : 'Tympanometry');
+        $view->title($this->heading());
+    }
+
+    public function heading(): string
+    {
+        return match ($this->test) {
+            'aud' => 'Audiometry (AUD)',
+            'imp' => 'Tympanometry (IMP)',
+            default => 'Extended tests',
+        };
     }
 
     #[Computed]
@@ -41,7 +54,7 @@ new #[Layout('layouts.app')] class extends Component {
 }; ?>
 
 <div>
-    <x-page-header :title="$test === 'aud' ? 'Audiometry (AUD)' : 'Tympanometry (IMP)'" subtitle="Choose a client to open the Diagnostic Suite." />
+    <x-page-header :title="$this->heading()" subtitle="Choose a client to open the Diagnostic Suite." />
 
     <div class="card mb-0">
         <div class="card-header">

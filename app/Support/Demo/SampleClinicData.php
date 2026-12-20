@@ -14,6 +14,7 @@ use App\Models\AcousticReflex;
 use App\Models\Appointment;
 use App\Models\AudiogramPoint;
 use App\Models\AudiologySession;
+use App\Models\DiagnosticModuleData;
 use App\Models\Lab;
 use App\Models\Patient;
 use App\Models\PatientJournal;
@@ -213,6 +214,10 @@ class SampleClinicData
             }
         }
 
+        if ($profile === 'aswad') {
+            $this->addExtendedTests($session);
+        }
+
         return $session;
     }
 
@@ -254,5 +259,45 @@ class SampleClinicData
             'status' => $index % 2 === 0 ? AppointmentStatus::Confirmed : AppointmentStatus::Pending,
             'notes' => $index === 0 ? 'Post-treatment re-test.' : null,
         ]);
+    }
+
+    /** Speech, DPOAE and ABRIS results for the sample client, so demo reports show every block type. */
+    private function addExtendedTests(AudiologySession $session): void
+    {
+        $modules = [
+            'speech_table' => [
+                'material' => 'PB-K word lists', 'presentation' => 'recorded', 'transducer' => 'phones',
+                'results' => [
+                    'right' => ['srt' => 35, 'wrs' => 92, 'wrs_level' => 70, 'mcl' => 70, 'ucl' => 105],
+                    'left' => ['srt' => 30, 'wrs' => 96, 'wrs_level' => 65, 'mcl' => 65, 'ucl' => 105],
+                ],
+            ],
+            'speech_graph' => [
+                'material' => 'PB-K word lists', 'transducer' => 'phones',
+                'points' => [
+                    ['condition' => 'right', 'level' => 40, 'score' => 30], ['condition' => 'right', 'level' => 50, 'score' => 64],
+                    ['condition' => 'right', 'level' => 60, 'score' => 84], ['condition' => 'right', 'level' => 70, 'score' => 92],
+                    ['condition' => 'left', 'level' => 35, 'score' => 28], ['condition' => 'left', 'level' => 45, 'score' => 70],
+                    ['condition' => 'left', 'level' => 55, 'score' => 90], ['condition' => 'left', 'level' => 65, 'score' => 96],
+                ],
+            ],
+            'wr_comments' => ['general' => 'Good word recognition at comfortable levels, consistent with a conductive component.', 'reliability' => 'good'],
+            'dpoae' => [
+                'l1' => 65, 'l2' => 55, 'ratio' => 1.22, 'snr_criterion' => 6,
+                'bands' => [
+                    'right' => [1000 => ['dp' => -2.1, 'noise' => -6.0], 2000 => ['dp' => 0.4, 'noise' => -8.2], 3000 => ['dp' => -4.0, 'noise' => -9.1], 4000 => ['dp' => -7.5, 'noise' => -10.4], 6000 => ['dp' => -9.0, 'noise' => -11.2]],
+                    'left' => [1000 => ['dp' => -1.0, 'noise' => -5.2], 2000 => ['dp' => 2.6, 'noise' => -7.8], 3000 => ['dp' => 1.1, 'noise' => -9.6], 4000 => ['dp' => -1.4, 'noise' => -10.0], 6000 => ['dp' => -6.2, 'noise' => -12.0]],
+                ],
+                'summary' => ['right' => ['result' => 'refer', 'notes' => 'Reduced emissions, middle-ear involvement'], 'left' => ['result' => 'pass']],
+            ],
+            'abris' => [
+                'protocol' => 'ABRIS 35 dB nHL', 'state' => 'quiet',
+                'results' => ['right' => ['result' => 'pass', 'level' => 35, 'time' => 84, 'artifacts' => 6], 'left' => ['result' => 'pass', 'level' => 35, 'time' => 66, 'artifacts' => 4]],
+            ],
+        ];
+
+        foreach ($modules as $key => $payload) {
+            DiagnosticModuleData::create(['audiology_session_id' => $session->id, 'module_key' => $key, 'payload_json' => $payload]);
+        }
     }
 }

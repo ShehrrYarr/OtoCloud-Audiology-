@@ -45,7 +45,7 @@ new #[Layout('layouts.app')] class extends Component {
     public function mount(Patient $patient, string $test): void
     {
         $this->authorize('update', $patient);
-        abort_unless(in_array($test, ['aud', 'imp'], true), 404);
+        abort_unless(in_array($test, ['aud', 'imp', ...array_keys(\App\Diagnostics\Catalog::GROUPS)], true), 404);
 
         $this->patientId = $patient->id;
         $this->test = $test;
@@ -59,7 +59,18 @@ new #[Layout('layouts.app')] class extends Component {
 
     public function rendering($view): void
     {
-        $view->title(($this->test === 'aud' ? 'AUD' : 'IMP').' · '.$this->patient->full_name);
+        $view->title($this->tabLabel().' · '.$this->patient->full_name);
+    }
+
+    public function tabLabel(?string $test = null): string
+    {
+        $test ??= $this->test;
+
+        return match ($test) {
+            'aud' => 'AUD',
+            'imp' => 'IMP',
+            default => \App\Diagnostics\Catalog::GROUPS[$test]['label'],
+        };
     }
 
     #[Computed]
@@ -162,8 +173,11 @@ new #[Layout('layouts.app')] class extends Component {
 @php($patient = $this->patient)
 <div class="oto-suite">
     <x-page-header :title="'Diagnostic Suite — '.$patient->full_name"
-                   :breadcrumbs="['Clients' => route('lab.clients', ['client' => $patient->id]), $patient->person_id => route('lab.clients', ['client' => $patient->id]), $test === 'aud' ? 'Audiometry' : 'Tympanometry']">
+                   :breadcrumbs="['Clients' => route('lab.clients', ['client' => $patient->id]), $patient->person_id => route('lab.clients', ['client' => $patient->id]), match ($test) { 'aud' => 'Audiometry', 'imp' => 'Tympanometry', default => \App\Diagnostics\Catalog::GROUPS[$test]['label'] }]">
         <span class="text-muted fs-13">{{ $patient->gender->label() }} · {{ $patient->birth_date->format('d/m/Y') }} · age {{ $patient->age() }}</span>
+        @if ($sessionId)
+            <a href="{{ route('lab.reports', ['session' => $sessionId]) }}" wire:navigate class="btn btn-sm btn-primary"><i class="ri-printer-line me-1"></i>Print</a>
+        @endif
     </x-page-header>
 
     <div class="row g-4">
@@ -262,16 +276,18 @@ new #[Layout('layouts.app')] class extends Component {
                         </div>
                     @elseif ($test === 'aud')
                         <livewire:suite.audiometry :session="$this->session" :key="'aud-'.$sessionId" />
-                    @else
+                    @elseif ($test === 'imp')
                         <livewire:suite.tympanometry :session="$this->session" :key="'imp-'.$sessionId" />
+                    @else
+                        <livewire:suite.modules :session="$this->session" :group="$test" :key="'grp-'.$test.'-'.$sessionId" />
                     @endif
                 </div>
 
                 <nav class="oto-suite-tabs nav flex-column nav-pills flex-shrink-0" aria-label="Diagnostic Suite tests">
-                    <a href="{{ route('lab.suite', ['patient' => $patient, 'test' => 'aud', 'session' => $sessionId]) }}" wire:navigate
-                       @class(['nav-link', 'active' => $test === 'aud'])>AUD</a>
-                    <a href="{{ route('lab.suite', ['patient' => $patient, 'test' => 'imp', 'session' => $sessionId]) }}" wire:navigate
-                       @class(['nav-link', 'active' => $test === 'imp'])>IMP</a>
+                    @foreach (['aud', 'imp', ...array_keys(\App\Diagnostics\Catalog::GROUPS)] as $tab)
+                        <a href="{{ route('lab.suite', ['patient' => $patient, 'test' => $tab, 'session' => $sessionId]) }}" wire:navigate wire:key="tab-{{ $tab }}"
+                           @class(['nav-link', 'active' => $test === $tab])>{{ strtoupper($this->tabLabel($tab)) }}</a>
+                    @endforeach
                 </nav>
             </div>
         </div>

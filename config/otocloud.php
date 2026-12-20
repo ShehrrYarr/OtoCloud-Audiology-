@@ -15,4 +15,16 @@ return [
         'lab_code' => 'DEMO',
         'admin_email' => 'demo.admin@otocloud.test',
     ],
+
+    /*
+    | PDF reports are rendered by headless Chrome through Browsershot (spatie/browsershot + puppeteer).
+    | On a VPS: `npx puppeteer browsers install chrome`, or point PDF_CHROME_PATH at an installed Chrome.
+    */
+    'pdf' => [
+        'chrome_path' => env('PDF_CHROME_PATH'),
+        'node_binary' => env('PDF_NODE_BINARY'),
+        'npm_binary' => env('PDF_NPM_BINARY'),
+        'no_sandbox' => (bool) env('PDF_NO_SANDBOX', false),
+        'timeout' => (int) env('PDF_TIMEOUT', 60),
+    ],
 ];

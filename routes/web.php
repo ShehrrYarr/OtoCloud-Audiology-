@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Lab\ReportController;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -41,9 +42,18 @@ Route::middleware(['auth', 'role:lab_admin', 'lab.active'])->prefix('lab')->name
     // Diagnostic Suite (manual AUD / IMP entry)
     Volt::route('/audiometry', 'pages.lab.suite-picker')->name('audiometry');
     Volt::route('/tympanometry', 'pages.lab.suite-picker')->name('tympanometry');
+    Volt::route('/extended-tests', 'pages.lab.suite-picker')->name('modules');
     Volt::route('/clients/{patient}/suite/{test}', 'pages.lab.suite')
-        ->whereIn('test', ['aud', 'imp'])
+        ->whereIn('test', ['aud', 'imp', ...array_keys(\App\Diagnostics\Catalog::GROUPS)])
         ->name('suite');
+
+    // Reports
+    Volt::route('/reports', 'pages.lab.reports')->name('reports');
+    Volt::route('/report-designer', 'pages.lab.report-designer')->name('report-designer');
+    Route::get('/reports/{session}/preview', [ReportController::class, 'preview'])->name('reports.preview');
+    Route::get('/reports/{session}/pdf', [ReportController::class, 'pdf'])->middleware('throttle:30,1')->name('reports.pdf');
+
+    Volt::route('/settings', 'pages.lab.settings')->name('settings');
 });
 
 /*

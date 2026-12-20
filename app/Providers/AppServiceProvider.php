@@ -15,6 +15,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         // One tenant context per request/job (scoped = reset between Octane requests and queued jobs).
+        $this->app->bind(\App\Reports\Pdf\PdfRenderer::class, \App\Reports\Pdf\BrowsershotRenderer::class);
         $this->app->scoped(TenantContext::class);
     }
 

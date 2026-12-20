@@ -287,3 +287,299 @@
     display: block;
     margin: 0 auto;
 }
+
+/* ---- Extended tests ---- */
+.oto-module-pills .nav-link {
+    font-size: 0.85rem;
+    padding: 0.4rem 0.85rem;
+}
+
+.oto-filled-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--bs-success);
+    display: inline-block;
+}
+
+.oto-module-pills .nav-link.active .oto-filled-dot {
+    background: #fff;
+}
+
+.oto-module-grid input,
+.oto-module-grid select {
+    min-width: 4.5rem;
+}
+
+.oto-module-grid input.is-invalid {
+    background-color: rgba(var(--bs-danger-rgb), 0.12);
+}
+
+.oto-chart-frame {
+    background: #fff;
+    border-radius: 0.4rem;
+    padding: 0.25rem;
+}
+
+.oto-xychart {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.oto-otoscopy-thumb {
+    position: relative;
+    width: 8rem;
+    height: 8rem;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #000;
+}
+
+.oto-otoscopy-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.oto-otoscopy-thumb .btn {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    padding: 0 0.3rem;
+    border-radius: 50%;
+}
+
+.oto-otoscopy-add {
+    width: 8rem;
+    height: 8rem;
+    border-radius: 50%;
+    border: 2px dashed var(--bs-border-color);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--bs-secondary-color);
+}
+
+.oto-otoscopy-add:hover {
+    border-color: var(--bs-primary);
+    color: var(--bs-primary);
+}
+
+/* ---- Report designer ---- */
+.rotate-90 {
+    transform: rotate(90deg);
+}
+
+.oto-designer-viewport {
+    background: #cfd4dc;
+    border-radius: 0.5rem;
+    overflow: auto;
+    height: calc(100vh - 260px);
+    min-height: 520px;
+    padding: 24px;
+}
+
+[data-bs-theme="dark"] .oto-designer-viewport {
+    background: #2a2f38;
+}
+
+.oto-designer-sizer {
+    position: relative;
+    margin: 0 auto;
+}
+
+.oto-designer-page {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    width: 210mm;
+    height: 297mm;
+    background: #fff;
+    transform-origin: 0 0;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+    user-select: none;
+}
+
+.oto-designer-page.is-landscape {
+    width: 297mm;
+    height: 210mm;
+}
+
+.oto-designer-page.show-grid {
+    background-image:
+        linear-gradient(to right, rgba(37, 99, 235, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.07) 1px, transparent 1px);
+    background-size: 5mm 5mm;
+}
+
+.oto-designer-margin {
+    position: absolute;
+    inset: 10mm;
+    border: 1px dashed rgba(37, 99, 235, 0.35);
+    pointer-events: none;
+}
+
+.oto-designer-block {
+    cursor: move;
+    outline: 1px dashed rgba(100, 116, 139, 0.35);
+    touch-action: none;
+}
+
+.oto-designer-block:hover {
+    outline-color: #60a5fa;
+}
+
+.oto-designer-block.is-selected {
+    outline: 1.5px solid #2563eb;
+    overflow: visible !important;
+    z-index: 5;
+}
+
+.oto-designer-block.is-loading .oto-designer-content {
+    opacity: 0.45;
+}
+
+.oto-designer-content {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.oto-designer-tag {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translateY(-100%);
+    font: 600 9px/1.4 system-ui, sans-serif;
+    background: #2563eb;
+    color: #fff;
+    padding: 0 4px;
+    border-radius: 2px 2px 0 0;
+    white-space: nowrap;
+    display: none;
+    pointer-events: none;
+}
+
+.oto-designer-block.is-selected .oto-designer-tag {
+    display: block;
+}
+
+.oto-designer-handle {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    background: #fff;
+    border: 1.5px solid #2563eb;
+    border-radius: 2px;
+    z-index: 6;
+}
+
+.oto-designer-handle.h-n,
+.oto-designer-handle.h-s {
+    left: 50%;
+    margin-left: -4.5px;
+    cursor: ns-resize;
+}
+
+.oto-designer-handle.h-e,
+.oto-designer-handle.h-w {
+    top: 50%;
+    margin-top: -4.5px;
+    cursor: ew-resize;
+}
+
+.oto-designer-handle.h-n { top: -5px; }
+.oto-designer-handle.h-s { bottom: -5px; }
+.oto-designer-handle.h-e { right: -5px; }
+.oto-designer-handle.h-w { left: -5px; }
+.oto-designer-handle.h-ne { top: -5px; right: -5px; cursor: nesw-resize; }
+.oto-designer-handle.h-sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+.oto-designer-handle.h-nw { top: -5px; left: -5px; cursor: nwse-resize; }
+.oto-designer-handle.h-se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+
+.oto-palette-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid var(--bs-border-color);
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border-radius: 0.4rem;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.75rem;
+    text-align: left;
+    cursor: grab;
+    min-width: 0;
+}
+
+.oto-palette-item span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oto-palette-item:hover:not(:disabled) {
+    border-color: var(--bs-primary);
+    color: var(--bs-primary);
+}
+
+.oto-palette-item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.oto-designer-props {
+    max-height: 60vh;
+    overflow: auto;
+}
+
+/* ---- Print wizard / settings ---- */
+.oto-template-card {
+    border: 1px solid var(--bs-border-color);
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border-radius: 0.6rem;
+    padding: 0.75rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.oto-template-card:hover {
+    border-color: var(--bs-primary);
+}
+
+.oto-template-card.is-active {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.25);
+}
+
+.oto-template-thumb {
+    width: 100%;
+    aspect-ratio: 210 / 297;
+    max-height: 11rem;
+    display: block;
+    border-radius: 0.3rem;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.oto-brand-preview {
+    width: 6rem;
+    height: 6rem;
+    flex-shrink: 0;
+    border-radius: 0.5rem;
+    border: 1px dashed var(--bs-border-color);
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.oto-brand-preview img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}

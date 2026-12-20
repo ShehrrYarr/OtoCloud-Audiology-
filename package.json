@@ -12,6 +12,7 @@
     },
     "dependencies": {
         "bootstrap-icons": "^1.11.3",
+        "puppeteer": "^26.3.0",
         "remixicon": "^4.6.0"
     }
 }

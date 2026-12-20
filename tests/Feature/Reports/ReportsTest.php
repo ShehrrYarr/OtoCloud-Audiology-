@@ -1,0 +1,196 @@
+<?php
+
+use App\Models\AudiologySession;
+use App\Models\ReportTemplate;
+use App\Reports\BlockCatalog;
+use App\Reports\BlockRenderer;
+use App\Reports\BuiltInTemplates;
+use App\Reports\Pdf\PdfRenderer;
+use App\Reports\ReportContext;
+use App\Support\Demo\SampleClinicData;
+use Livewire\Volt\Volt;
+
+beforeEach(function () {
+    $this->lab = $this->createLab(['code' => 'HLC', 'name' => 'Audiology Center Bahawalpur']);
+    $this->admin = $this->adminOf($this->lab);
+    $this->actingAs($this->admin);
+    $this->patient = $this->createPatient($this->lab, ['first_name' => 'Aswad', 'last_name' => 'Fatima', 'person_id' => '04121701']);
+    $this->session = app(SampleClinicData::class)->addSession($this->patient, 'aswad', now()->subDay(), 'ADM');
+});
+
+function fakePdf(?Throwable $fail = null): void
+{
+    app()->bind(PdfRenderer::class, fn () => new class($fail) implements PdfRenderer
+    {
+        public function __construct(private ?Throwable $fail) {}
+
+        public function render(string $html, string $orientation = 'portrait'): string
+        {
+            if ($this->fail) {
+                throw $this->fail;
+            }
+
+            return '%PDF-fake '.strlen($html);
+        }
+    });
+}
+
+it('renders every block type with data and as an empty design placeholder', function (string $type) {
+    $renderer = app(BlockRenderer::class);
+    $block = ['id' => 'b1', 'type' => $type, 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 50, 'options' => []];
+
+    $html = $renderer->render($block, ReportContext::forSession($this->session->fresh()));
+    $blank = ReportContext::blank($this->lab);
+    $blank->design = true;
+
+    expect($html)->toBeString()
+        ->and($renderer->render($block, $blank))->not->toBe('');
+})->with(fn () => array_keys(BlockCatalog::all()));
+
+it('prints every built-in template for a session', function (string $key) {
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => $key]))
+        ->assertOk()
+        ->assertSee('Audiology Center Bahawalpur')
+        ->assertSee('04121701')
+        ->assertSee(BuiltInTemplates::all()[$key]['name']);
+})->with(fn () => array_keys(BuiltInTemplates::all()));
+
+it('shows the audiogram, PTA and findings on the audiogram report', function () {
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => 'audiogram']))
+        ->assertSee('PURE TONE AUDIOGRAM')
+        ->assertSee('Right/FF1')
+        ->assertSee('Left/FF2')
+        ->assertSee('33.8 dB HL', false)
+        ->assertSee('Mild conductive hearing loss, both ears.');
+});
+
+it('hides extended tests that were not performed', function () {
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => 'full']))
+        ->assertSee('DPOAE')
+        ->assertSee('Speech table')
+        ->assertDontSee('QuickSIN')
+        ->assertDontSee('Real-ear');
+});
+
+it('falls back to the default template for an unknown key', function () {
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => 'nope']))->assertOk()->assertSee('PURE TONE AUDIOGRAM');
+});
+
+it('downloads the report as a PDF and logs it', function () {
+    fakePdf();
+
+    $this->get(route('lab.reports.pdf', [$this->session, 'template' => 'combined']))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf')
+        ->assertHeader('Content-Disposition', 'attachment; filename="04121701-fatima-'.$this->session->session_datetime->format('Y-m-d').'-combine-pta-tymp.pdf"');
+
+    $this->assertDatabaseHas('audit_logs', ['action' => 'report.pdf']);
+});
+
+it('explains when the PDF service is down', function () {
+    fakePdf(new RuntimeException('Chrome not found'));
+
+    $this->get(route('lab.reports.pdf', [$this->session]))->assertStatus(503)->assertSee('print preview');
+});
+
+it('embeds images in the PDF instead of linking them', function () {
+    Illuminate\Support\Facades\Storage::fake('public');
+    Illuminate\Support\Facades\Storage::disk('public')->put('labs/'.$this->lab->id.'/branding/logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+    $this->lab->update(['logo_path' => 'labs/'.$this->lab->id.'/branding/logo.png']);
+
+    $html = app(App\Reports\ReportBuilder::class)->html($this->session->fresh(), app(App\Reports\TemplateRepository::class)->find($this->lab->fresh(), 'audiogram'), forPdf: true);
+
+    expect($html)->toContain('data:image/png;base64,')->not->toContain('/storage/labs/');
+});
+
+it('keeps other labs\' sessions and customers out of reports', function () {
+    $other = $this->createLab(['code' => 'LHC']);
+    $this->actingAs($this->adminOf($other));
+    $this->get(route('lab.reports.preview', [$this->session]))->assertNotFound();
+    $this->get(route('lab.reports.pdf', [$this->session]))->assertNotFound();
+
+    $this->actingAs($this->createCustomer($this->lab));
+    $this->get(route('lab.reports.preview', [$this->session]))->assertForbidden();
+});
+
+it('walks through the print wizard', function () {
+    Volt::test('pages.lab.reports')
+        ->call('chooseClient', $this->patient->id)
+        ->assertSet('sessionId', $this->session->id)
+        ->assertSee('AUD')
+        ->assertSee('IMP')
+        ->call('chooseTemplate', 'tympanogram')
+        ->assertSee(route('lab.reports.preview', [$this->session, 'template' => 'tympanogram']), false)
+        ->assertSee(route('lab.reports.pdf', [$this->session, 'template' => 'tympanogram']), false);
+});
+
+it('saves a built-in template as a lab copy, then updates it', function () {
+    $layout = BuiltInTemplates::all()['audiogram']['layout'];
+    $layout['pages'][0]['blocks'][] = ['id' => 'x1', 'type' => 'text', 'x' => 10, 'y' => 280, 'w' => 80, 'h' => 8, 'options' => ['text' => 'Thank you']];
+    $layout['pages'][0]['blocks'][] = ['id' => 'x2', 'type' => 'not-a-block'];
+
+    $component = Volt::test('pages.lab.report-designer', ['templateKey' => 'audiogram']);
+    $result = $component->call('save', $layout, 'Clinic audiogram', '', false)->assertHasNoErrors()->effects['returns'][0];
+
+    $template = ReportTemplate::sole();
+    expect($result)->toMatchArray(['key' => (string) $template->id, 'navigate' => true])
+        ->and($template->lab_id)->toBe($this->lab->id)
+        ->and(collect($template->layout_json['pages'][0]['blocks'])->pluck('type'))->toContain('text')->not->toContain('not-a-block');
+
+    Volt::test('pages.lab.report-designer', ['templateKey' => (string) $template->id])
+        ->call('save', $template->layout_json, 'Renamed', 'For adults', false)
+        ->assertHasNoErrors();
+
+    expect($template->fresh())->name->toBe('Renamed')->description->toBe('For adults')
+        ->and(ReportTemplate::count())->toBe(1);
+
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => $template->id]))->assertSee('Thank you');
+});
+
+it('requires a template name', function () {
+    Volt::test('pages.lab.report-designer')->call('save', ['pages' => [['blocks' => []]]], '  ', '', false)->assertHasErrors('name');
+});
+
+it('renders blocks for the designer canvas', function () {
+    $html = Volt::test('pages.lab.report-designer', ['previewSessionId' => $this->session->id])
+        ->call('renderBlocks', [['id' => 'abc', 'type' => 'pta', 'x' => 0, 'y' => 0, 'w' => 190, 'h' => 8, 'options' => []]], 0, 1)
+        ->effects['returns'][0];
+
+    expect($html)->toHaveKey('abc')->and($html['abc'])->toContain('33.8 dB HL');
+});
+
+it('duplicates, favourites, defaults and deletes templates', function () {
+    $designer = Volt::test('pages.lab.report-designer')->call('duplicate', 'combined');
+    $copy = ReportTemplate::sole();
+    expect($copy->name)->toBe('Copy of Combine PTA & Tymp');
+
+    $designer->call('toggleFavourite', 'tympanogram')->call('toggleFavourite', (string) $copy->id)->call('setDefault', (string) $copy->id);
+    expect($this->lab->fresh()->setting('reports.favourites'))->toBe(['tympanogram'])
+        ->and($copy->fresh()->is_favourite)->toBeTrue()
+        ->and($this->lab->fresh()->setting('reports.default_template'))->toBe((string) $copy->id);
+
+    Volt::test('pages.lab.report-designer', ['templateKey' => (string) $copy->id])->call('deleteTemplate', (string) $copy->id);
+    expect(ReportTemplate::count())->toBe(0)
+        ->and($this->lab->fresh()->setting('reports.default_template'))->toBe('audiogram');
+});
+
+it('cannot open or delete another lab\'s template', function () {
+    $other = $this->createLab(['code' => 'LHC']);
+    $foreign = app(App\Tenancy\TenantContext::class)->run($other->id, fn () => ReportTemplate::create(['name' => 'Secret layout', 'layout_json' => App\Reports\Layout::blank()]));
+
+    Volt::test('pages.lab.report-designer', ['templateKey' => (string) $foreign->id])
+        ->assertSet('templateKey', 'audiogram')
+        ->assertDontSee('Secret layout');
+
+    expect(fn () => Volt::test('pages.lab.report-designer')->call('deleteTemplate', (string) $foreign->id))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => $foreign->id]))->assertDontSee('Secret layout');
+});
+
+it('uploads pictures for image blocks into the lab\'s report assets', function () {
+    Illuminate\Support\Facades\Storage::fake('public');
+
+    Volt::test('pages.lab.report-designer')
+        ->set('upload', Illuminate\Http\UploadedFile::fake()->image('banner.png'))
+        ->assertDispatched('designer-image', fn ($event, $params) => str_starts_with($params['path'], 'labs/'.$this->lab->id.'/report-assets/'));
+});

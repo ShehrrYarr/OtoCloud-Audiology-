@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Reports;
+
+use Illuminate\Support\Str;
+
+/**
+ * Report layout: pages of absolutely positioned blocks in millimetres.
+ *
+ *   ['orientation' => 'portrait', 'pages' => [['blocks' => [['id', 'type', 'x', 'y', 'w', 'h', 'options' => []], …]], …]]
+ *
+ * normalize() is applied to everything the designer sends, so a stored layout
+ * only ever contains known blocks, sane geometry and whitelisted option values.
+ */
+final class Layout
+{
+    public const MAX_PAGES = 6;
+
+    public const MAX_BLOCKS = 80;
+
+    public const MIN_SIZE = 2;
+
+    public static function size(string $orientation): array
+    {
+        return $orientation === 'landscape' ? [297, 210] : [210, 297];
+    }
+
+    public static function blank(): array
+    {
+        return ['orientation' => 'portrait', 'pages' => [['blocks' => []]]];
+    }
+
+    public static function normalize(array $layout, ?int $labId = null): array
+    {
+        $orientation = ($layout['orientation'] ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';
+        [$pw, $ph] = self::size($orientation);
+
+        $pages = collect($layout['pages'] ?? [])
+            ->take(self::MAX_PAGES)
+            ->map(function ($page) use ($pw, $ph, $labId) {
+                $seen = [];
+
+                return ['blocks' => collect(is_array($page) ? ($page['blocks'] ?? []) : [])
+                    ->filter(fn ($b) => is_array($b) && BlockCatalog::exists((string) ($b['type'] ?? '')))
+                    ->take(self::MAX_BLOCKS)
+                    ->map(function (array $b) use ($pw, $ph, $labId, &$seen) {
+                        $id = preg_match('/^[a-z0-9_-]{1,40}$/i', (string) ($b['id'] ?? '')) ? $b['id'] : 'b'.Str::lower(Str::random(8));
+                        while (isset($seen[$id])) {
+                            $id = 'b'.Str::lower(Str::random(8));
+                        }
+                        $seen[$id] = true;
+
+                        $w = self::clamp($b['w'] ?? 20, self::MIN_SIZE, $pw);
+                        $h = self::clamp($b['h'] ?? 10, self::MIN_SIZE, $ph);
+
+                        return [
+                            'id' => $id,
+                            'type' => $b['type'],
+                            'x' => self::clamp($b['x'] ?? 0, 0, $pw - $w),
+                            'y' => self::clamp($b['y'] ?? 0, 0, $ph - $h),
+                            'w' => $w,
+                            'h' => $h,
+                            'options' => self::options($b['type'], is_array($b['options'] ?? null) ? $b['options'] : [], $labId),
+                        ];
+                    })->values()->all()];
+            })
+            ->values()
+            ->all();
+
+        return ['orientation' => $orientation, 'pages' => $pages ?: [['blocks' => []]]];
+    }
+
+    /** Keep only known options with values of the right kind. */
+    public static function options(string $type, array $options, ?int $labId = null): array
+    {
+        $clean = [];
+
+        foreach (BlockCatalog::get($type)['options'] as $key => $schema) {
+            if (! array_key_exists($key, $options)) {
+                continue;
+            }
+            $value = $options[$key];
+
+            $clean[$key] = match ($schema['type']) {
+                'bool' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+                'number' => is_numeric($value) ? self::clamp($value, $schema['min'], $schema['max']) : ($schema['default'] ?? null),
+                'select' => array_key_exists((string) $value, $schema['options']) ? (string) $value : $schema['default'],
+                'checks' => array_values(array_intersect(array_map('strval', (array) $value), array_map('strval', array_keys($schema['options'])))),
+                'color' => is_string($value) && preg_match('/^#[0-9a-f]{3,8}$/i', $value) ? $value : $schema['default'],
+                'image' => is_string($value) && $labId && preg_match('#^labs/'.$labId.'/report-assets/[A-Za-z0-9._-]+$#', $value) ? $value : null,
+                'textarea' => Str::limit(is_scalar($value) ? (string) $value : '', 2000, ''),
+                default => Str::limit(is_scalar($value) ? (string) $value : '', 200, ''),
+            };
+        }
+
+        return $clean;
+    }
+
+    public static function blockCount(array $layout): int
+    {
+        return collect($layout['pages'] ?? [])->sum(fn ($p) => count($p['blocks'] ?? []));
+    }
+
+    private static function clamp(mixed $value, float $min, float $max): float
+    {
+        return round(max($min, min($max, (float) $value)), 1);
+    }
+}
