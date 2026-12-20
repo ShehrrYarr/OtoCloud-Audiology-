@@ -50,7 +50,7 @@ class AuthenticateCustomer
             throw ValidationException::withMessages(['identifier' => trans('auth.failed')]);
         }
 
-        $active = $matches->filter(fn (User $user) => $user->lab?->is_active)->values();
+        $active = $matches->filter(fn (User $user) => $user->lab?->hasAccess())->values();
 
         if ($active->isEmpty()) {
             throw ValidationException::withMessages([

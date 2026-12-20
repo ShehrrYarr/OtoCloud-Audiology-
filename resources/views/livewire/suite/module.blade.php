@@ -89,6 +89,8 @@ new class extends Component {
 
         $existing = $this->data['images'][$ear] ?? [];
         $room = $section['max'] - count($existing);
+        $quota = app(\App\Services\StorageQuota::class);
+        $quota->ensureRoom($this->session->lab, array_slice($this->photos[$ear], 0, max(0, $room)), "photos.{$ear}");
 
         foreach (array_slice($this->photos[$ear], 0, max(0, $room)) as $photo) {
             $existing[] = $photo->store("labs/{$this->session->lab_id}/sessions/{$this->sessionId}/otoscopy", 'public');
@@ -98,6 +100,7 @@ new class extends Component {
             $this->addError("photos.{$ear}", "Up to {$section['max']} pictures per ear.");
         }
 
+        $quota->forget($this->session->lab_id);
         $this->photos[$ear] = [];
         $this->data['images'][$ear] = $existing;
         $this->persist();

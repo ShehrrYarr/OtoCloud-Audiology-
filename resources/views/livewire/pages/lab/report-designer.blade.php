@@ -175,7 +175,10 @@ new #[PageLayout('layouts.app')] class extends Component {
     public function updatedUpload(): void
     {
         $this->validate(['upload' => ['image', 'max:4096']], [], ['upload' => 'picture']);
+        $quota = app(\App\Services\StorageQuota::class);
+        $quota->ensureRoom(auth()->user()->lab, $this->upload, 'upload');
         $path = $this->upload->store('labs/'.auth()->user()->lab_id.'/report-assets', 'public');
+        $quota->forget(auth()->user()->lab_id);
         $this->upload = null;
         $this->dispatch('designer-image', path: $path);
     }

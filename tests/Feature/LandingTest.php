@@ -1,0 +1,40 @@
+<?php
+
+use App\Enums\Role;
+use App\Models\User;
+use App\Support\Demo\DemoLab;
+
+it('shows the product tour with real screenshots that exist', function () {
+    $response = $this->get('/')->assertOk()->assertSee('Product tour')->assertSee('How it works')->assertSee('FAQ');
+
+    foreach (['audiometry', 'tympanometry', 'extended', 'clients', 'designer', 'report', 'portal'] as $shot) {
+        $response->assertSee("images/landing/{$shot}.jpg", false);
+        expect(public_path("images/landing/{$shot}.jpg"))->toBeFile();
+    }
+});
+
+it('offers exactly two ways in and two one-click demos, never the ops console', function () {
+    $html = $this->get('/')->getContent();
+
+    expect($html)->toContain(route('demo.login', 'lab-admin'))
+        ->toContain(route('demo.login', 'customer'))
+        ->toContain(route('login'))
+        ->toContain(route('portal.login'))
+        ->not->toContain('/ops')
+        ->not->toContain('Super Admin')
+        ->not->toContain('super admin');
+});
+
+it('signs straight into each demo from the landing page', function (string $role, string $home) {
+    app(DemoLab::class)->rebuild();
+
+    $this->post(route('demo.login', $role))->assertRedirect(route($home));
+    $this->assertAuthenticated();
+    expect(auth()->user()->is_demo)->toBeTrue();
+    $this->get(route($home))->assertOk()->assertSee('demo lab');
+})->with([['lab-admin', 'lab.dashboard'], ['customer', 'portal.dashboard']]);
+
+it('has no demo for the super admin', function () {
+    $this->post(route('demo.login', 'super-admin'))->assertNotFound();
+    expect(User::where('role', Role::SuperAdmin->value)->where('is_demo', true)->exists())->toBeFalse();
+});

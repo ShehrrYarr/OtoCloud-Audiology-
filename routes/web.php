@@ -3,6 +3,8 @@
 use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Lab\ReportController;
+use App\Http\Controllers\Ops\ImpersonationController;
+use App\Http\Controllers\Portal\ReportController as PortalReportController;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -61,6 +63,11 @@ Route::middleware(['auth', 'role:lab_admin', 'lab.active'])->prefix('lab')->name
 */
 Route::middleware(['auth', 'role:customer', 'lab.active'])->prefix('portal')->name('portal.')->group(function () {
     Volt::route('/', 'pages.portal.dashboard')->name('dashboard');
+    Volt::route('/results/{session?}', 'pages.portal.results')->name('results');
+    Volt::route('/appointments', 'pages.portal.appointments')->name('appointments');
+    Volt::route('/reports', 'pages.portal.reports')->name('reports');
+    Route::get('/reports/{session}', [PortalReportController::class, 'preview'])->name('reports.preview');
+    Route::get('/reports/{session}/pdf', [PortalReportController::class, 'pdf'])->middleware('throttle:10,1')->name('reports.pdf');
 });
 
 /*
@@ -68,4 +75,11 @@ Route::middleware(['auth', 'role:customer', 'lab.active'])->prefix('portal')->na
 */
 Route::middleware(['auth', 'role:super_admin'])->prefix('ops')->name('ops.')->group(function () {
     Volt::route('/', 'pages.super-admin.dashboard')->name('dashboard');
+    Volt::route('/labs', 'pages.super-admin.labs')->name('labs');
+    Volt::route('/labs/{lab}', 'pages.super-admin.lab-detail')->name('labs.show');
+    Volt::route('/plans', 'pages.super-admin.plans')->name('plans');
+    Volt::route('/audit', 'pages.super-admin.audit')->name('audit');
+    Route::post('/labs/{lab}/impersonate', [ImpersonationController::class, 'start'])->name('impersonate');
 });
+
+Route::post('/impersonation/stop', [ImpersonationController::class, 'stop'])->middleware('auth')->name('impersonation.stop');

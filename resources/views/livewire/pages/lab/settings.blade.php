@@ -158,6 +158,7 @@ new #[Layout('layouts.app')] class extends Component {
     private function storeImage(string $property, string $target): void
     {
         $this->validate([$property => ['image', 'max:2048']]);
+        app(\App\Services\StorageQuota::class)->ensureRoom($this->lab, $this->{$property}, $property);
 
         if ($old = $this->imagePath($property)) {
             Storage::disk('public')->delete($old);
@@ -165,6 +166,7 @@ new #[Layout('layouts.app')] class extends Component {
 
         $path = $this->{$property}->store('labs/'.$this->lab->id.'/branding', 'public');
         $this->writeImagePath($target, $path);
+        app(\App\Services\StorageQuota::class)->forget($this->lab->id);
         $this->{$property} = null;
         app(AuditLogger::class)->log('lab.image_uploaded', $this->lab, ucfirst($property).' uploaded');
         unset($this->lab);

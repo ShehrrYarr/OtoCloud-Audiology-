@@ -22,7 +22,7 @@ class AuditLogger
         return AuditLog::create([
             'lab_id' => $labId ?? $this->labOf($subject) ?? $actor?->lab_id,
             'user_id' => $actor?->id,
-            'impersonator_id' => app()->runningInConsole() ? null : session(self::IMPERSONATOR_SESSION_KEY),
+            'impersonator_id' => Request::hasSession() ? Request::session()->get(self::IMPERSONATOR_SESSION_KEY) : null,
             'action' => $action,
             'subject_type' => $subject?->getMorphClass(),
             'subject_id' => $subject?->getKey(),

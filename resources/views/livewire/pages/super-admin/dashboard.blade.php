@@ -30,6 +30,13 @@ new #[Layout('layouts.app')] #[Title('Platform dashboard')] class extends Compon
             ->get();
     }
 
+    /** Labs whose subscription ends within 30 days or has ended. */
+    #[Computed]
+    public function expiring()
+    {
+        return Lab::whereNotNull('subscription_ends_at')->whereDate('subscription_ends_at', '<=', today()->addDays(30))->orderBy('subscription_ends_at')->get();
+    }
+
     #[Computed]
     public function activity()
     {
@@ -47,10 +54,22 @@ new #[Layout('layouts.app')] #[Title('Platform dashboard')] class extends Compon
         <div class="col-sm-6 col-xl-3"><x-stat-card label="Total sessions" :value="$this->stats['sessions']" icon="ri-line-chart-line" tone="danger" /></div>
     </div>
 
+    @if ($this->expiring->isNotEmpty())
+        <div class="alert alert-warning d-flex flex-wrap gap-2 align-items-center">
+            <i class="ri-time-line fs-5"></i>
+            <span class="fw-medium">Subscriptions to renew:</span>
+            @foreach ($this->expiring as $exp)
+                <a href="{{ route('ops.labs.show', $exp) }}" wire:navigate wire:key="exp-{{ $exp->id }}" class="badge {{ $exp->subscription_ends_at->endOfDay()->isPast() ? 'bg-danger' : 'bg-warning text-dark' }}">
+                    {{ $exp->code }} · {{ $exp->subscription_ends_at->endOfDay()->isPast() ? 'ended' : 'ends' }} {{ $exp->subscription_ends_at->format('d M') }}
+                </a>
+            @endforeach
+        </div>
+    @endif
+
     <div class="row g-4">
         <div class="col-xl-8">
             <div class="card h-100 mb-0">
-                <div class="card-header"><h5 class="card-title mb-0">Labs</h5></div>
+                <div class="card-header d-flex align-items-center"><h5 class="card-title mb-0 flex-grow-1">Labs</h5><a href="{{ route('ops.labs') }}" wire:navigate class="btn btn-sm btn-light">Manage labs</a></div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="bg-body-tertiary">
@@ -60,7 +79,7 @@ new #[Layout('layouts.app')] #[Title('Platform dashboard')] class extends Compon
                             @foreach ($this->labs as $lab)
                                 <tr wire:key="ops-lab-{{ $lab->id }}">
                                     <td>
-                                        <div class="fw-medium">{{ $lab->name }}</div>
+                                        <a href="{{ route('ops.labs.show', $lab) }}" wire:navigate class="fw-medium text-reset">{{ $lab->name }}</a>
                                         <div class="fs-12 text-muted">{{ $lab->code }} · {{ $lab->city }}</div>
                                     </td>
                                     <td>{{ $lab->admin?->email ?? '—' }}</td>
@@ -86,7 +105,7 @@ new #[Layout('layouts.app')] #[Title('Platform dashboard')] class extends Compon
         </div>
         <div class="col-xl-4">
             <div class="card h-100 mb-0">
-                <div class="card-header"><h5 class="card-title mb-0">Recent activity</h5></div>
+                <div class="card-header d-flex align-items-center"><h5 class="card-title mb-0 flex-grow-1">Recent activity</h5><a href="{{ route('ops.audit') }}" wire:navigate class="btn btn-sm btn-light">Audit log</a></div>
                 <ul class="list-group list-group-flush">
                     @forelse ($this->activity as $entry)
                         <li class="list-group-item" wire:key="activity-{{ $entry->id }}">

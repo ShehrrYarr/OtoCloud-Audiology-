@@ -74,6 +74,21 @@ class Lab extends Model
         $query->where('is_active', true);
     }
 
+    /** Why the lab's users cannot work right now (suspended / subscription ended), or null. */
+    public function accessProblem(): ?string
+    {
+        return match (true) {
+            ! $this->is_active => 'Your lab account is suspended. Please contact the OtoCloud team.',
+            $this->subscription_ends_at !== null && $this->subscription_ends_at->endOfDay()->isPast() => 'Your lab\'s OtoCloud subscription has ended. Please contact the OtoCloud team to renew it.',
+            default => null,
+        };
+    }
+
+    public function hasAccess(): bool
+    {
+        return $this->accessProblem() === null;
+    }
+
     public function setting(string $key, mixed $default = null): mixed
     {
         return data_get($this->settings_json, $key, $default);

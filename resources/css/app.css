@@ -583,3 +583,100 @@
     max-height: 100%;
     object-fit: contain;
 }
+
+/* ---------- Customer portal ---------- */
+.oto-portal-chart { max-width: 34rem; margin-inline: auto; }
+.oto-portal-chart svg { display: block; width: 100%; height: auto; }
+
+/* ---------- Landing page ---------- */
+.oto-landing { --l-radius: 1rem; --l-border: var(--bs-border-color); background: var(--bs-body-bg); }
+.oto-landing [x-cloak] { display: none !important; }
+.oto-landing section[id] { scroll-margin-top: 5rem; }
+.oto-l-nav { position: sticky; top: 0; z-index: 1030; background: color-mix(in srgb, var(--bs-body-bg) 85%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s; }
+.oto-l-nav.is-scrolled { border-bottom-color: var(--l-border); box-shadow: 0 6px 24px -18px rgba(15, 23, 42, .35); }
+.oto-l-link { color: var(--bs-secondary-color); font-weight: 500; text-decoration: none; }
+.oto-l-link:hover, .oto-l-link:focus-visible { color: var(--bs-primary); }
+
+.oto-l-hero { padding: 4.5rem 0 3.5rem; background:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(var(--bs-primary-rgb), .12), transparent 60%),
+    radial-gradient(40rem 25rem at -10% 20%, rgba(var(--bs-info-rgb), .10), transparent 60%); }
+.oto-l-eyebrow { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .8rem; border-radius: 99px; font-size: .8125rem; font-weight: 500; color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), .1); margin-bottom: 1.25rem; }
+.oto-l-title { font-size: clamp(2.2rem, 1.4rem + 3vw, 3.6rem); font-weight: 700; line-height: 1.08; letter-spacing: -.02em; margin-bottom: 1.25rem; text-wrap: balance; }
+.oto-l-lead { font-size: 1.125rem; color: var(--bs-secondary-color); margin-bottom: 2rem; max-width: 34rem; }
+.oto-l-hero-shot { position: relative; padding: 1.5rem 0 1.5rem 1.5rem; }
+
+.oto-l-frame { display: block; width: 100%; padding: 0; border: 1px solid var(--l-border); border-radius: .85rem; overflow: hidden; background: var(--bs-body-bg); box-shadow: 0 30px 60px -30px rgba(15, 23, 42, .45), 0 12px 24px -16px rgba(15, 23, 42, .25); cursor: zoom-in; transition: transform .25s ease, box-shadow .25s ease; }
+.oto-l-frame:hover { transform: translateY(-3px); box-shadow: 0 40px 70px -30px rgba(15, 23, 42, .5), 0 14px 28px -16px rgba(15, 23, 42, .3); }
+.oto-l-frame:focus-visible { outline: 3px solid rgba(var(--bs-primary-rgb), .5); outline-offset: 3px; }
+.oto-l-frame img { display: block; width: 100%; height: auto; }
+.oto-l-frame.is-portrait { max-width: 34rem; margin-inline: auto; }
+.oto-l-frame-bar { display: flex; align-items: center; gap: .35rem; padding: .55rem .8rem; background: var(--bs-tertiary-bg); border-bottom: 1px solid var(--l-border); font-size: .75rem; color: var(--bs-secondary-color); }
+.oto-l-frame-bar i { width: .6rem; height: .6rem; border-radius: 50%; background: #f87171; }
+.oto-l-frame-bar i:nth-child(2) { background: #fbbf24; }
+.oto-l-frame-bar i:nth-child(3) { background: #34d399; }
+.oto-l-frame-bar span { margin-left: .5rem; }
+
+.oto-l-float { position: absolute; display: flex; align-items: center; gap: .65rem; padding: .65rem .9rem; border-radius: .85rem; background: var(--bs-body-bg); border: 1px solid var(--l-border); box-shadow: 0 18px 36px -18px rgba(15, 23, 42, .4); font-size: .875rem; animation: oto-l-float 6s ease-in-out infinite; }
+.oto-l-float strong, .oto-l-float small { display: block; line-height: 1.25; }
+.oto-l-float small { color: var(--bs-secondary-color); }
+.oto-l-float-icon { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: .65rem; font-size: 1.1rem; }
+.oto-l-float-1 { left: 0; bottom: 18%; }
+.oto-l-float-2 { right: -.5rem; top: 0; animation-delay: -3s; }
+@keyframes oto-l-float { 50% { transform: translateY(-6px); } }
+
+.oto-l-strip { border-block: 1px solid var(--l-border); padding: 1.1rem 0; background: var(--bs-tertiary-bg); }
+.oto-l-strip li { display: inline-flex; align-items: center; gap: .45rem; font-weight: 500; color: var(--bs-secondary-color); }
+.oto-l-strip i { color: var(--bs-primary); font-size: 1.15rem; }
+
+.oto-l-section { padding: 5rem 0; }
+.oto-l-alt { background: var(--bs-tertiary-bg); }
+.oto-l-head { max-width: 44rem; margin: 0 auto 3rem; text-align: center; }
+.oto-l-head h2 { font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.4rem); font-weight: 700; letter-spacing: -.015em; text-wrap: balance; }
+.oto-l-head p { color: var(--bs-secondary-color); font-size: 1.0625rem; margin-bottom: 0; }
+.oto-l-kicker { display: inline-block; font-size: .8125rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--bs-primary); margin-bottom: .6rem; }
+
+.oto-l-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-bottom: 2.5rem; }
+.oto-l-tabs button { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 1rem; border-radius: 99px; border: 1px solid var(--l-border); background: var(--bs-body-bg); color: var(--bs-body-color); font-weight: 500; transition: background .15s, color .15s, border-color .15s; }
+.oto-l-tabs button:hover { border-color: var(--bs-primary); color: var(--bs-primary); }
+.oto-l-tabs button.active { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+.oto-l-tabs button:focus-visible { outline: 3px solid rgba(var(--bs-primary-rgb), .4); outline-offset: 2px; }
+
+.oto-l-checks { list-style: none; padding: 0; margin: 0; }
+.oto-l-checks li { position: relative; padding-left: 1.75rem; margin-bottom: .6rem; }
+.oto-l-checks li::before { content: "\eb80"; font-family: "remixicon"; position: absolute; left: 0; top: -.05rem; color: var(--bs-success); font-size: 1.1rem; }
+
+.oto-l-card { display: flex; flex-direction: column; padding: 1.75rem; border-radius: var(--l-radius); border: 1px solid var(--l-border); background: var(--bs-body-bg); transition: transform .2s, box-shadow .2s; }
+.oto-l-card:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -28px rgba(15, 23, 42, .45); }
+.oto-l-card-icon { display: inline-grid; place-items: center; width: 3rem; height: 3rem; border-radius: .85rem; font-size: 1.4rem; background: rgba(var(--bs-primary-rgb), .1); color: var(--bs-primary); margin-bottom: 1.1rem; }
+.oto-l-demo { padding: 2.25rem; }
+
+.oto-l-step { position: relative; height: 100%; padding: 1.75rem; border-radius: var(--l-radius); border: 1px dashed var(--l-border); }
+.oto-l-step-n { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--bs-primary); color: #fff; font-weight: 700; margin-bottom: 1rem; }
+
+.oto-l-faq { max-width: 48rem; }
+.oto-l-faq-item { border-bottom: 1px solid var(--l-border); }
+.oto-l-faq-item summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.15rem 0; font-weight: 600; font-size: 1.0625rem; cursor: pointer; list-style: none; }
+.oto-l-faq-item summary::-webkit-details-marker { display: none; }
+.oto-l-faq-item summary i { font-size: 1.25rem; color: var(--bs-secondary-color); transition: transform .2s; }
+.oto-l-faq-item[open] summary i { transform: rotate(45deg); }
+.oto-l-faq-item p { color: var(--bs-secondary-color); padding-bottom: 1.15rem; margin: 0; }
+
+.oto-l-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 2.5rem 3rem; border-radius: 1.25rem; color: #fff; background: linear-gradient(120deg, var(--bs-primary), color-mix(in srgb, var(--bs-primary) 55%, #0f172a)); }
+.oto-l-footer { padding: 2rem 0; border-top: 1px solid var(--l-border); }
+
+.oto-l-lightbox { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 2rem; background: rgba(15, 23, 42, .85); cursor: zoom-out; }
+.oto-l-lightbox img { max-width: calc(100vw - 4rem); max-height: calc(100vh - 4rem); object-fit: contain; border-radius: .5rem; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); cursor: default; }
+.oto-l-lightbox-close { position: absolute; top: 1rem; right: 1rem; }
+
+@media (max-width: 991.98px) {
+    .oto-l-hero { padding-top: 2.5rem; }
+    .oto-l-hero-shot { padding-left: 0; }
+    .oto-l-float { display: none; }
+    .oto-l-section { padding: 3.5rem 0; }
+    .oto-l-cta { padding: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .oto-l-float { animation: none; }
+    .oto-l-frame, .oto-l-card { transition: none; }
+    .oto-l-frame:hover, .oto-l-card:hover { transform: none; }
+}

@@ -156,6 +156,9 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
         }
 
         $this->validate(['picture' => ['nullable', 'image', 'max:4096']]);
+        if ($this->picture) {
+            app(\App\Services\StorageQuota::class)->ensureRoom(auth()->user()->lab, $this->picture, 'picture');
+        }
 
         $patient = $this->form->save();
 
@@ -261,6 +264,8 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
             );
             $patient->update(['picture_path' => $path]);
         }
+
+        app(\App\Services\StorageQuota::class)->forget($patient->lab_id);
 
         $this->reset('picture', 'removePicture');
     }

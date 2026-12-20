@@ -29,10 +29,8 @@ class AuthenticateStaff
             throw ValidationException::withMessages(['email' => trans('auth.failed')]);
         }
 
-        if ($role === Role::LabAdmin && ! $user->lab?->is_active) {
-            throw ValidationException::withMessages([
-                'email' => 'This lab is suspended. Please contact the OtoCloud team.',
-            ]);
+        if ($role === Role::LabAdmin && ($problem = $user->lab?->accessProblem() ?? ($user->lab ? null : 'This lab no longer exists.'))) {
+            throw ValidationException::withMessages(['email' => $problem]);
         }
 
         $throttle->clear();

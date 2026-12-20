@@ -7,14 +7,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Signs lab users out as soon as their lab is suspended or deleted. */
+/** Signs lab users out as soon as their lab is suspended, its subscription ends, or it is deleted. */
 class EnsureLabIsActive
 {
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
 
-        if ($user && $user->lab_id !== null && ! $user->lab?->is_active) {
+        if ($user && $user->lab_id !== null && ($problem = $user->lab?->accessProblem() ?? ($user->lab ? null : 'Your lab no longer exists.'))) {
             $loginRoute = $user->role->loginRoute();
 
             Auth::guard('web')->logout();
@@ -22,7 +22,7 @@ class EnsureLabIsActive
             $request->session()->regenerateToken();
 
             return redirect()->route($loginRoute)
-                ->with('status', 'Your lab account is suspended. Please contact the OtoCloud team.');
+                ->with('status', $problem);
         }
 
         return $next($request);

@@ -30,6 +30,7 @@ Seeded development logins are defined in `config/otocloud.php` (overridable thro
 ```powershell
 php vendor/bin/pest            # test suite (SQLite in memory)
 php artisan demo:reset         # rebuild the shared demo lab (also scheduled nightly at 03:00)
+php artisan landing:screenshots --url=http://localhost:8000   # refresh the landing page screenshots (local only; needs the app running and Chrome)
 ```
 
 ## PDF reports (headless Chrome)
@@ -63,4 +64,11 @@ If Chrome is unavailable the PDF button shows a page that links to the print pre
   `App\Reports\BlockCatalog` and rendered by `resources/views/reports/blocks/*` — the designer
   canvas, print preview and PDF all use the same views. Built-in templates live in
   `App\Reports\BuiltInTemplates`; lab templates in `report_templates`.
+- **Plans & limits**: `plans.max_patients` is checked when a client is created and `max_storage_mb`
+  on every upload (`App\Services\StorageQuota`). A lab whose `subscription_ends_at` has passed is
+  treated like a suspended one: its users cannot sign in (`Lab::accessProblem()`).
+- **Support access**: the super admin can sign in as a lab admin (`ImpersonationController`). The
+  start and end are audited, and everything done meanwhile carries `audit_logs.impersonator_id`.
+- **Customer portal**: patients only see sessions marked *Final* (`App\Portal\PortalAccess`); another
+  patient's session answers 404. Reports use the lab's default template.
 - MySQL tables must be InnoDB (`DB_ENGINE`, default `InnoDB`), WAMP defaults to MyISAM.

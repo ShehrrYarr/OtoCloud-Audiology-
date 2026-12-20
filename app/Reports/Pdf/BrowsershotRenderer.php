@@ -9,13 +9,19 @@ class BrowsershotRenderer implements PdfRenderer
 {
     public function render(string $html, string $orientation = 'portrait'): string
     {
-        $browser = Browsershot::html($html)
+        return self::configure(Browsershot::html($html))
             ->format('A4')
             ->landscape($orientation === 'landscape')
             ->margins(0, 0, 0, 0)
             ->showBackground()
             ->emulateMedia('print')
-            ->timeout((int) config('otocloud.pdf.timeout', 60));
+            ->pdf();
+    }
+
+    /** Applies the Chrome/Node settings from config/otocloud.php. */
+    public static function configure(Browsershot $browser): Browsershot
+    {
+        $browser->timeout((int) config('otocloud.pdf.timeout', 60));
 
         if ($chrome = config('otocloud.pdf.chrome_path')) {
             $browser->setChromePath($chrome);
@@ -30,6 +36,6 @@ class BrowsershotRenderer implements PdfRenderer
             $browser->noSandbox();
         }
 
-        return $browser->pdf();
+        return $browser;
     }
 }
