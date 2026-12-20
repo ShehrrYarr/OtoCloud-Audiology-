@@ -44,3 +44,246 @@
 .oto-demo-banner {
     font-size: 0.8125rem;
 }
+
+/* ---- Clients screen (OtoAccess layout) ---- */
+.oto-client-picture {
+    width: 5.5rem;
+    height: 5.5rem;
+    place-items: center;
+}
+
+.oto-instrument-box {
+    background: rgba(var(--bs-warning-rgb), 0.12);
+    border-color: rgba(var(--bs-warning-rgb), 0.35) !important;
+}
+
+.oto-client-grid tbody tr {
+    cursor: pointer;
+}
+
+.oto-timeline > li:last-child > div {
+    border-bottom: 0 !important;
+}
+
+.oto-date-picker .form-control[readonly] {
+    cursor: pointer;
+}
+
+.air-datepicker {
+    --adp-z-index: 1080;
+}
+
+/* ---- Diagnostic Suite ---- */
+.oto-suite-panel .card-header {
+    background: linear-gradient(180deg, #5f9ea0 0%, #4a8587 100%);
+    color: #fff;
+}
+
+.oto-suite-panel .card-header h6 {
+    color: #fff;
+}
+
+.oto-suite-tabs {
+    position: sticky;
+    top: calc(var(--bs-app-header-height, 70px) + 1rem);
+}
+
+.oto-suite-tabs .nav-link {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    padding: 1rem 0.5rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    border-radius: 0 0.5rem 0.5rem 0;
+    margin-bottom: 0.35rem;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+}
+
+.oto-suite-tabs .nav-link.active {
+    background: var(--bs-primary);
+    color: #fff;
+}
+
+.rotate-180 {
+    transform: rotate(180deg);
+}
+
+/* Channel panel */
+.oto-channel-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 6.5rem;
+}
+
+.oto-channel-heading {
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: #2a6f73;
+    text-align: center;
+    margin-bottom: 0.25rem;
+}
+
+.oto-channel-option {
+    border: 0;
+    background: transparent;
+    font-size: 0.78rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.3rem;
+    color: var(--bs-body-color);
+    text-align: center;
+}
+
+.oto-channel-option:hover {
+    background: var(--bs-tertiary-bg);
+}
+
+.oto-channel-option.active {
+    background: #ffa726;
+    color: #1d1d1d;
+    font-weight: 600;
+}
+
+.oto-display {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1.4fr 1fr;
+    align-items: center;
+    background: #141414;
+    color: #fff;
+    border-radius: 0.6rem;
+    padding: 0.9rem 1.25rem 2.2rem;
+    min-height: 8rem;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+.oto-display-db {
+    font-size: 2.6rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.oto-display-unit {
+    font-size: 1.2rem;
+    margin-left: 0.35rem;
+}
+
+.oto-display-caption {
+    font-size: 0.72rem;
+    color: #cfcfcf;
+}
+
+.oto-display-center {
+    text-align: center;
+}
+
+.oto-display-freq {
+    font-size: 1.8rem;
+    font-weight: 600;
+}
+
+.oto-display-modes {
+    position: absolute;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 0.45rem;
+    display: flex;
+    justify-content: space-between;
+}
+
+.oto-display-modes button {
+    border: 0;
+    background: #2b2b2b;
+    color: #cfcfcf;
+    font-size: 0.68rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 0.2rem;
+}
+
+.oto-display-modes button.on {
+    background: #ffa726;
+    color: #1d1d1d;
+    font-weight: 600;
+}
+
+.oto-stimuli {
+    display: inline-flex;
+    border-radius: 0.45rem;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.oto-stimuli button {
+    border: 0;
+    background: #e6eef0;
+    color: #2a6f73;
+    padding: 0.55rem 0.8rem;
+    font-size: 1.1rem;
+}
+
+.oto-stimuli button:hover {
+    background: #d4e3e6;
+}
+
+.oto-stimuli .oto-stimuli-main {
+    background: linear-gradient(180deg, #3d8f94, #2a6f73);
+    color: #fff;
+    font-size: 0.9rem;
+    min-width: 6rem;
+}
+
+.oto-stimuli .oto-stimuli-main.oto-mask-on {
+    background: linear-gradient(180deg, #ffb74d, #f57c00);
+}
+
+[data-bs-theme="dark"] .oto-stimuli button:not(.oto-stimuli-main) {
+    background: #2d3a3c;
+    color: #b9dfe2;
+}
+
+/* Charts */
+.oto-audiogram,
+.oto-tympanogram {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #fff;
+    border-radius: 0.4rem;
+}
+
+.oto-chart-hit {
+    cursor: crosshair;
+}
+
+.oto-chart-cursor {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.oto-trace-edit {
+    cursor: crosshair;
+    outline: 2px dashed var(--bs-warning);
+    outline-offset: 2px;
+    border-radius: 0.4rem;
+}
+
+.oto-quick-table input {
+    min-width: 3.25rem;
+}
+
+.oto-quick-table input:focus {
+    box-shadow: inset 0 0 0 2px var(--bs-primary);
+}
+
+.oto-legend table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.oto-legend svg {
+    display: block;
+    margin: 0 auto;
+}

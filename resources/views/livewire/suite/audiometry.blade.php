@@ -1,0 +1,508 @@
+<?php
+
+use App\Audiology\HearingLossGrade;
+use App\Charts\AudiogramChart;
+use App\Enums\Conduction;
+use App\Enums\CurveType;
+use App\Enums\Ear;
+use App\Enums\Stimulus;
+use App\Enums\Transducer;
+use App\Models\AudiogramPoint;
+use App\Models\AudiologySession;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Livewire\Volt\Component;
+
+/*
+ * AUD: manual pure-tone audiometry. Points come from the virtual audiometer
+ * (keyboard / Stimuli button), from clicking the charts, or from the table.
+ * Chart + overlay options live on the session (counseling_overlays_json).
+ */
+new class extends Component {
+    /** Quick-entry table rows: key => [label, ear, conduction, masked]. */
+    public const ROWS = [
+        'right_air' => ['Right air', 'right', 'air', false],
+        'right_air_m' => ['Right air (masked)', 'right', 'air', true],
+        'right_bone' => ['Right bone', 'right', 'bone', false],
+        'right_bone_m' => ['Right bone (masked)', 'right', 'bone', true],
+        'ff1' => ['Free field 1', 'ff1', 'free_field', false],
+        'left_air' => ['Left air', 'left', 'air', false],
+        'left_air_m' => ['Left air (masked)', 'left', 'air', true],
+        'left_bone' => ['Left bone', 'left', 'bone', false],
+        'left_bone_m' => ['Left bone (masked)', 'left', 'bone', true],
+        'ff2' => ['Free field 2', 'ff2', 'free_field', false],
+    ];
+
+    public const OVERLAYS = [
+        'banana' => ['Speech banana', 'ri-leaf-line'],
+        'severity' => ['Severity areas', 'ri-stack-line'],
+        'sounds' => ['Sound examples', 'ri-volume-up-line'],
+        'phonemes' => ['Phonemes', 'ri-font-size'],
+    ];
+
+    #[Locked]
+    public int $sessionId;
+
+    public string $curve = 'HL';
+
+    public bool $hf = false;
+
+    public bool $hideUnmasked = false;
+
+    public bool $offsetBone = false;
+
+    /** @var list<string> */
+    public array $overlays = [];
+
+    public bool $showTable = false;
+
+    public function mount(AudiologySession $session): void
+    {
+        $this->authorize('update', $session->patient);
+        $this->sessionId = $session->id;
+
+        $options = $session->counseling_overlays_json ?? [];
+        $this->overlays = array_values(array_intersect($options['overlays'] ?? [], array_keys(self::OVERLAYS)));
+        $this->hf = (bool) ($options['hf'] ?? $session->audiogramPoints()->where('frequency_hz', '>', 8000)->exists());
+        $this->hideUnmasked = (bool) ($options['hide_unmasked'] ?? false);
+        $this->offsetBone = (bool) ($options['offset_bone'] ?? false);
+    }
+
+    #[Computed]
+    public function session(): AudiologySession
+    {
+        return AudiologySession::findOrFail($this->sessionId);
+    }
+
+    /** @return Collection<int, AudiogramPoint> */
+    #[Computed]
+    public function points(): Collection
+    {
+        return $this->session->audiogramPoints()->orderBy('frequency_hz')->get();
+    }
+
+    public function chart(string $side): string
+    {
+        return (new AudiogramChart($side, $this->points, [
+            'hf' => $this->hf,
+            'overlays' => $this->overlays,
+            'hide_unmasked' => $this->hideUnmasked,
+            'offset_bone' => $this->offsetBone,
+            'id' => "aud-{$this->sessionId}-{$side}",
+        ]))->render();
+    }
+
+    public function pta(Ear $ear): array
+    {
+        return HearingLossGrade::forEar($this->points, $ear);
+    }
+
+    /** Table cell text for one row/frequency in the current curve. */
+    public function cell(string $row, int $frequency): string
+    {
+        [, $ear, $conduction, $masked] = self::ROWS[$row];
+        $point = $this->points->first(fn (AudiogramPoint $p) => $p->ear->value === $ear && $p->conduction->value === $conduction
+            && $p->masked === $masked && $p->curve_type->value === $this->curve && $p->frequency_hz === $frequency);
+
+        return $point ? $point->db_hl.($point->no_response ? ' NR' : '') : '';
+    }
+
+    public function storePoint(array $point): void
+    {
+        $data = validator($point, [
+            'ear' => ['required', Rule::enum(Ear::class)],
+            'conduction' => ['required', Rule::enum(Conduction::class)],
+            'transducer' => ['required', Rule::enum(Transducer::class)],
+            'stimulus' => ['required', Rule::enum(Stimulus::class)],
+            'masked' => ['required', 'boolean'],
+            'masking_level_db' => ['nullable', 'integer', 'between:0,120'],
+            'curve_type' => ['required', Rule::enum(CurveType::class)],
+            'frequency_hz' => ['required', 'integer', Rule::in(AudiogramChart::frequencies(true))],
+            'db_hl' => ['required', 'integer', 'between:'.AudiogramPoint::MIN_DB.','.AudiogramPoint::MAX_DB],
+            'no_response' => ['required', 'boolean'],
+        ])->validate();
+
+        $this->guardCombination($data);
+
+        AudiogramPoint::updateOrCreate(
+            [
+                'audiology_session_id' => $this->sessionId,
+                'ear' => $data['ear'],
+                'conduction' => $data['conduction'],
+                'curve_type' => $data['curve_type'],
+                'masked' => $data['masked'],
+                'frequency_hz' => $data['frequency_hz'],
+            ],
+            [
+                'transducer' => $data['transducer'],
+                'stimulus' => $data['stimulus'],
+                'masking_level_db' => $data['masked'] ? $data['masking_level_db'] : null,
+                'db_hl' => $data['db_hl'],
+                'no_response' => $data['no_response'],
+            ],
+        );
+
+        if ($data['frequency_hz'] > 8000 && ! $this->hf) {
+            $this->hf = true;
+            $this->saveOptions();
+        }
+
+        unset($this->points);
+    }
+
+    public function deletePoint(string $ear, string $conduction, string $curve, bool $masked, int $frequency): void
+    {
+        $this->session->audiogramPoints()
+            ->where(compact('ear', 'conduction'))
+            ->where('curve_type', $curve)
+            ->where('masked', $masked)
+            ->where('frequency_hz', $frequency)
+            ->delete();
+
+        unset($this->points);
+    }
+
+    /** Quick-entry table: "35", "120 NR", "nr 110" or empty (= delete). */
+    public function setCell(string $row, int $frequency, string $value): void
+    {
+        abort_unless(isset(self::ROWS[$row]), 400);
+        [, $ear, $conduction, $masked] = self::ROWS[$row];
+        $value = trim($value);
+
+        if ($value === '') {
+            $this->deletePoint($ear, $conduction, $this->curve, $masked, $frequency);
+
+            return;
+        }
+
+        if (! preg_match('/^(nr)?\s*(-?\d{1,3})\s*(nr)?$/i', $value, $m)) {
+            $this->addError("cell.{$row}.{$frequency}", 'Use a number like 35 or "120 NR".');
+
+            return;
+        }
+
+        $this->resetErrorBag("cell.{$row}.{$frequency}");
+        $db = (int) $m[2];
+        $existing = $this->points->first(fn (AudiogramPoint $p) => $p->ear->value === $ear && $p->conduction->value === $conduction
+            && $p->masked === $masked && $p->curve_type->value === $this->curve && $p->frequency_hz === $frequency);
+
+        $this->storePoint([
+            'ear' => $ear,
+            'conduction' => $conduction,
+            'transducer' => $existing?->transducer->value ?? match ($conduction) {
+                'bone' => 'bone', 'free_field' => 'free_field', default => $frequency > 8000 ? 'hf_phone' : 'phone',
+            },
+            'stimulus' => $existing?->stimulus->value ?? ($conduction === 'free_field' ? 'warble' : 'tone'),
+            'masked' => $masked,
+            'masking_level_db' => $existing?->masking_level_db,
+            'curve_type' => $this->curve,
+            'frequency_hz' => $frequency,
+            'db_hl' => max(AudiogramPoint::MIN_DB, min(AudiogramPoint::MAX_DB, $db)),
+            'no_response' => ! empty($m[1]) || ! empty($m[3]),
+        ]);
+    }
+
+    public function clearCurve(): void
+    {
+        $this->session->audiogramPoints()->where('curve_type', $this->curve)->delete();
+        unset($this->points);
+        $this->dispatch('toast', message: "{$this->curve} points cleared.", type: 'secondary');
+    }
+
+    public function toggleOverlay(string $key): void
+    {
+        abort_unless(isset(self::OVERLAYS[$key]), 400);
+        $this->overlays = in_array($key, $this->overlays, true)
+            ? array_values(array_diff($this->overlays, [$key]))
+            : [...$this->overlays, $key];
+        $this->saveOptions();
+    }
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['hf', 'hideUnmasked', 'offsetBone'], true)) {
+            $this->saveOptions();
+        }
+
+        if ($property === 'curve') {
+            abort_unless(CurveType::tryFrom($this->curve), 400);
+        }
+    }
+
+    private function saveOptions(): void
+    {
+        $this->session->update(['counseling_overlays_json' => [
+            ...($this->session->counseling_overlays_json ?? []),
+            'overlays' => $this->overlays,
+            'hf' => $this->hf,
+            'hide_unmasked' => $this->hideUnmasked,
+            'offset_bone' => $this->offsetBone,
+        ]]);
+        unset($this->session);
+    }
+
+    /** Reject physically meaningless combinations (e.g. bone conduction on FF1). */
+    private function guardCombination(array $data): void
+    {
+        $valid = match ($data['conduction']) {
+            'air' => in_array($data['ear'], ['right', 'left'], true) && in_array($data['transducer'], ['phone', 'insert', 'hf_phone'], true),
+            'bone' => in_array($data['ear'], ['right', 'left'], true) && $data['transducer'] === 'bone',
+            'free_field' => in_array($data['ear'], ['ff1', 'ff2'], true) && $data['transducer'] === 'free_field',
+        };
+
+        if (! $valid) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['point' => 'That output cannot record this kind of threshold.']);
+        }
+    }
+}; ?>
+
+@php
+    $geometry = AudiogramChart::geometry(false);
+    $hfGeometry = AudiogramChart::geometry(true);
+    $frequencies = AudiogramChart::frequencies($hf);
+@endphp
+
+<div x-data="audiometer({ geometry: @js($geometry), hfGeometry: @js($hfGeometry), curve: $wire.entangle('curve').live, hf: $wire.entangle('hf').live })"
+     class="oto-aud">
+
+    {{-- ===== Channel panel (Diagnostic Suite replica) ===== --}}
+    <div class="card oto-audiometer mb-4">
+        <div class="card-body p-3">
+            <div class="row g-3 align-items-stretch">
+                {{-- Channel 1: output + input --}}
+                <div class="col-lg-auto d-flex gap-3">
+                    <div class="oto-channel-list">
+                        <div class="oto-channel-heading">Output</div>
+                        <template x-for="(o, key) in outputs" :key="key">
+                            <button type="button" class="oto-channel-option" :class="{ active: ch1.output === key }" x-on:click="setOutput(key)" x-text="o.label"></button>
+                        </template>
+                    </div>
+                    <div class="oto-channel-list">
+                        <div class="oto-channel-heading">Input</div>
+                        <template x-for="(label, key) in inputs" :key="key">
+                            <button type="button" class="oto-channel-option" :class="{ active: ch1.input === key }" x-on:click="ch1.input = key" x-text="label"></button>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- Display + controls --}}
+                <div class="col-lg">
+                    <div class="d-flex justify-content-between mb-2 px-1">
+                        <span class="fw-semibold text-danger">Channel 1</span>
+                        <span class="fw-semibold text-primary">Channel 2</span>
+                    </div>
+                    <div class="oto-display">
+                        <div class="oto-display-level">
+                            <span class="oto-display-db" x-text="ch1.db"></span><span class="oto-display-unit">dB</span>
+                            <div class="oto-display-caption">HL</div>
+                        </div>
+                        <div class="oto-display-center">
+                            <div class="oto-display-caption" x-text="inputs[ch1.input]"></div>
+                            <div class="oto-display-freq" x-text="frequencyLabel"></div>
+                            <div class="oto-display-caption">Frequency</div>
+                        </div>
+                        <div class="oto-display-level text-end" :class="{ 'opacity-50': !isMasked }">
+                            <span class="oto-display-db" x-text="ch2.db"></span><span class="oto-display-unit">dB</span>
+                            <div class="oto-display-caption">HL</div>
+                        </div>
+                        <div class="oto-display-modes">
+                            <span class="d-flex gap-1">
+                                <button type="button" :class="{ on: ch1.mode === 'man' }" x-on:click="ch1.mode = 'man'">Man</button>
+                                <button type="button" :class="{ on: ch1.mode === 'rev' }" x-on:click="ch1.mode = 'rev'">Rev</button>
+                                <button type="button" :class="{ on: pulse === 'single' }" x-on:click="pulse = 'single'" title="Single pulse">⎍</button>
+                                <button type="button" :class="{ on: pulse === 'multi' }" x-on:click="pulse = 'multi'" title="Multi pulse">⎍⎍</button>
+                            </span>
+                            <span class="d-flex gap-1">
+                                <button type="button" :class="{ on: ch2.mode === 'man' }" x-on:click="ch2.mode = 'man'">Man</button>
+                                <button type="button" :class="{ on: ch2.mode === 'rev' }" x-on:click="ch2.mode = 'rev'">Rev</button>
+                                <button type="button" :class="{ on: ch2.mode === 'sim' }" x-on:click="ch2.mode = 'sim'">Sim</button>
+                                <button type="button" :class="{ on: ch2.mode === 'alt' }" x-on:click="ch2.mode = 'alt'">Alt</button>
+                                <button type="button" :class="{ on: masking }" x-on:click="masking = !masking" title="Masking on/off (M)">Masking</button>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center gap-2 mt-3">
+                        <div class="oto-stimuli">
+                            <button type="button" x-on:click="stepLevel(-1)" title="Level down (↓)"><i class="ri-arrow-down-s-fill"></i></button>
+                            <button type="button" class="oto-stimuli-main" x-on:click="store(false)" :disabled="busy" title="Store threshold (Enter)">Stimuli</button>
+                            <button type="button" x-on:click="stepLevel(1)" title="Level up (↑)"><i class="ri-arrow-up-s-fill"></i></button>
+                        </div>
+                        <div class="oto-stimuli">
+                            <button type="button" x-on:click="stepFrequency(-1)" title="Previous frequency (←)"><i class="ri-arrow-left-s-fill"></i></button>
+                            <button type="button" x-on:click="stepFrequency(1)" title="Next frequency (→)"><i class="ri-arrow-right-s-fill"></i></button>
+                        </div>
+                        <div class="oto-stimuli">
+                            <button type="button" x-on:click="stepMasking(-1)" title="Masking down (Shift+↓)"><i class="ri-arrow-down-s-fill"></i></button>
+                            <button type="button" class="oto-stimuli-main" :class="{ 'oto-mask-on': masking }" x-on:click="masking = !masking" title="Masking (M)">Mask</button>
+                            <button type="button" x-on:click="stepMasking(1)" title="Masking up (Shift+↑)"><i class="ri-arrow-up-s-fill"></i></button>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" x-on:click="store(true)" title="No response at this level (N)"><i class="ri-arrow-down-line me-1"></i>No response</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" x-on:click="remove()" title="Remove the point at this frequency (Delete)"><i class="ri-eraser-line me-1"></i>Remove point</button>
+                    </div>
+                </div>
+
+                {{-- Channel 2: input + output (masking) --}}
+                <div class="col-lg-auto d-flex gap-3">
+                    <div class="oto-channel-list">
+                        <div class="oto-channel-heading">Input</div>
+                        <template x-for="(label, key) in inputs" :key="key">
+                            <button type="button" class="oto-channel-option" :class="{ active: ch2.input === key }" x-on:click="ch2.input = key" x-text="label"></button>
+                        </template>
+                    </div>
+                    <div class="oto-channel-list">
+                        <div class="oto-channel-heading">Output</div>
+                        <template x-for="(label, key) in maskingOutputs" :key="key">
+                            <button type="button" class="oto-channel-option" :class="{ active: ch2.output === key }" x-on:click="ch2.output = key" x-text="label"></button>
+                        </template>
+                    </div>
+                </div>
+            </div>
+            <p class="fs-12 text-muted text-center mb-0 mt-3">
+                Keyboard: <kbd>↑</kbd><kbd>↓</kbd> level · <kbd>←</kbd><kbd>→</kbd> frequency · <kbd>Enter</kbd> store · <kbd>N</kbd> no response ·
+                <kbd>M</kbd> masking · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> masking level · <kbd>Del</kbd> remove. Click a chart to store there (Shift+click = no response).
+            </p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        {{-- Options: test symbols, counseling overlays, chart options --}}
+        <div class="col-xxl-2 col-lg-3">
+            <div class="card mb-0 h-100">
+                <div class="card-body">
+                    <h6 class="fw-semibold mb-3">Test symbols</h6>
+                    <div class="list-group mb-4">
+                        @foreach (CurveType::cases() as $case)
+                            <button type="button" wire:key="curve-{{ $case->value }}" wire:click="$set('curve', '{{ $case->value }}')"
+                                    @class(['list-group-item list-group-item-action d-flex align-items-center gap-2 py-2', 'active' => $curve === $case->value])>
+                                <svg width="20" height="20" viewBox="-10 -10 20 20" aria-hidden="true">{!! AudiogramChart::glyph(Ear::Right, Conduction::Air, $case, false, $curve === $case->value ? '#fff' : null) !!}</svg>
+                                {{ $case === CurveType::Tinnitus ? 'Tinnitus' : $case->value }}
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <h6 class="fw-semibold mb-3">Counseling overlays</h6>
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        @foreach ($this::OVERLAYS as $key => [$label, $icon])
+                            <button type="button" wire:key="ov-{{ $key }}" wire:click="toggleOverlay('{{ $key }}')" title="{{ $label }}"
+                                    @class(['btn btn-sm', 'btn-warning' => in_array($key, $overlays, true), 'btn-light' => ! in_array($key, $overlays, true)])>
+                                <i class="{{ $icon }} me-1"></i>{{ $label }}
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <h6 class="fw-semibold mb-3">Chart</h6>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="opt-hf" wire:model.live="hf">
+                        <label class="form-check-label" for="opt-hf">HF audiogram (to 20 kHz)</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="opt-hide" wire:model.live="hideUnmasked">
+                        <label class="form-check-label" for="opt-hide">Hide unmasked where masked exist</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="opt-offset" wire:model.live="offsetBone">
+                        <label class="form-check-label" for="opt-offset">Offset bone symbols</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Charts --}}
+        <div class="col-xxl-10 col-lg-9">
+            <div class="row g-4">
+                @foreach (['right' => ['Right/FF1', 'text-danger', Ear::Right], 'left' => ['Left/FF2', 'text-primary', Ear::Left]] as $side => [$title, $tone, $ear])
+                    @php($pta = $this->pta($ear))
+                    <div class="col-md-6" wire:key="chart-col-{{ $side }}">
+                        <div class="card mb-0 h-100">
+                            <div class="card-body p-3">
+                                <h5 class="text-center {{ $tone }} mb-2">
+                                    <span x-text="side === '{{ $side }}' ? outputs[ch1.output].label + ' - ' + inputs[ch1.input] : '{{ $title }}'">{{ $title }}</span>
+                                </h5>
+                                <div class="oto-chart-hit position-relative"
+                                     x-on:mousemove="hoverChart('{{ $side }}', $event)" x-on:mouseleave="hover = null"
+                                     x-on:click="clickChart('{{ $side }}', $event)">
+                                    <div wire:key="svg-{{ $side }}">{!! $this->chart($side) !!}</div>
+                                    {{-- Cursor + hover markers, drawn client-side on top of the server SVG --}}
+                                    <svg class="oto-chart-cursor" viewBox="0 0 {{ $geometry['width'] }} {{ $geometry['height'] }}" aria-hidden="true" wire:ignore>
+                                        {{-- <template> does not work inside <svg>, so x-show + optional chaining instead. --}}
+                                        <circle x-show="marker('{{ $side }}', 'hover')" :cx="marker('{{ $side }}', 'hover')?.x ?? -50" :cy="marker('{{ $side }}', 'hover')?.y ?? -50"
+                                                r="9" fill="none" stroke="#999" stroke-dasharray="2 2"></circle>
+                                        <circle x-show="marker('{{ $side }}', 'cursor')" :cx="marker('{{ $side }}', 'cursor')?.x ?? -50" :cy="marker('{{ $side }}', 'cursor')?.y ?? -50"
+                                                r="10" fill="rgba(31,155,216,.12)" stroke="#1f9bd8" stroke-width="2"></circle>
+                                    </svg>
+                                </div>
+                                <div class="d-flex flex-wrap justify-content-center gap-2 mt-2 fs-13">
+                                    @if ($pta['pta'] !== null)
+                                        <span class="badge bg-light text-body">PTA<sub>0.5–4k</sub> {{ $pta['pta'] }} dB HL</span>
+                                        <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['grade'] }} (WHO)</span>
+                                    @else
+                                        <span class="text-muted fs-12">PTA needs air thresholds at {{ collect($pta['missing'])->map(fn ($f) => $f >= 1000 ? ($f / 1000).'k' : $f)->implode(', ') }} Hz</span>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <span class="text-muted fs-12">Examiner: {{ $this->session->examiner_name ?? '—' }} · {{ $this->points->count() }} points</span>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-light" wire:click="$toggle('showTable')">
+                        <i class="ri-table-line me-1"></i>{{ $showTable ? 'Hide' : 'Show' }} quick-entry table
+                    </button>
+                    <button type="button" class="btn btn-sm btn-light text-danger"
+                            x-on:click="otoConfirm('Clear all {{ $curve }} points?', 'Both ears, this session only.', 'Clear').then(ok => ok && $wire.clearCurve())">
+                        <i class="ri-delete-bin-line me-1"></i>Clear {{ $curve }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Quick-entry table: type exact dB values ("120 NR" for no response, empty to delete) --}}
+    @if ($showTable)
+        <div class="card mt-4 mb-0">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <h6 class="card-title mb-0">Quick entry — {{ $curve === 'tinnitus' ? 'Tinnitus' : $curve }} (dB HL)</h6>
+                <span class="fs-12 text-muted">Tab between cells. Type <code>120 NR</code> for no response; clear a cell to delete it.</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-0 oto-quick-table">
+                    <thead class="bg-body-tertiary">
+                        <tr>
+                            <th scope="col" class="text-nowrap">Hz</th>
+                            @foreach ($frequencies as $f)
+                                <th scope="col" class="text-center" wire:key="qh-{{ $f }}">{{ $f >= 1000 ? ($f / 1000).'k' : $f }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($this::ROWS as $rowKey => [$label, $rowEar])
+                            <tr wire:key="qr-{{ $rowKey }}">
+                                <th scope="row" @class(['text-nowrap fw-medium', 'text-danger' => in_array($rowEar, ['right', 'ff1']), 'text-primary' => in_array($rowEar, ['left', 'ff2'])])>{{ $label }}</th>
+                                @foreach ($frequencies as $f)
+                                    <td class="p-0" wire:key="qc-{{ $rowKey }}-{{ $f }}-{{ $curve }}">
+                                        <input type="text" inputmode="numeric" value="{{ $this->cell($rowKey, $f) }}"
+                                               aria-label="{{ $label }} {{ $f }} Hz"
+                                               @class(['form-control form-control-sm border-0 text-center rounded-0', 'is-invalid' => $errors->has("cell.{$rowKey}.{$f}")])
+                                               x-on:change="$wire.setCell('{{ $rowKey }}', {{ $f }}, $event.target.value)"
+                                               x-on:keydown.enter.prevent="$event.target.blur()">
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
+    {{-- Symbol legend (as printed by the Diagnostic Suite) --}}
+    <x-audiogram-legend class="mt-4" />
+</div>

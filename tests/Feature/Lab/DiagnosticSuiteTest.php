@@ -1,0 +1,251 @@
+<?php
+
+use App\Models\AcousticReflex;
+use App\Models\AudiogramPoint;
+use App\Models\AudiologySession;
+use App\Models\TympanometryRecord;
+use Livewire\Volt\Volt;
+
+beforeEach(function () {
+    $this->lab = $this->createLab(['code' => 'HLC']);
+    $this->actingAs($this->adminOf($this->lab));
+    $this->patient = $this->createPatient($this->lab, ['first_name' => 'Aswad', 'last_name' => 'Fatima']);
+});
+
+function newSession($patient): AudiologySession
+{
+    return AudiologySession::create(['patient_id' => $patient->id, 'session_datetime' => now(), 'examiner_name' => 'ADM']);
+}
+
+function airPoint(array $overrides = []): array
+{
+    return [
+        'ear' => 'right', 'conduction' => 'air', 'transducer' => 'phone', 'stimulus' => 'tone', 'masked' => false,
+        'masking_level_db' => null, 'curve_type' => 'HL', 'frequency_hz' => 1000, 'db_hl' => 35, 'no_response' => false,
+        ...$overrides,
+    ];
+}
+
+it('opens the suite with an empty state and starts a session on request', function () {
+    $this->get(route('lab.suite', ['patient' => $this->patient, 'test' => 'aud']))
+        ->assertOk()->assertSee('No sessions for Aswad yet');
+
+    $component = Volt::test('pages.lab.suite', ['patient' => $this->patient, 'test' => 'aud'])->call('newSession');
+
+    $session = AudiologySession::sole();
+    expect($session->lab_id)->toBe($this->lab->id)->and($session->examiner_name)->not->toBeEmpty();
+    $component->assertSet('sessionId', $session->id);
+});
+
+it('autosaves session details', function () {
+    $session = newSession($this->patient);
+
+    Volt::test('pages.lab.suite', ['patient' => $this->patient, 'test' => 'aud'])
+        ->set('examiner_name', 'HT')
+        ->set('diagnosis', 'Mild conductive loss')
+        ->set('status', 'final')
+        ->assertHasNoErrors();
+
+    expect($session->fresh())
+        ->examiner_name->toBe('HT')
+        ->diagnosis->toBe('Mild conductive loss')
+        ->status->value->toBe('final');
+});
+
+it('refuses another lab\'s client in the suite', function () {
+    $foreign = $this->createPatient($this->createLab(['code' => 'LHC']));
+
+    $this->get(route('lab.suite', ['patient' => $foreign->id, 'test' => 'aud']))->assertNotFound();
+});
+
+it('stores a threshold from the audiometer and updates it in place', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->call('storePoint', airPoint())->assertHasNoErrors();
+    $aud->call('storePoint', airPoint(['db_hl' => 40]));
+
+    expect(AudiogramPoint::sole())
+        ->db_hl->toBe(40)
+        ->lab_id->toBe($this->lab->id)
+        ->transducer->value->toBe('phone');
+});
+
+it('keeps masked and unmasked thresholds apart and records the masking level', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->call('storePoint', airPoint());
+    $aud->call('storePoint', airPoint(['masked' => true, 'masking_level_db' => 60, 'db_hl' => 50]));
+
+    expect(AudiogramPoint::count())->toBe(2)
+        ->and(AudiogramPoint::where('masked', true)->value('masking_level_db'))->toBe(60);
+});
+
+it('rejects impossible thresholds and combinations', function (array $overrides) {
+    $session = newSession($this->patient);
+
+    Volt::test('suite.audiometry', ['session' => $session])->call('storePoint', airPoint($overrides))->assertHasErrors();
+
+    expect(AudiogramPoint::count())->toBe(0);
+})->with([
+    'below -10 dB' => [['db_hl' => -15]],
+    'above 120 dB' => [['db_hl' => 125]],
+    'unknown frequency' => [['frequency_hz' => 1234]],
+    'bone on free field' => [['ear' => 'ff1', 'conduction' => 'bone', 'transducer' => 'bone']],
+    'air through bone conductor' => [['transducer' => 'bone']],
+]);
+
+it('stores no-response and HF points and switches the chart to HF', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->call('storePoint', airPoint(['frequency_hz' => 12500, 'transducer' => 'hf_phone', 'db_hl' => 90, 'no_response' => true]))
+        ->assertSet('hf', true);
+
+    expect(AudiogramPoint::sole()->no_response)->toBeTrue()
+        ->and($session->fresh()->counseling_overlays_json['hf'])->toBeTrue();
+});
+
+it('deletes a point', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+    $aud->call('storePoint', airPoint());
+
+    $aud->call('deletePoint', 'right', 'air', 'HL', false, 1000);
+
+    expect(AudiogramPoint::count())->toBe(0);
+});
+
+it('accepts quick-entry table values', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->call('setCell', 'left_bone', 2000, '15')
+        ->call('setCell', 'right_air', 4000, '120 NR')
+        ->call('setCell', 'ff1', 500, '25')
+        ->assertHasNoErrors();
+
+    expect(AudiogramPoint::where('conduction', 'bone')->sole())->ear->value->toBe('left')->db_hl->toBe(15)->transducer->value->toBe('bone')
+        ->and(AudiogramPoint::where('frequency_hz', 4000)->sole()->no_response)->toBeTrue()
+        ->and(AudiogramPoint::where('ear', 'ff1')->sole()->stimulus->value)->toBe('warble');
+
+    $aud->call('setCell', 'left_bone', 2000, '')->call('setCell', 'right_air', 500, 'abc')->assertHasErrors('cell.right_air.500');
+
+    expect(AudiogramPoint::count())->toBe(2);
+});
+
+it('writes table values into the selected curve type', function () {
+    $session = newSession($this->patient);
+
+    Volt::test('suite.audiometry', ['session' => $session])->set('curve', 'UCL')->call('setCell', 'right_air', 1000, '100');
+
+    expect(AudiogramPoint::sole()->curve_type->value)->toBe('UCL');
+});
+
+it('saves counseling overlays and chart options on the session', function () {
+    $session = newSession($this->patient);
+
+    Volt::test('suite.audiometry', ['session' => $session])
+        ->call('toggleOverlay', 'banana')
+        ->call('toggleOverlay', 'phonemes')
+        ->call('toggleOverlay', 'banana')
+        ->set('offsetBone', true);
+
+    expect($session->fresh()->counseling_overlays_json)
+        ->overlays->toBe(['phonemes'])
+        ->offset_bone->toBeTrue();
+});
+
+it('renders both audiograms with PTA and WHO grade', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+    foreach ([500 => 30, 1000 => 35, 2000 => 40, 4000 => 45] as $f => $db) {
+        $aud->call('storePoint', airPoint(['frequency_hz' => $f, 'db_hl' => $db]));
+    }
+
+    $aud->assertSee('37.5 dB HL')->assertSee('Moderate (WHO)')->assertSee('Right/FF1')->assertSee('Left/FF2');
+});
+
+it('saves tympanometry values per probe tone and suggests the Jerger type', function () {
+    $session = newSession($this->patient);
+    $imp = Volt::test('suite.tympanometry', ['session' => $session]);
+
+    $imp->set('values.left.volume_ml', '0.57')
+        ->set('values.left.pressure_dapa', '-160')
+        ->set('values.left.compliance_ml', '0.35')
+        ->set('values.left.gradient_dapa', '156')
+        ->assertHasNoErrors()
+        ->assertSee('Suggested: Type C');
+
+    $record = TympanometryRecord::sole();
+    expect($record)->probe_hz->toBe(226)->ear->toBe('left')->pressure_dapa->toBe(-160)
+        ->and((float) $record->compliance_ml)->toBe(0.35)
+        ->and($record->patient_id)->toBe($this->patient->id);
+
+    $imp->set('probe', 1000)->assertSet('values.left.pressure_dapa', '')->set('values.left.compliance_ml', '0.9');
+
+    expect(TympanometryRecord::count())->toBe(2);
+});
+
+it('validates tympanometry ranges', function () {
+    $session = newSession($this->patient);
+
+    Volt::test('suite.tympanometry', ['session' => $session])
+        ->set('values.right.pressure_dapa', '-900')
+        ->assertHasErrors('values.right.pressure_dapa');
+
+    expect(TympanometryRecord::count())->toBe(0);
+});
+
+it('lets the clinician override the Jerger type and hand-edit the trace', function () {
+    $session = newSession($this->patient);
+    $imp = Volt::test('suite.tympanometry', ['session' => $session])
+        ->set('values.right.pressure_dapa', '-28')
+        ->set('values.right.compliance_ml', '0.33')
+        ->set('values.right.gradient_dapa', '96')
+        ->set('values.right.jerger_type', 'As');
+
+    expect(TympanometryRecord::sole()->jerger_type)->toBe('As');
+
+    $imp->call('toggleTraceEdit', 'right')->call('editTrace', 'right', 0, 1.5);
+    $curve = TympanometryRecord::sole()->curve_points_json;
+    expect(collect($curve)->firstWhere(0, 0)[1])->toBeGreaterThan(1.4);
+
+    $imp->call('resetTrace', 'right');
+    expect(TympanometryRecord::sole()->curve_points_json)->toBeNull();
+});
+
+it('records acoustic reflex thresholds and absent reflexes', function () {
+    $session = newSession($this->patient);
+    $imp = Volt::test('suite.tympanometry', ['session' => $session]);
+
+    $imp->call('setReflex', 'right', 'ipsi', 1000, '95')
+        ->call('setReflex', 'left', 'contra', 4000, 'NR')
+        ->call('setReflex', 'right', 'ipsi', 500, 'loud')
+        ->assertHasErrors('reflex.right.ipsi.500');
+
+    expect(AcousticReflex::where('absent', true)->sole())->ear->toBe('left')->frequency_hz->toBe(4000)
+        ->and(AcousticReflex::where('absent', false)->sole()->threshold_db)->toBe(95);
+
+    $imp->call('setReflex', 'right', 'ipsi', 1000, '');
+    expect(AcousticReflex::count())->toBe(1);
+});
+
+it('cannot touch another lab\'s session', function () {
+    $otherLab = $this->createLab(['code' => 'LHC']);
+    $foreign = app(App\Tenancy\TenantContext::class)->run($otherLab->id, fn () => newSession($this->createPatient($otherLab)));
+
+    Volt::test('suite.audiometry', ['session' => $foreign])->assertForbidden();
+    Volt::test('suite.tympanometry', ['session' => $foreign])->assertForbidden();
+});
+
+it('deletes a session with all its results', function () {
+    $session = newSession($this->patient);
+    Volt::test('suite.audiometry', ['session' => $session])->call('storePoint', airPoint());
+    Volt::test('suite.tympanometry', ['session' => $session])->call('setReflex', 'right', 'ipsi', 1000, '95');
+
+    Volt::test('pages.lab.suite', ['patient' => $this->patient, 'test' => 'aud'])->call('deleteSession');
+
+    expect(AudiologySession::count())->toBe(0)->and(AudiogramPoint::count())->toBe(0)->and(AcousticReflex::count())->toBe(0);
+});

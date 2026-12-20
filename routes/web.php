@@ -35,6 +35,15 @@ Route::post('/logout', LogoutController::class)->middleware('auth')->name('logou
 */
 Route::middleware(['auth', 'role:lab_admin', 'lab.active'])->prefix('lab')->name('lab.')->group(function () {
     Volt::route('/', 'pages.lab.dashboard')->name('dashboard');
+    Volt::route('/clients', 'pages.lab.clients')->name('clients');
+    Volt::route('/appointments', 'pages.lab.appointments')->name('appointments');
+
+    // Diagnostic Suite (manual AUD / IMP entry)
+    Volt::route('/audiometry', 'pages.lab.suite-picker')->name('audiometry');
+    Volt::route('/tympanometry', 'pages.lab.suite-picker')->name('tympanometry');
+    Volt::route('/clients/{patient}/suite/{test}', 'pages.lab.suite')
+        ->whereIn('test', ['aud', 'imp'])
+        ->name('suite');
 });
 
 /*

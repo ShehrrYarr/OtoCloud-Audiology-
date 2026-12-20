@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Charts;
+
+use App\Audiology\Jerger;
+use App\Audiology\TympCurve;
+use App\Models\TympanometryRecord;
+
+/**
+ * Server-side SVG tympanogram in the Diagnostic Suite "Tymp 226 Hz" layout:
+ * pressure -600 … +400 daPa across, compliance -0.5 … 3.4 ml up, a solid
+ * line at 0 daPa, the measured/generated trace, and the ear-canal volume
+ * shown as a bar at the right.
+ */
+class TympanogramChart
+{
+    private const W = 460;
+
+    private const H = 430;
+
+    private const LEFT = 40;
+
+    private const RIGHT = 40;
+
+    private const TOP = 30;
+
+    private const BOTTOM = 36;
+
+    public const MIN_P = -600;
+
+    public const MAX_P = 400;
+
+    public const MIN_ML = -0.5;
+
+    public const MAX_ML = 3.4;
+
+    private const VOLUME_BAR_P = 330;
+
+    /**
+     * @param  'right'|'left'  $side
+     * @param  array{id?: string, normative_box?: bool, tinted?: bool}  $options
+     */
+    public function __construct(
+        private string $side,
+        private ?TympanometryRecord $record = null,
+        private array $options = [],
+    ) {}
+
+    public static function geometry(): array
+    {
+        return [
+            'width' => self::W, 'height' => self::H, 'left' => self::LEFT, 'top' => self::TOP,
+            'plotWidth' => self::W - self::LEFT - self::RIGHT, 'plotHeight' => self::H - self::TOP - self::BOTTOM,
+            'minP' => self::MIN_P, 'maxP' => self::MAX_P, 'minMl' => self::MIN_ML, 'maxMl' => self::MAX_ML,
+        ];
+    }
+
+    public function x(float $daPa): float
+    {
+        $plotWidth = self::W - self::LEFT - self::RIGHT;
+
+        return round(self::LEFT + ($daPa - self::MIN_P) / (self::MAX_P - self::MIN_P) * $plotWidth, 2);
+    }
+
+    public function y(float $ml): float
+    {
+        $plotHeight = self::H - self::TOP - self::BOTTOM;
+
+        return round(self::TOP + (self::MAX_ML - $ml) / (self::MAX_ML - self::MIN_ML) * $plotHeight, 2);
+    }
+
+    /** @return list<array{0: int|float, 1: float}> */
+    public function curve(): array
+    {
+        if (! $this->record) {
+            return [];
+        }
+
+        return $this->record->curve_points_json
+            ?: TympCurve::generate(
+                $this->record->pressure_dapa,
+                $this->record->compliance_ml !== null ? (float) $this->record->compliance_ml : null,
+                $this->record->gradient_dapa,
+            );
+    }
+
+    public function render(): string
+    {
+        $id = $this->options['id'] ?? 'tymp-'.$this->side;
+        $color = $this->side === 'right' ? AudiogramChart::COLORS['right'] : AudiogramChart::COLORS['left'];
+        $tint = $this->side === 'right' ? '#f8c9cc' : '#cfd6fb';
+        $left = self::LEFT;
+        $top = self::TOP;
+        $right = self::W - self::RIGHT;
+        $bottom = self::H - self::BOTTOM;
+        $pw = $right - $left;
+        $ph = $bottom - $top;
+        $w = self::W;
+        $h = self::H;
+        $out = [];
+
+        $out[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {$w} {$h}\" class=\"oto-tympanogram\" role=\"img\" aria-label=\"".ucfirst($this->side).' ear tympanogram" font-family="Arial, Helvetica, sans-serif">';
+        $out[] = "<defs><linearGradient id=\"{$id}-bg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"{$tint}\" stop-opacity=\"".(($this->options['tinted'] ?? true) ? '0.75' : '0').'"/></linearGradient></defs>';
+        $out[] = "<rect x=\"{$left}\" y=\"{$top}\" width=\"{$pw}\" height=\"{$ph}\" fill=\"url(#{$id}-bg)\" stroke=\"#3d3d3d\" stroke-width=\"1.2\"/>";
+
+        // Horizontal grid at whole ml, labelled on both sides like the Diagnostic Suite.
+        foreach ([0, 1, 2, 3] as $ml) {
+            $y = $this->y($ml);
+            $stroke = $ml === 0 ? '#3d3d3d' : '#bdbdbd';
+            $out[] = "<line x1=\"{$left}\" y1=\"{$y}\" x2=\"{$right}\" y2=\"{$y}\" stroke=\"{$stroke}\" stroke-width=\"".($ml === 0 ? 1.1 : 0.8).'"/>';
+            $out[] = '<text x="'.($left - 8).'" y="'.($y + 4)."\" text-anchor=\"end\" font-size=\"12\" fill=\"#222\">{$ml}</text>";
+            $out[] = '<text x="'.($right + 8).'" y="'.($y + 4)."\" font-size=\"12\" fill=\"#222\">{$ml}</text>";
+        }
+
+        foreach ([-300, 300] as $p) {
+            $x = $this->x($p);
+            $out[] = "<line x1=\"{$x}\" y1=\"{$top}\" x2=\"{$x}\" y2=\"{$bottom}\" stroke=\"#9e9e9e\" stroke-width=\"0.8\" stroke-dasharray=\"2 3\"/>";
+        }
+        $x0 = $this->x(0);
+        $out[] = "<line x1=\"{$x0}\" y1=\"{$top}\" x2=\"{$x0}\" y2=\"{$bottom}\" stroke=\"#3d3d3d\" stroke-width=\"1.1\"/>";
+
+        $out[] = '<text x="'.$left.'" y="'.($bottom + 18).'" text-anchor="middle" font-size="12" fill="#222">-600</text>';
+        $out[] = '<text x="'.$this->x(-300).'" y="'.($bottom + 18).'" text-anchor="middle" font-size="12" fill="#222">-300</text>';
+        $out[] = '<text x="'.$this->x(300).'" y="'.($bottom + 18).'" text-anchor="middle" font-size="12" fill="#222">300 daPa</text>';
+        $out[] = '<text x="'.($left - 8).'" y="'.($top - 10).'" font-size="12" fill="#222">ml</text>';
+        $out[] = '<text x="'.($right - 4).'" y="'.($top - 10).'" font-size="12" fill="#222">ml</text>';
+
+        if ($this->options['normative_box'] ?? true) {
+            [$p1, $p2] = Jerger::NORMAL_PRESSURE;
+            [$c1, $c2] = Jerger::NORMAL_COMPLIANCE;
+            $bx = $this->x($p1);
+            $by = $this->y($c2);
+            $bw = $this->x($p2) - $bx;
+            $bh = $this->y($c1) - $by;
+            $out[] = "<rect x=\"{$bx}\" y=\"{$by}\" width=\"{$bw}\" height=\"{$bh}\" fill=\"none\" stroke=\"#555\" stroke-width=\"1\" stroke-dasharray=\"4 3\"><title>Normal range (Type A)</title></rect>";
+        }
+
+        $curve = $this->curve();
+        if ($curve !== []) {
+            $points = collect($curve)->map(fn ($p) => $this->x($p[0]).','.$this->y($p[1]))->implode(' ');
+            $out[] = "<polyline points=\"{$points}\" fill=\"none\" stroke=\"{$color}\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>";
+
+            if ($this->record?->pressure_dapa !== null && $this->record?->compliance_ml !== null) {
+                $px = $this->x($this->record->pressure_dapa);
+                $py = $this->y((float) $this->record->compliance_ml);
+                $out[] = "<circle cx=\"{$px}\" cy=\"{$py}\" r=\"3\" fill=\"{$color}\"><title>Peak: {$this->record->pressure_dapa} daPa, {$this->record->compliance_ml} ml</title></circle>";
+            }
+        }
+
+        if ($this->record?->volume_ml !== null) {
+            $vx = $this->x(self::VOLUME_BAR_P) - 6;
+            $vy = $this->y((float) $this->record->volume_ml);
+            $vh = max(0, $this->y(0) - $vy);
+            $out[] = "<rect x=\"{$vx}\" y=\"{$vy}\" width=\"12\" height=\"{$vh}\" fill=\"{$color}\"><title>Ear canal volume {$this->record->volume_ml} ml</title></rect>";
+        }
+
+        $out[] = '</svg>';
+
+        return implode('', $out);
+    }
+}

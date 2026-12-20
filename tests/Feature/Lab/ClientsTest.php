@@ -1,0 +1,160 @@
+<?php
+
+use App\Models\Patient;
+use App\Models\Plan;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Volt\Volt;
+
+beforeEach(function () {
+    $this->lab = $this->createLab(['code' => 'HLC']);
+    $this->actingAs($this->adminOf($this->lab));
+});
+
+function fillClient($component, array $overrides = [])
+{
+    $values = [
+        'first_name' => 'Safdar', 'last_name' => 'Ali', 'birth_date' => '2000-12-20', 'gender' => 'male',
+        'mobile' => '0300 1234567', 'cnic' => '31202 1234567 8', 'email' => 'Safdar@Example.PK', 'city' => 'Bahawalpur',
+        ...$overrides,
+    ];
+
+    foreach ($values as $field => $value) {
+        $component->set("form.{$field}", $value);
+    }
+
+    return $component;
+}
+
+it('suggests a DDMMYY + counter Person ID for a new client', function () {
+    $this->travelTo(now()->setDate(2026, 12, 20));
+
+    Volt::test('pages.lab.clients')->assertSet('form.person_id', '20122601');
+});
+
+it('creates a client with every OtoAccess field and normalised identifiers', function () {
+    Storage::fake('public');
+
+    $component = fillClient(Volt::test('pages.lab.clients'), [
+        'initials' => 'SA', 'phone' => '062-2881234', 'fax' => '062-2881235', 'address' => 'Circular Road',
+        'address2' => 'Block B', 'zipcode' => '63100', 'country' => 'Pakistan', 'state' => 'Punjab',
+        'county' => 'Bahawalpur', 'category_1' => 'Adult', 'category_2' => 'Tinnitus', 'with_schedule_today' => true,
+    ])->set('picture', UploadedFile::fake()->image('safdar.jpg'));
+
+    $component->call('save')->assertHasNoErrors();
+
+    $patient = Patient::sole();
+    expect($patient->lab_id)->toBe($this->lab->id)
+        ->and($patient->mobile)->toBe('+923001234567')
+        ->and($patient->cnic)->toBe('3120212345678')
+        ->and($patient->email)->toBe('safdar@example.pk')
+        ->and($patient->phone)->toBe('+92622881234')
+        ->and($patient->category_2)->toBe('Tinnitus')
+        ->and($patient->with_schedule_today)->toBeTrue()
+        ->and($patient->picture_path)->not->toBeNull();
+
+    Storage::disk('public')->assertExists($patient->picture_path);
+    $component->assertSet('selectedId', $patient->id)->assertSet('form.cnic', '31202-1234567-8');
+    $this->assertDatabaseHas('audit_logs', ['action' => 'patient.created', 'subject_id' => $patient->id]);
+});
+
+it('requires the starred fields', function () {
+    Volt::test('pages.lab.clients')
+        ->set('form.person_id', '')
+        ->call('save')
+        ->assertHasErrors(['form.first_name', 'form.last_name', 'form.person_id', 'form.birth_date', 'form.gender']);
+});
+
+it('rejects malformed CNIC, mobile and future birth dates', function () {
+    fillClient(Volt::test('pages.lab.clients'), ['cnic' => '1234', 'mobile' => '12345', 'birth_date' => now()->addDay()->format('Y-m-d')])
+        ->call('save')
+        ->assertHasErrors(['form.cnic', 'form.mobile', 'form.birth_date']);
+});
+
+it('keeps Person IDs unique within a lab but not across labs', function () {
+    $this->createPatient($this->lab, ['person_id' => '20122601']);
+    $other = $this->createLab(['code' => 'LHC']);
+    $this->createPatient($other, ['person_id' => '20122699']);
+
+    fillClient(Volt::test('pages.lab.clients'), ['person_id' => '20122601'])->call('save')->assertHasErrors('form.person_id');
+    fillClient(Volt::test('pages.lab.clients'), ['person_id' => '20122699'])->call('save')->assertHasNoErrors();
+});
+
+it('loads, edits and deletes a selected client', function () {
+    $patient = $this->createPatient($this->lab, ['first_name' => 'Aswad', 'last_name' => 'Fatima']);
+
+    Volt::test('pages.lab.clients', ['selectedId' => $patient->id])
+        ->assertSet('form.first_name', 'Aswad')
+        ->set('form.city', 'Lodhran')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($patient->fresh()->city)->toBe('Lodhran');
+
+    Volt::test('pages.lab.clients')->call('select', $patient->id)->call('delete');
+
+    expect(Patient::count())->toBe(0);
+});
+
+it('searches by name, Person ID or a mobile typed with dashes', function () {
+    $this->createPatient($this->lab, ['first_name' => 'Aswad', 'last_name' => 'Fatima', 'person_id' => '04121701', 'mobile' => '0300-1234501']);
+    $this->createPatient($this->lab, ['first_name' => 'Fazal', 'last_name' => 'Kareem', 'person_id' => '14021802', 'mobile' => '0301-2345602']);
+
+    Volt::test('pages.lab.clients')->set('search', 'aswad fatima')->assertSee('04121701')->assertDontSee('14021802');
+    Volt::test('pages.lab.clients')->set('search', '1402')->assertSee('Kareem')->assertDontSee('Fatima');
+    Volt::test('pages.lab.clients')->set('search', '0301-234')->assertSee('Kareem')->assertDontSee('Fatima');
+});
+
+it('never shows or opens another lab\'s clients', function () {
+    $other = $this->createLab(['code' => 'LHC']);
+    $foreign = $this->createPatient($other, ['first_name' => 'Foreign']);
+
+    Volt::test('pages.lab.clients')->assertDontSee('Foreign');
+    Volt::test('pages.lab.clients', ['selectedId' => $foreign->id])->assertSet('selectedId', null);
+
+    expect(fn () => Volt::test('pages.lab.clients')->call('select', $foreign->id))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+});
+
+it('sets, resets and removes customer portal credentials', function () {
+    $patient = $this->createPatient($this->lab, ['email' => 'aswad@example.pk', 'mobile' => '0300-1234501', 'cnic' => '31202-1234501-2']);
+
+    Volt::test('pages.lab.clients', ['selectedId' => $patient->id])
+        ->call('openPortal')
+        ->set('portalPassword', 'Portal#2026')
+        ->call('savePortalPassword')
+        ->assertHasNoErrors();
+
+    $user = $patient->fresh()->user;
+    expect($user->role->value)->toBe('customer')
+        ->and($user->cnic)->toBe('3120212345012')
+        ->and(Hash::check('Portal#2026', $user->password))->toBeTrue();
+
+    Volt::test('pages.lab.clients', ['selectedId' => $patient->id])->call('revokePortal');
+
+    expect($patient->fresh()->user_id)->toBeNull()->and(User::find($user->id))->toBeNull();
+});
+
+it('keeps the portal login in step when the client\'s mobile changes', function () {
+    $patient = $this->createPatient($this->lab, ['mobile' => '0300-1234501']);
+    app(App\Services\PortalAccountManager::class)->setCredentials($patient, 'Portal#2026');
+
+    Volt::test('pages.lab.clients', ['selectedId' => $patient->id])->set('form.mobile', '0333-7654321')->call('save')->assertHasNoErrors();
+
+    expect($patient->fresh()->user->phone)->toBe('+923337654321');
+});
+
+it('refuses a portal login without any identifier', function () {
+    $patient = $this->createPatient($this->lab, ['email' => null, 'mobile' => null, 'cnic' => null]);
+
+    Volt::test('pages.lab.clients', ['selectedId' => $patient->id])
+        ->set('portalPassword', 'Portal#2026')->call('savePortalPassword')->assertHasErrors('portalPassword');
+});
+
+it('enforces the plan\'s client limit', function () {
+    $this->lab->update(['plan_id' => Plan::create(['name' => 'Tiny', 'slug' => 'tiny', 'max_patients' => 1])->id]);
+    $this->createPatient($this->lab);
+
+    fillClient(Volt::test('pages.lab.clients'))->call('save')->assertHasErrors('form.first_name');
+});
