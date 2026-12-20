@@ -56,6 +56,11 @@ If Chrome is unavailable the PDF button shows a page that links to the print pre
 - **Identifiers**: `App\Support\Identifiers` normalises CNIC (13 digits) and phones (+92…).
 - **SPA navigation**: Herozi's layout scripts are replaced by `resources/js/herozi-shell.js`,
   which binds listeners once and re-applies theme/sidebar state on every `wire:navigate` swap.
+- **Lab admin top bar**: lab admins get Herozi's `horizontal` layout as a single bar
+  (`layouts/partials/app-topnav.blade.php`, menu from `Navigation::topBar()`). They can switch
+  back to the sidebar from the user menu; the choice is the unencrypted `otocloud_layout` cookie,
+  read by `App\Support\LabLayout` so the first paint is already right. Herozi moves Bootstrap's
+  `xl` breakpoint to 1350px, so the bar uses its own 1200px media query.
 - **Extended tests**: `App\Diagnostics\Catalog` defines every extended test (fields, grids, lists,
   pictures); the same definition drives the entry form, validation and the report block.
   Derived values (SNR, SISI score, SNR loss, MLD…) are in `App\Diagnostics\Calculations`.

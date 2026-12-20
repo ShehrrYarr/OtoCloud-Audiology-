@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\Role;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -63,5 +64,59 @@ final class Navigation
             ->filter(fn (array $section) => $section['items'] !== [])
             ->values()
             ->all();
+    }
+
+    /**
+     * Lab admin top bar: main pages as direct links, Reports as a dropdown and
+     * Lab settings as a gear icon. Labels/icons come from the sidebar menu.
+     *
+     * @return array{links: list<array>, groups: list<array>, settings: ?array}
+     */
+    public static function topBar(User $user, ?Request $request = null): array
+    {
+        $request ??= request();
+        $items = collect(self::for($user))->flatMap(fn (array $section) => $section['items'])->keyBy('route');
+        $mark = fn (array $item) => [...$item, 'active' => self::isActive($item['route'], $request)];
+        // Shorter labels so the row fits a 1200px screen; the full label is kept as a tooltip.
+        $short = ['lab.clients' => 'Clients', 'lab.audiometry' => 'Audiometry', 'lab.tympanometry' => 'Tympanometry'];
+
+        $links = collect(['lab.dashboard', 'lab.clients', 'lab.appointments', 'lab.audiometry', 'lab.tympanometry', 'lab.modules'])
+            ->filter(fn ($route) => $items->has($route))
+            ->map(fn ($route) => [...$mark($items[$route]), 'short' => $short[$route] ?? $items[$route]['label']])
+            ->values()->all();
+
+        $reports = collect(['lab.reports', 'lab.report-designer'])
+            ->filter(fn ($route) => $items->has($route))
+            ->map(fn ($route) => $mark($items[$route]))
+            ->values()->all();
+
+        return [
+            'links' => $links,
+            'groups' => $reports === [] ? [] : [[
+                'label' => 'Reports', 'icon' => 'ri-file-chart-line', 'items' => $reports,
+                'active' => collect($reports)->contains('active', true),
+            ]],
+            'settings' => $items->has('lab.settings') ? $mark($items['lab.settings']) : null,
+        ];
+    }
+
+    /**
+     * Which menu entry a page belongs to. The Diagnostic Suite lives under
+     * /lab/clients/{patient}/suite/{test}, so it is matched by its test tab.
+     */
+    public static function isActive(string $route, Request $request): bool
+    {
+        if ($request->routeIs('lab.suite')) {
+            $test = (string) $request->route('test');
+
+            return match ($route) {
+                'lab.audiometry' => $test === 'aud',
+                'lab.tympanometry' => $test === 'imp',
+                'lab.modules' => ! in_array($test, ['aud', 'imp'], true),
+                default => false,
+            };
+        }
+
+        return $request->routeIs($route);
     }
 }

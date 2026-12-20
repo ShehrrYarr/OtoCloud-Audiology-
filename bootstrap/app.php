@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Written by the browser (layout switch), read by the server: not encrypted.
+        $middleware->encryptCookies(except: [\App\Support\LabLayout::COOKIE]);
         $middleware->alias([
             'role' => EnsureRole::class,
             'lab.active' => EnsureLabIsActive::class,

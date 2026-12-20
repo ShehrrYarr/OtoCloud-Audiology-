@@ -1,9 +1,10 @@
+@php($topBar = \App\Support\LabLayout::usesTopBar(auth()->user()))
 <!DOCTYPE html>
-<html lang="en" class="h-100" data-main-layout="vertical" data-nav-position="sticky" @include('layouts.partials.html-attributes')>
+<html lang="en" class="h-100" data-main-layout="{{ $topBar ? 'horizontal' : 'vertical' }}" data-nav-position="{{ $topBar ? 'static' : 'sticky' }}" @include('layouts.partials.html-attributes')>
 <head>
     @include('layouts.partials.head')
 </head>
-<body data-shell="app">
+<body data-shell="app" data-layout="{{ \App\Support\LabLayout::for(auth()->user()) }}" data-role="{{ auth()->user()->role->value }}">
     @include('layouts.partials.app-header')
 
     {{-- The sidebar keeps its DOM (scroll position, open groups) across wire:navigate. --}}

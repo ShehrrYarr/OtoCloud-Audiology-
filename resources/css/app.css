@@ -680,3 +680,58 @@
     .oto-l-frame, .oto-l-card { transition: none; }
     .oto-l-frame:hover, .oto-l-card:hover { transform: none; }
 }
+
+/* ---------- Lab admin top bar (Herozi "horizontal" layout, one row) ---------- */
+/* Each header part shows only in its own layout; the sidebar stays in the DOM so switching is instant. */
+:root:not([data-main-layout=horizontal]) .oto-only-topbar { display: none !important; }
+:root[data-main-layout=horizontal] .oto-only-sidebar,
+:root[data-main-layout=horizontal] .app-sidebar:not(.small-screen-sidebar .app-sidebar),
+:root[data-main-layout=horizontal] .small-screen-sidebar,
+:root[data-main-layout=horizontal] .horizontal-overlay { display: none !important; }
+
+/* Full width with slim gutters (Herozi caps the horizontal layout at 93%). */
+:root[data-main-layout=horizontal] .app-header .container-fluid,
+:root[data-main-layout=horizontal] .app-wrapper { max-width: none; }
+:root[data-main-layout=horizontal] .app-header .container-fluid { padding: 0 1rem; }
+:root[data-main-layout=horizontal] .app-header .nav-header { padding: 0; gap: 1.5rem; }
+:root[data-main-layout=horizontal] .app-header { margin-inline-start: 0; width: 100%; }
+:root[data-main-layout=horizontal][data-nav-position=static] .app-wrapper { margin-block-start: 0; margin-inline-start: 0; padding: 1rem; min-height: calc(100vh - (var(--bs-app-header-height) + var(--bs-app-footer-height))); }
+:root[data-main-layout=horizontal] .footer { margin-inline-start: 0; }
+/* The bar scrolls away, so sticky elements only need to clear the page edge. */
+:root[data-main-layout=horizontal] .oto-suite-tabs { top: 1rem; }
+:root[data-main-layout=horizontal] .oto-designer-viewport { height: calc(100vh - 200px); }
+
+.oto-topbar-brand { gap: .5rem; text-decoration: none; }
+.oto-topnav { align-items: center; gap: .25rem; min-width: 0; }
+.oto-topnav-link { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .8rem; border: 0; border-radius: var(--bs-border-radius); background: transparent; color: var(--bs-body-color); font-weight: 500; white-space: nowrap; text-decoration: none; transition: background-color .15s, color .15s; }
+.oto-topnav-link i { font-size: 1.1rem; color: var(--bs-secondary-color); transition: color .15s; }
+.oto-topnav-link:hover, .oto-topnav-link:focus-visible, .oto-topnav-link.show { color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), .06); }
+.oto-topnav-link:hover i, .oto-topnav-link.show i { color: var(--bs-primary); }
+.oto-topnav-link.active { color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), .1); }
+.oto-topnav-link.active i { color: var(--bs-primary); }
+.oto-topnav-link:focus-visible { outline: 2px solid rgba(var(--bs-primary-rgb), .45); outline-offset: 1px; }
+.oto-topnav-panel { min-width: 16rem; max-height: calc(100vh - var(--bs-app-header-height) - 1rem); overflow-y: auto; }
+.oto-topnav-panel .dropdown-header { text-transform: uppercase; font-size: .7rem; letter-spacing: .06em; }
+
+/* Layout choice in the user menu: tick the current one. */
+.oto-layout-option { display: flex; align-items: center; }
+.oto-layout-check { visibility: hidden; color: var(--bs-primary); }
+body[data-layout=topbar] .oto-layout-option[data-layout-set=topbar] .oto-layout-check,
+body[data-layout=sidebar] .oto-layout-option[data-layout-set=sidebar] .oto-layout-check { visibility: visible; }
+.oto-user-lab { white-space: normal; max-width: 16rem; }
+
+/* The sidebar keeps its own colours (it stays light in dark mode), so the brand text follows them. */
+.app-sidebar .oto-brand { color: var(--bs-app-sidebar-title-color, var(--bs-body-color)); }
+
+/* Links in one row from 1200px; below that they fold into the menu button.
+   (Herozi moves Bootstrap's xl breakpoint to 1350px, so d-xl-* can't be used here.) */
+.oto-topnav { display: none; }
+@media (min-width: 1200px) {
+    .oto-topnav { display: flex; }
+    .oto-topnav-burger { display: none; }
+}
+@media (min-width: 1200px) and (max-width: 1599.98px) {
+    .oto-topnav-link { padding-inline: .6rem; }
+    .oto-topnav-link > i { display: none; }
+    :root[data-main-layout=horizontal] .app-header .nav-header { gap: 1rem; }
+}

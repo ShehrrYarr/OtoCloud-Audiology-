@@ -47,6 +47,20 @@ function resolvedTheme(theme) {
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+/** Lab admins choose top bar or sidebar; the server renders <body data-layout> from a cookie. */
+const LAYOUT_COOKIE = 'otocloud_layout';
+
+function usesTopBar() {
+    return shellType() === 'app' && document.body?.dataset.layout === 'topbar';
+}
+
+function setLabLayout(value) {
+    if (value !== 'topbar' && value !== 'sidebar') return;
+    document.cookie = `${LAYOUT_COOKIE}=${value}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
+    document.body.dataset.layout = value;
+    applyLayoutAttributes();
+}
+
 function responsiveLayout(stored) {
     if (stored === 'horizontal') return stored;
     if (window.innerWidth < 769) return 'close-sidebar';
@@ -61,7 +75,8 @@ export function applyLayoutAttributes() {
     for (const [attr, fallback] of Object.entries(LAYOUT_DEFAULTS)) {
         let value = store.get(attr) || fallback;
         if (attr === 'data-bs-theme') value = resolvedTheme(value);
-        if (attr === 'data-main-layout') value = responsiveLayout(value);
+        if (attr === 'data-main-layout') value = usesTopBar() ? 'horizontal' : responsiveLayout(value === 'horizontal' ? 'vertical' : value);
+        if (attr === 'data-nav-position' && usesTopBar()) value = 'static';
         if (isAuth && AUTH_OVERRIDES[attr]) value = AUTH_OVERRIDES[attr];
         if (html.getAttribute(attr) !== value) html.setAttribute(attr, value);
     }
@@ -148,6 +163,13 @@ function bindDelegatedListeners() {
                 if (sibling !== item) sibling.classList.remove('open-menu');
             });
             item.classList.toggle('open-menu');
+            return;
+        }
+
+        // Menu layout (lab admin user menu): <button data-layout-set="topbar|sidebar">.
+        const layoutButton = target.closest('[data-layout-set]');
+        if (layoutButton) {
+            setLabLayout(layoutButton.dataset.layoutSet);
             return;
         }
 

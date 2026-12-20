@@ -2,7 +2,12 @@
 <header class="app-header">
     <div class="container-fluid">
         <div class="nav-header">
-            <div class="header-left hstack gap-3">
+            @if ($user->isLabAdmin())
+                <div class="header-left oto-only-topbar hstack gap-3 flex-grow-1 min-w-0">
+                    @include('layouts.partials.app-topnav')
+                </div>
+            @endif
+            <div class="header-left oto-only-sidebar hstack gap-3">
                 <button type="button" class="btn btn-light-light icon-btn sidebar-toggle d-none d-md-block" aria-controls="sidebarMenu">
                     <span class="visually-hidden">Toggle sidebar</span>
                     <i class="ri-menu-2-fill"></i>
@@ -22,8 +27,14 @@
                 @endif
             </div>
 
-            <div class="header-right hstack gap-3">
+            <div class="header-right hstack gap-3 flex-shrink-0">
                 <div class="hstack gap-0 gap-sm-1">
+                    @if ($user->isLabAdmin() && ($settings = \App\Support\Navigation::topBar($user)['settings']))
+                        <a href="{{ route($settings['route']) }}" wire:navigate title="{{ $settings['label'] }}" aria-label="{{ $settings['label'] }}"
+                           @class(['btn icon-btn btn-text-primary rounded-circle oto-only-topbar', 'active bg-primary-subtle' => $settings['active']]) @if ($settings['active']) aria-current="page" @endif>
+                            <i class="ri-settings-3-line fs-16"></i>
+                        </a>
+                    @endif
                     <div class="dropdown">
                         <button type="button" class="btn icon-btn btn-text-primary rounded-circle" data-bs-toggle="dropdown" aria-expanded="false">
                             <span class="visually-hidden">Theme</span>
@@ -55,6 +66,23 @@
                             <div class="fw-semibold text-body">{{ $user->name }}</div>
                             <div class="fs-12 text-muted text-truncate">{{ $user->email ?? \App\Support\Identifiers::formatPhone($user->phone) ?? \App\Support\Identifiers::formatCnic($user->cnic) }}</div>
                         </div>
+                        @if ($user->lab)
+                            <div class="dropdown-divider"></div>
+                            <div class="dropdown-header oto-user-lab">
+                                <div class="fw-semibold text-body text-wrap">{{ $user->lab->name }}</div>
+                                <div class="fs-12 text-muted">{{ $user->isCustomer() ? 'Patient portal' : 'Lab code '.$user->lab->code }}</div>
+                            </div>
+                        @endif
+                        @if ($user->isLabAdmin())
+                            <div class="dropdown-divider"></div>
+                            <h6 class="dropdown-header">Menu layout</h6>
+                            <button type="button" class="dropdown-item oto-layout-option" data-layout-set="topbar">
+                                <i class="ri-layout-top-2-line me-2"></i>Top bar<i class="ri-check-line ms-auto oto-layout-check"></i>
+                            </button>
+                            <button type="button" class="dropdown-item oto-layout-option" data-layout-set="sidebar">
+                                <i class="ri-layout-left-2-line me-2"></i>Sidebar<i class="ri-check-line ms-auto oto-layout-check"></i>
+                            </button>
+                        @endif
                         <div class="dropdown-divider"></div>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
