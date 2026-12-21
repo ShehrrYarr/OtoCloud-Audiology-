@@ -131,3 +131,14 @@ it('keeps the shop in links built during Livewire actions', function () {
     expect($response->json('components.0.effects.html'))->toContain('/audiology-center-bahawalpur/dashboard')
         ->not->toContain('stale-value');
 });
+
+it('points Livewire at its update endpoint under the app’s sub-path', function () {
+    // Under Apache "Alias /oca", PHP sees SCRIPT_NAME=/oca/index.php, so the base URL is /oca.
+    $request = Illuminate\Http\Request::create('http://example.test/oca/', 'GET', server: [
+        'SCRIPT_NAME' => '/oca/index.php', 'SCRIPT_FILENAME' => public_path('index.php'),
+    ]);
+    app()->instance('request', $request);
+    expect($request->getBaseUrl())->toBe('/oca');
+
+    expect(app('livewire')->getUpdateUri())->toBe('/oca/livewire/update');
+});

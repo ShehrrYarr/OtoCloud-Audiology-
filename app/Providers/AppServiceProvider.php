@@ -14,6 +14,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Runs after Livewire registered its own; booted by Livewire as usual.
+        $this->app->instance(\Livewire\Mechanisms\HandleRequests\HandleRequests::class, new \App\Support\BasePathLivewireRequests);
+
         // One tenant context per request/job (scoped = reset between Octane requests and queued jobs).
         $this->app->bind(\App\Reports\Pdf\PdfRenderer::class, \App\Reports\Pdf\BrowsershotRenderer::class);
         $this->app->scoped(TenantContext::class);

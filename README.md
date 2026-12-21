@@ -77,7 +77,9 @@ printed or saved as PDF from the browser) and the failure is logged.
   `php artisan migrate --seed --force` creates only the plans, the super admin and the demo lab.
 - Under a sub-path (e.g. `http://host/oca`): `APP_URL` and `ASSET_URL` include the path,
   `SESSION_PATH=/oca`, and the web server maps the path onto `public/` (Apache `Alias` with
-  `RewriteBase /oca/`). Build assets after setting `ASSET_URL`.
+  `RewriteBase /oca/`). Build assets after setting `ASSET_URL`, and publish Livewire's script
+  (`php artisan vendor:publish --tag=livewire:assets --force`) so it loads from under the
+  sub-path too; `App\Support\BasePathLivewireRequests` does the same for its update endpoint.
 
 ## Architecture notes
 
