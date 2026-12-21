@@ -86,6 +86,7 @@ Route::prefix('{lab}')->where(['lab' => Lab::slugRoutePattern()])->middleware('s
         Route::get('/reports/{session}/pdf', [ReportController::class, 'pdf'])->middleware('throttle:30,1')->name('reports.pdf');
 
         Volt::route('/settings', 'pages.lab.settings')->name('settings');
+        Volt::route('/settings/doctors', 'pages.lab.doctors')->name('doctors');
     });
 
     // Patient portal

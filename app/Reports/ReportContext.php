@@ -37,7 +37,7 @@ final class ReportContext
 
     public static function forSession(AudiologySession $session, bool $embedAssets = false): self
     {
-        $session->loadMissing(['patient', 'audiogramPoints', 'tympanometryRecords', 'acousticReflexes', 'modules']);
+        $session->loadMissing(['patient.referringDoctor', 'audiogramPoints', 'tympanometryRecords', 'acousticReflexes', 'modules']);
 
         return new self(
             lab: Lab::findOrFail($session->lab_id),

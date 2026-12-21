@@ -98,6 +98,12 @@ final class BlockCatalog
                 'style' => ['type' => 'select', 'label' => 'Style', 'options' => ['card' => 'Rounded card', 'plain' => 'Plain'], 'default' => 'card'],
                 ...$text(9),
             ]],
+            'referral' => ['label' => 'Referred by', 'group' => 'general', 'icon' => 'ri-stethoscope-line', 'w' => 190, 'h' => 5, 'options' => [
+                'label' => ['type' => 'text', 'label' => 'Label', 'default' => 'Referred by'],
+                'show' => ['type' => 'checks', 'label' => 'Show', 'options' => ['specialty' => 'Specialty', 'hospital' => 'Hospital / clinic', 'city' => 'City'], 'default' => ['specialty', 'hospital']],
+                'hide_if_empty' => ['type' => 'bool', 'label' => 'Hide when not referred', 'default' => true],
+                ...$text(8.5),
+            ]],
             'title' => ['label' => 'Title', 'group' => 'general', 'icon' => 'ri-heading', 'w' => 120, 'h' => 9, 'options' => [
                 'text' => ['type' => 'text', 'label' => 'Text', 'default' => 'PURE TONE AUDIOGRAM'],
                 'align' => [...self::ALIGN, 'default' => 'left'],

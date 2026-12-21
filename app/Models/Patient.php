@@ -23,6 +23,7 @@ class Patient extends Model
         'lab_id', 'user_id', 'person_id', 'first_name', 'last_name', 'initials', 'birth_date', 'gender',
         'picture_path', 'phone', 'mobile', 'fax', 'email', 'cnic', 'address', 'address2', 'zipcode',
         'city', 'country', 'state', 'county', 'category_1', 'category_2', 'with_schedule_today',
+        'referring_doctor_id',
     ];
 
     protected function casts(): array
@@ -32,6 +33,7 @@ class Patient extends Model
             'gender' => Gender::class,
             'with_schedule_today' => 'boolean',
             'last_session_at' => 'datetime',
+            'referred_at' => 'datetime',
         ];
     }
 
@@ -43,6 +45,15 @@ class Patient extends Model
             $patient->mobile = $patient->mobile ? Identifiers::normalizePhone($patient->mobile) : null;
             $patient->phone = $patient->phone ? Identifiers::normalizePhone($patient->phone) : null;
             $patient->fax = $patient->fax ? Identifiers::normalizePhone($patient->fax) : null;
+
+            if ($patient->isDirty('referring_doctor_id')) {
+                $doctorId = $patient->referring_doctor_id;
+                // Only one of this lab's own doctors can be the referrer.
+                if ($doctorId && ! Doctor::withoutGlobalScopes()->whereKey($doctorId)->where('lab_id', $patient->lab_id ?? app(\App\Tenancy\TenantContext::class)->id())->exists()) {
+                    throw new \App\Tenancy\TenantViolation('The referring doctor belongs to another lab.');
+                }
+                $patient->referred_at = $doctorId ? now() : null;
+            }
         });
     }
 
@@ -62,6 +73,12 @@ class Patient extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Archived doctors still show on the clients they referred. */
+    public function referringDoctor(): BelongsTo
+    {
+        return $this->belongsTo(Doctor::class, 'referring_doctor_id');
     }
 
     public function journals(): HasMany

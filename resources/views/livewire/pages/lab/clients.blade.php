@@ -1,10 +1,12 @@
 <?php
 
 use App\Livewire\Forms\PatientForm;
+use App\Models\Doctor;
 use App\Models\Patient;
 use App\Services\AuditLogger;
 use App\Services\PortalAccountManager;
 use App\Support\ClientOptions;
+use App\Support\DoctorNames;
 use App\Support\Identifiers;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -36,6 +38,10 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
+
+    /** Client list filtered to one referring doctor (?doctor=). */
+    #[Url(as: 'doctor', except: '')]
+    public string $doctorFilter = '';
 
     public string $sortField = 'person_id';
 
@@ -91,6 +97,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                         ->orWhere('cnic', 'like', "%{$digits}%");
                 }
             }))
+            ->when($this->doctorFilter !== '', fn ($query) => $query->where('referring_doctor_id', (int) $this->doctorFilter))
             ->orderBy($this->sortField, $this->sortDirection)
             ->orderBy('id', 'desc')
             ->paginate(12);
@@ -100,6 +107,67 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
     public function selected(): ?Patient
     {
         return $this->selectedId ? Patient::with('user')->find($this->selectedId) : null;
+    }
+
+    /** Choices for "Referred by": active doctors, plus this client's own even if archived. */
+    #[Computed]
+    public function doctorOptions(): array
+    {
+        $current = $this->form->referring_doctor_id;
+
+        return Doctor::query()
+            ->where(fn ($q) => $q->whereNull('archived_at')->when($current, fn ($q) => $q->orWhere('id', $current)))
+            ->orderBy('search_key')
+            ->get()
+            ->map(fn (Doctor $d) => self::doctorOption($d))
+            ->all();
+    }
+
+    /** Doctors that referred at least one client, for the list filter. */
+    #[Computed]
+    public function referringDoctors()
+    {
+        return Doctor::query()->whereHas('patients')->orderBy('search_key')->get(['id', 'name', 'archived_at']);
+    }
+
+    public static function doctorOption(Doctor $doctor): array
+    {
+        return [
+            'id' => $doctor->id, 'name' => $doctor->name, 'key' => $doctor->search_key,
+            'details' => $doctor->details, 'archived' => $doctor->isArchived(),
+        ];
+    }
+
+    /**
+     * "+ Add 'Dr. X'" in the Referred by list. Answers the new doctor, or the similar
+     * doctors already in the list (unless $force) so the user can pick one instead.
+     */
+    public function quickAddDoctor(string $name, bool $force = false): array
+    {
+        $this->authorize('create', Doctor::class);
+
+        $name = trim(preg_replace('/\s+/u', ' ', $name));
+        if (mb_strlen(DoctorNames::key($name)) < 3 || mb_strlen($name) > 120) {
+            return ['error' => 'Type the doctor\'s name (3 to 120 characters).'];
+        }
+
+        if (! $force) {
+            $similar = DoctorNames::similar($name);
+            if ($similar->isNotEmpty()) {
+                return ['similar' => $similar->map(fn (Doctor $d) => self::doctorOption($d))->all()];
+            }
+        }
+
+        $doctor = Doctor::create(['name' => $name]);
+        app(AuditLogger::class)->log('doctor.created', $doctor, 'Doctor added from the client form: '.$doctor->name);
+        unset($this->doctorOptions);
+
+        return ['doctor' => self::doctorOption($doctor)];
+    }
+
+    public function updatedDoctorFilter(): void
+    {
+        $this->resetPage();
     }
 
     #[Computed]
@@ -175,7 +243,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
         $audit->log($creating ? 'patient.created' : 'patient.updated', $patient, ($creating ? 'Client added: ' : 'Client updated: ').$patient->full_name);
 
         $this->selectedId = $patient->id;
-        unset($this->selected, $this->patients);
+        unset($this->selected, $this->patients, $this->referringDoctors);
         $this->dispatch('toast', message: $creating ? 'Client saved.' : 'Changes saved.');
     }
 
@@ -512,6 +580,12 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                                 <p class="fs-12 text-muted mb-0 mt-2">AUD, IMP and extended tests are entered manually — no device connection needed.</p>
                             </div>
 
+                            <h6 class="fw-semibold mb-2"><label for="referred-by" class="mb-0">Referred by</label></h6>
+                            <div class="mb-5">
+                                <x-doctor-picker :options="$this->doctorOptions" model="form.referring_doctor_id" id="referred-by"
+                                                 :error="$errors->first('form.referring_doctor_id')" wire:key="doctor-picker-{{ $selectedId ?? 'new' }}" />
+                            </div>
+
                             <h6 class="fw-semibold mb-3">Categories</h6>
                             @foreach ([['category_1', 'Category 1'], ['category_2', 'Category 2']] as [$field, $label])
                                 <div class="mb-3" wire:key="field-{{ $field }}">
@@ -543,6 +617,14 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
     <div class="card mb-0">
         <div class="card-header d-flex flex-wrap align-items-center gap-3">
             <h5 class="card-title mb-0 flex-grow-1">Client list</h5>
+            @if ($this->referringDoctors->isNotEmpty() || $doctorFilter !== '')
+                <select wire:model.live="doctorFilter" class="form-select" style="max-width: 240px" aria-label="Filter by referring doctor">
+                    <option value="">All referrers</option>
+                    @foreach ($this->referringDoctors as $doctor)
+                        <option value="{{ $doctor->id }}" wire:key="filter-doctor-{{ $doctor->id }}">{{ $doctor->name }}{{ $doctor->archived_at ? ' (archived)' : '' }}</option>
+                    @endforeach
+                </select>
+            @endif
             <div class="form-icon" style="min-width: 280px">
                 <input type="search" id="client-search" aria-label="Search clients" wire:model.live.debounce.300ms="search" class="form-control form-control-icon"
                        placeholder="Search name, Person ID, mobile, CNIC…">
@@ -574,7 +656,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                             <td>{{ $patient->city }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="text-center text-muted py-5">{{ $search ? 'No clients match your search.' : 'No clients yet — click New client.' }}</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-5">{{ $search !== '' || $doctorFilter !== '' ? 'No clients match your search.' : 'No clients yet — click New client.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

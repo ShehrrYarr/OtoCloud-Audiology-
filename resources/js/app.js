@@ -3,6 +3,7 @@ import datePicker from './components/date-picker';
 import confirmAction from './components/confirm';
 import audiometer from './components/audiometer';
 import reportDesigner from './components/report-designer';
+import doctorPicker from './components/doctor-picker';
 import { initBusy, withConfirmTracking } from './ux/busy';
 import { initDownloads } from './ux/downloads';
 import { initSaveStatus } from './ux/save-status';
@@ -17,6 +18,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('datePicker', datePicker);
     window.Alpine.data('audiometer', audiometer);
     window.Alpine.data('reportDesigner', reportDesigner);
+    window.Alpine.data('doctorPicker', doctorPicker);
 });
 
 bootHeroziShell();

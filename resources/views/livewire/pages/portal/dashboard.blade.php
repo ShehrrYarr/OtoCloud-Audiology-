@@ -150,6 +150,15 @@ new #[Layout('layouts.app')] #[Title('My hearing')] class extends Component {
                     @endforelse
                 </ul>
             </div>
+            @if ($doctor = $this->patient->referringDoctor)
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Referred by</h5>
+                        <p class="fw-medium mb-1"><i class="ri-stethoscope-line me-1 text-muted" aria-hidden="true"></i>{{ $doctor->name }}</p>
+                        @if ($doctor->details)<p class="text-muted mb-0">{{ $doctor->details }}</p>@endif
+                    </div>
+                </div>
+            @endif
             <div class="card mb-4">
                 <div class="card-body">
                     <h5 class="card-title mb-3">My lab</h5>

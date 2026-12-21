@@ -58,6 +58,9 @@ class PatientForm extends Form
 
     public bool $with_schedule_today = false;
 
+    /** Referred by: one of the lab's doctors, or none (walk-in / self). */
+    public ?int $referring_doctor_id = null;
+
     public function rules(): array
     {
         $labId = auth()->user()->lab_id;
@@ -88,12 +91,19 @@ class PatientForm extends Form
             'category_1' => ['nullable', Rule::in($categories)],
             'category_2' => ['nullable', Rule::in($categories)],
             'with_schedule_today' => ['boolean'],
+            'referring_doctor_id' => [
+                'nullable', 'integer', Rule::exists('doctors', 'id')->where('lab_id', $labId),
+                // An archived doctor can stay on the clients they referred, but isn't chosen anew.
+                fn ($a, $v, $fail) => $v && $v !== $this->patient?->referring_doctor_id
+                    && \App\Models\Doctor::whereKey($v)->whereNotNull('archived_at')->exists()
+                    ? $fail('This doctor is archived. Restore them under Lab settings › Referring doctors first.') : null,
+            ],
         ];
     }
 
     public function validationAttributes(): array
     {
-        return ['person_id' => 'Person ID', 'cnic' => 'CNIC', 'category_1' => 'Category 1', 'category_2' => 'Category 2'];
+        return ['person_id' => 'Person ID', 'cnic' => 'CNIC', 'category_1' => 'Category 1', 'category_2' => 'Category 2', 'referring_doctor_id' => 'referring doctor'];
     }
 
     public function startNew(): void
@@ -125,6 +135,7 @@ class PatientForm extends Form
         $this->fill(array_map(fn ($value) => $value ?? '', $values));
         $this->birth_date = $values['birth_date'];
         $this->with_schedule_today = $patient->with_schedule_today;
+        $this->referring_doctor_id = $patient->referring_doctor_id;
     }
 
     public function save(): Patient

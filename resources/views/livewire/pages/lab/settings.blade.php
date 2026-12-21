@@ -189,6 +189,7 @@ new #[Layout('layouts.app')] class extends Component {
 
 <div>
     <x-page-header title="Lab settings" subtitle="Letterhead, signature and defaults used on printed reports and PDFs." />
+    <x-settings-tabs active="lab.settings" />
 
     <div class="row g-4">
         <div class="col-xl-7">

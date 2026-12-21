@@ -44,6 +44,7 @@ final class Navigation
                 ]],
                 ['title' => 'Lab', 'items' => [
                     ['label' => 'Lab settings', 'icon' => 'ri-settings-3-line', 'route' => 'lab.settings'],
+                    ['label' => 'Referring doctors', 'icon' => 'ri-stethoscope-line', 'route' => 'lab.doctors'],
                 ]],
             ],
             Role::Customer => [
@@ -96,7 +97,10 @@ final class Navigation
                 'label' => 'Reports', 'icon' => 'ri-file-chart-line', 'items' => $reports,
                 'active' => collect($reports)->contains('active', true),
             ]],
-            'settings' => $items->has('lab.settings') ? $mark($items['lab.settings']) : null,
+            // The gear covers every Lab settings section (Clinic & reports, Referring doctors).
+            'settings' => $items->has('lab.settings')
+                ? [...$items['lab.settings'], 'active' => $request->routeIs('lab.settings', 'lab.doctors')]
+                : null,
         ];
     }
 

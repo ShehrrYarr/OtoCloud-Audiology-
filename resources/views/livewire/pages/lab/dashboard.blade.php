@@ -3,6 +3,7 @@
 use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\AudiologySession;
+use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\TympanometryRecord;
 use Livewire\Attributes\Computed;
@@ -27,6 +28,20 @@ new #[Layout('layouts.app')] #[Title('Dashboard')] class extends Component {
     public function recentPatients()
     {
         return Patient::latest()->limit(6)->get();
+    }
+
+    /** Doctors who referred the most clients in the last 90 days. */
+    #[Computed]
+    public function topReferrers()
+    {
+        return Doctor::query()
+            ->withCount(['patients as recent_referrals' => fn ($q) => $q->where('referred_at', '>=', now()->subDays(90))])
+            ->orderByDesc('recent_referrals')
+            ->orderBy('search_key')
+            ->limit(5)
+            ->get()
+            ->filter(fn (Doctor $doctor) => $doctor->recent_referrals > 0)
+            ->values();
     }
 
     #[Computed]
@@ -94,6 +109,34 @@ new #[Layout('layouts.app')] #[Title('Dashboard')] class extends Component {
                         </li>
                     @empty
                         <li class="list-group-item text-center text-muted py-5">Nothing scheduled.</li>
+                    @endforelse
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="row g-4 mt-0">
+        <div class="col-xl-6">
+            <div class="card h-100 mb-0">
+                <div class="card-header d-flex align-items-center">
+                    <h5 class="card-title mb-0 flex-grow-1">Top referring doctors <span class="fs-13 fw-normal text-muted">· last 90 days</span></h5>
+                    <a href="{{ route('lab.doctors') }}" wire:navigate class="fs-13">All doctors</a>
+                </div>
+                <ul class="list-group list-group-flush">
+                    @forelse ($this->topReferrers as $doctor)
+                        <li class="list-group-item d-flex align-items-center gap-3" wire:key="top-referrer-{{ $doctor->id }}">
+                            <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis flex-shrink-0" aria-hidden="true">{{ $loop->iteration }}</span>
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="fw-medium text-truncate">{{ $doctor->name }}
+                                    @if ($doctor->isArchived())<span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Archived</span>@endif
+                                </div>
+                                @if ($doctor->details)<div class="fs-12 text-muted text-truncate">{{ $doctor->details }}</div>@endif
+                            </div>
+                            <a href="{{ route('lab.clients', ['doctor' => $doctor->id]) }}" wire:navigate class="text-nowrap fw-semibold">
+                                {{ $doctor->recent_referrals }} {{ Str::plural('client', $doctor->recent_referrals) }}
+                            </a>
+                        </li>
+                    @empty
+                        <li class="list-group-item text-center text-muted py-5">No referrals in the last 90 days. Choose a client's referring doctor on the client form.</li>
                     @endforelse
                 </ul>
             </div>

@@ -15,6 +15,7 @@ use App\Models\Appointment;
 use App\Models\AudiogramPoint;
 use App\Models\AudiologySession;
 use App\Models\DiagnosticModuleData;
+use App\Models\Doctor;
 use App\Models\Lab;
 use App\Models\Patient;
 use App\Models\PatientJournal;
@@ -97,6 +98,27 @@ class SampleClinicData
         ['person_id' => '20122601', 'first_name' => 'Safdar', 'last_name' => 'Ali', 'gender' => 'male', 'birth_date' => '2000-12-20', 'mobile' => null, 'cnic' => null, 'email' => null, 'city' => null, 'profile' => null, 'session_at' => null, 'portal' => false],
     ];
 
+    /**
+     * Fictional referring doctors at real Bahawalpur-area hospitals. The last one is archived
+     * to show how a doctor who stopped referring stays on their old clients.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public const DOCTORS = [
+        'raza' => ['name' => 'Dr. Ahmed Raza Khan', 'specialty' => 'ENT specialist', 'hospital' => 'Bahawal Victoria Hospital', 'city' => 'Bahawalpur', 'phone' => '0300-7810011', 'email' => 'ahmed.raza@example.pk'],
+        'sadia' => ['name' => 'Dr. Sadia Malik', 'specialty' => 'Paediatrician', 'hospital' => 'Children Hospital', 'city' => 'Bahawalpur', 'phone' => '0301-7810022', 'email' => null],
+        'imran' => ['name' => 'Dr. Imran Bashir', 'specialty' => 'General physician', 'hospital' => 'THQ Hospital', 'city' => 'Ahmadpur East', 'phone' => '0333-7810033', 'email' => null],
+        'nadia' => ['name' => 'Dr. Nadia Qureshi', 'specialty' => 'Neurologist', 'hospital' => 'Bahawal Victoria Hospital', 'city' => 'Bahawalpur', 'phone' => null, 'email' => 'nadia.qureshi@example.pk'],
+        'tariq' => ['name' => 'Dr. Tariq Mehmood', 'specialty' => 'ENT specialist', 'hospital' => 'DHQ Hospital', 'city' => 'Lodhran', 'phone' => '0345-7810055', 'email' => null],
+        'ayesha' => ['name' => 'Ayesha Siddiqui', 'specialty' => 'Speech therapist', 'hospital' => 'Sunrise Rehab Centre', 'city' => 'Bahawalpur', 'phone' => null, 'email' => null, 'archived' => true],
+    ];
+
+    /** Who referred each sample client (Person ID => doctor); others walked in. */
+    public const REFERRALS = [
+        '04121701' => 'sadia', '14021802' => 'raza', '16021801' => 'raza', '19021801' => 'imran',
+        '19021802' => 'nadia', '21021801' => 'tariq', '21021802' => 'sadia', '22021801' => 'ayesha',
+    ];
+
     public function __construct(
         private TenantContext $tenant,
         private PortalAccountManager $portal,
@@ -111,6 +133,10 @@ class SampleClinicData
     {
         $this->tenant->run($lab->id, function () use ($lab, $password, $demo, $onlyPersonIds) {
             $admin = $lab->admin;
+            $doctors = collect(self::DOCTORS)->map(fn (array $d) => Doctor::create([
+                ...collect($d)->except('archived')->all(),
+                'archived_at' => ($d['archived'] ?? false) ? now()->subDays(20) : null,
+            ]));
 
             foreach (self::PATIENTS as $index => $row) {
                 if ($onlyPersonIds !== null && ! in_array($row['person_id'], $onlyPersonIds, true)) {
@@ -132,7 +158,12 @@ class SampleClinicData
                     'state' => $row['city'] ? 'Punjab' : null,
                     'category_1' => Carbon::parse($row['birth_date'])->age < 18 ? 'Paediatric' : 'Adult',
                     'with_schedule_today' => $index === 0,
+                    'referring_doctor_id' => isset(self::REFERRALS[$row['person_id']]) ? $doctors[self::REFERRALS[$row['person_id']]]->id : null,
                 ]);
+                // Spread referrals over the last weeks, so the dashboard's 90-day list is never empty.
+                if ($patient->referring_doctor_id) {
+                    $patient->forceFill(['referred_at' => now()->subDays(3 + $index * 9)])->saveQuietly();
+                }
 
                 if ($row['portal']) {
                     $user = $this->portal->setCredentials($patient, $password);
