@@ -3,29 +3,21 @@
 namespace App\Actions\Auth;
 
 use App\Enums\Role;
+use App\Models\Lab;
 use App\Models\User;
 use App\Support\Identifiers;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Customer portal login by email, mobile number or CNIC.
- *
- * Accounts are per lab, so one identifier can match accounts at several labs.
- * Returns every active-lab account whose password matches; the caller logs in
- * directly when there is one, or asks the customer to pick a lab otherwise.
+ * Patient sign-in on a shop's page, by email, mobile number or CNIC.
+ * Accounts are per lab, and the page already says which lab, so exactly one account can match.
  */
 class AuthenticateCustomer
 {
-    public const PENDING_SESSION_KEY = 'portal.pending_accounts';
-
-    /**
-     * @return Collection<int, User>
-     */
-    public function handle(string $identifier, string $password): Collection
+    public function handle(string $identifier, string $password, Lab $lab): User
     {
-        $throttle = new LoginThrottle('customer', Identifiers::digits($identifier) ?: $identifier, 'identifier');
+        $throttle = new LoginThrottle('customer:'.$lab->id, Identifiers::digits($identifier) ?: $identifier, 'identifier');
         $throttle->ensureNotLocked();
 
         $detected = Identifiers::detect($identifier);
@@ -36,30 +28,26 @@ class AuthenticateCustomer
             ]);
         }
 
-        $matches = User::query()
-            ->with('lab')
+        $user = User::query()
+            ->where('lab_id', $lab->id)
             ->where('role', Role::Customer->value)
             ->where($detected['type'], $detected['value'])
-            ->get()
-            ->filter(fn (User $user) => Hash::check($password, $user->password))
-            ->values();
+            ->first();
 
-        if ($matches->isEmpty()) {
+        if (! $user || ! Hash::check($password, $user->password)) {
             $throttle->hit();
 
             throw ValidationException::withMessages(['identifier' => trans('auth.failed')]);
         }
 
-        $active = $matches->filter(fn (User $user) => $user->lab?->hasAccess())->values();
-
-        if ($active->isEmpty()) {
+        if (! $lab->hasAccess()) {
             throw ValidationException::withMessages([
-                'identifier' => 'Your lab\'s portal is currently unavailable. Please contact the lab.',
+                'identifier' => 'This lab\'s portal is currently unavailable. Please contact the lab.',
             ]);
         }
 
         $throttle->clear();
 
-        return $active;
+        return $user;
     }
 }

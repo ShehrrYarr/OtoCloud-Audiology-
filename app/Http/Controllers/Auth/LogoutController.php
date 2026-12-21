@@ -13,7 +13,7 @@ class LogoutController extends Controller
     public function __invoke(Request $request, AuditLogger $audit): RedirectResponse
     {
         $user = $request->user();
-        $loginRoute = $user?->role->loginRoute() ?? 'login';
+        $loginUrl = \App\Support\ShopUrl::login($user);
 
         if ($user) {
             $audit->log('auth.logout', $user, "{$user->role->label()} signed out");
@@ -23,6 +23,6 @@ class LogoutController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route($user?->is_demo ? 'home' : $loginRoute);
+        return $user?->is_demo ? redirect()->route('home') : redirect()->to($loginUrl);
     }
 }

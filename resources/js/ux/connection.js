@@ -106,7 +106,9 @@ function probe() {
     if (!state.offline) return;
     probeTimer = setTimeout(async () => {
         try {
-            const response = await fetch('/up', { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
+            // The app may live under a sub-path (e.g. /oca), so ask its own health check.
+            const base = document.querySelector('meta[name=app-base]')?.content ?? '';
+            const response = await fetch(`${base}/up`, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
             if (response.ok) return setOffline(false);
         } catch { /* still offline */ }
         probe();

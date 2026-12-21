@@ -58,13 +58,17 @@ class ProvisionLab
         ]);
     }
 
-    private function uniqueSlug(string $name): string
+    /** A free, non-reserved slug from the lab name (the shop's address: /{slug}). */
+    public function uniqueSlug(string $name, ?int $ignoreLabId = null): string
     {
-        $base = Str::slug($name) ?: 'lab';
+        $base = rtrim(Str::limit(Str::slug($name), 55, ''), '-') ?: 'lab';
+        if (in_array($base, Lab::RESERVED_SLUGS, true)) {
+            $base .= '-lab';
+        }
         $slug = $base;
         $i = 2;
 
-        while (Lab::where('slug', $slug)->exists()) {
+        while (Lab::where('slug', $slug)->when($ignoreLabId, fn ($q) => $q->whereKeyNot($ignoreLabId))->exists()) {
             $slug = "{$base}-{$i}";
             $i++;
         }

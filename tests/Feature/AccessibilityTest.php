@@ -24,7 +24,7 @@ it('offers a skip link to the main content on every shell', function () {
 
 it('offers a skip link or main landmark on public and sign-in pages', function () {
     $this->get(route('home'))->assertSee('href="#main-content"', false)->assertSee('<main id="main-content"', false);
-    $this->get(route('login'))->assertSee('<main class="account-pages" id="main-content">', false);
+    $this->get(route('shop.login', ['lab' => $this->lab->slug]))->assertSee('<main class="account-pages" id="main-content">', false);
 });
 
 it('uses plain navigation links, named even when the sidebar shows icons only', function () {
@@ -39,11 +39,11 @@ it('names the account menu by the visible user name', function () {
         ->assertSeeInOrder(['id="accountNavbarDropdown"', 'Account menu:', $this->admin->name], false);
 });
 
-it('makes the password toggle a real button with a pressed state', function (string $route) {
-    $this->get(route($route))
+it('makes the password toggle a real button with a pressed state', function (bool $shop) {
+    $this->get($shop ? route('shop.login', ['lab' => $this->lab->slug]) : route('ops.login'))
         ->assertSee('<button type="button" class="input-group-text bg-transparent toggle-password" aria-label="Show password" aria-pressed="false">', false)
         ->assertDontSee('toggle-password" href="#"', false);
-})->with(['login', 'portal.login', 'ops.login']);
+})->with(['shop sign-in page' => true, 'super admin sign-in' => false]);
 
 it('announces toasts through a live region that exists before they appear', function () {
     $this->actingAs($this->admin)->get(route('lab.dashboard'))

@@ -938,3 +938,12 @@ main:focus { outline: none; }
     outline-color: var(--bs-body-color) !important;
 }
 html { scroll-padding-top: 5rem; } /* focused fields never hide under the sticky Suite tabs (WCAG 2.4.11) */
+
+/* Shop branding on its sign-in page */
+.oto-shop-logo { display: inline-flex; align-items: center; justify-content: center; max-width: 220px; max-height: 120px; padding: .75rem 1rem; border-radius: 1rem; background: #fff; }
+.oto-shop-logo img { max-width: 100%; max-height: 96px; object-fit: contain; }
+.oto-shop-logo-sm { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: .6rem; background: #fff; border: 1px solid var(--bs-border-color); overflow: hidden; }
+.oto-shop-logo-sm img { max-width: 34px; max-height: 34px; object-fit: contain; }
+.oto-login-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: var(--bs-border-radius-lg); background: var(--bs-tertiary-bg); }
+.oto-login-tabs [role=tab] { border: 0; border-radius: var(--bs-border-radius); padding: .55rem .75rem; background: transparent; color: var(--bs-body-color); font-weight: 600; min-height: 44px; }
+.oto-login-tabs [role=tab][aria-selected=true] { background: var(--bs-body-bg); color: var(--oto-primary-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }

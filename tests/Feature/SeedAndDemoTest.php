@@ -51,7 +51,7 @@ it('rebuilds the shared demo lab with demo:reset', function () {
 it('signs visitors into the demo lab with one click', function (string $role, string $home) {
     $this->seed();
 
-    $this->post(route('demo.login', $role))->assertRedirect(route($home));
+    $this->post(route('demo.login', $role))->assertRedirect(route($home, ['lab' => \App\Models\Lab::where('is_demo', true)->value('slug')]));
 
     expect(auth()->user()->is_demo)->toBeTrue()
         ->and(auth()->user()->lab->is_demo)->toBeTrue();
@@ -74,4 +74,14 @@ it('generates Person IDs as DDMMYY plus a daily counter per lab', function () {
     expect($generator->next($labA, $day))->toBe('20122603')
         ->and($generator->next($labB, $day))->toBe('20122601')
         ->and($generator->next($labA, $day->copy()->addDay()))->toBe('21122601');
+});
+
+it('seeds only plans, the super admin and the demo lab when sample labs are off', function () {
+    config(['otocloud.seed.sample_labs' => false]);
+
+    $this->seed();
+
+    expect(App\Models\Lab::pluck('is_demo')->all())->toBe([true])
+        ->and(App\Models\Plan::count())->toBe(3)
+        ->and(User::where('email', config('otocloud.seed.super_admin_email'))->value('role'))->toBe(App\Enums\Role::SuperAdmin);
 });

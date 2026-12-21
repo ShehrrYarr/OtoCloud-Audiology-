@@ -9,7 +9,7 @@ use Livewire\Attributes\Validate;
 use Livewire\Volt\Component;
 
 new
-#[Layout('layouts.auth', ['heading' => 'Reset your password', 'subheading' => 'Lab admins: we\'ll email you a reset link.'])]
+#[Layout('layouts.auth', ['heading' => 'Reset your password', 'subheading' => 'Lab admins: we\'ll email you a reset link.', 'shopBranding' => true])]
 #[Title('Forgot password')]
 class extends Component {
     #[Validate('required|string|email')]
@@ -29,10 +29,11 @@ class extends Component {
         }
         RateLimiter::hit($key, 300);
 
-        // Only staff accounts reset by email; customers get new passwords from their lab.
+        // Only this shop's lab admin resets by email; patients get new passwords from their lab.
         Password::sendResetLink([
             'email' => mb_strtolower($this->email),
-            'role' => [Role::LabAdmin->value, Role::SuperAdmin->value],
+            'role' => Role::LabAdmin->value,
+            'lab_id' => \App\Http\Middleware\ResolveShop::current()?->id ?? 0,
         ]);
 
         // Same answer whether or not the address exists, so accounts can't be probed.
@@ -56,6 +57,6 @@ class extends Component {
         </form>
     @endif
     <p class="mb-0 mt-5 text-center">
-        <a href="{{ route('login') }}" wire:navigate class="text-muted fs-14">Back to sign in</a>
+        <a href="{{ route('shop.login', ['as' => 'admin']) }}" wire:navigate class="text-muted fs-14">Back to sign in</a>
     </p>
 </div>

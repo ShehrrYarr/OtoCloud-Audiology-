@@ -47,7 +47,7 @@ it('stores client pictures on the private disk and links them through the author
 it('serves a lab file only to that lab, the super admin, and nobody else', function () {
     $path = putLabFile("labs/{$this->lab->id}/patients/1-abc.png");
 
-    $this->get(route('lab-files.show', ['path' => $path]))->assertRedirect(route('login'));
+    $this->get(route('lab-files.show', ['path' => $path]))->assertRedirect(route('home'));
 
     $this->actingAs($this->admin)->get(route('lab-files.show', ['path' => $path]))
         ->assertOk()
@@ -127,7 +127,7 @@ it('stops Livewire actions as soon as the lab is suspended, not only on the next
     $this->lab->update(['is_active' => false]);
     $this->actingAs($this->admin->fresh()); // a real request loads the user (and lab) afresh
 
-    $update()->assertRedirect(route('login'));
+    $update()->assertRedirect(route('shop.login', ['lab' => $this->lab->slug, 'as' => 'admin']));
     $this->assertGuest();
 });
 
@@ -177,32 +177,31 @@ it('signs an account out of other sessions when its password changes', function 
 
     // Same session, next request: the guard reloads the user, whose password no longer matches.
     Illuminate\Support\Facades\Auth::guard('web')->setUser($this->admin->fresh());
-    $this->get(route('lab.dashboard'))->assertRedirect(route('login'));
+    $this->get(route('lab.dashboard'))->assertRedirect(route('shop.login', ['lab' => $this->lab->slug, 'as' => 'admin']));
     $this->assertGuest();
 });
 
 it('keeps impersonation working with session checks on', function () {
     $ops = User::factory()->superAdmin()->create();
 
-    $this->actingAs($ops)->post(route('ops.impersonate', $this->lab))->assertRedirect(route('lab.dashboard'));
-    $this->get(route('lab.dashboard'))->assertOk();
+    $dashboard = route('lab.dashboard', ['lab' => $this->lab->slug]);
+    $this->actingAs($ops)->post(route('ops.impersonate', $this->lab))->assertRedirect($dashboard);
+    $this->get($dashboard)->assertOk();
     $this->assertAuthenticatedAs($this->admin->fresh());
 
     $this->post(route('impersonation.stop'))->assertRedirect(route('ops.labs'));
     $this->get(route('ops.labs'))->assertOk();
 });
 
-it('does not offer labs whose subscription has ended when a customer picks a lab', function () {
+it('keeps patients of a lab whose subscription has ended out, and says why on its page', function () {
     $expired = $this->createLab(['code' => 'EXP', 'name' => 'Expired Lab']);
     $expired->update(['subscription_ends_at' => today()->subDays(2)]);
-    $a = $this->createCustomer($this->lab);
-    $b = $this->createCustomer($expired);
+    $this->createCustomer($expired, ['email' => 'p@example.test']);
 
-    $this->withSession([App\Actions\Auth\AuthenticateCustomer::PENDING_SESSION_KEY => ['ids' => [$a->id, $b->id], 'expires_at' => now()->addMinutes(5)->timestamp]]);
+    $this->get(route('shop.login', ['lab' => $expired->slug]))->assertOk()->assertSee('subscription has ended');
 
-    Volt::test('pages.auth.choose-lab')
-        ->assertSee($this->lab->name)
-        ->assertDontSee('Expired Lab')
-        ->call('choose', $b->id)
-        ->assertForbidden();
+    $this->onShop($expired->fresh());
+    Volt::test('pages.auth.shop-login')->set('identifier', 'p@example.test')->set('password', Tests\TestCase::PASSWORD)
+        ->call('loginPatient')->assertHasErrors('identifier');
+    $this->assertGuest();
 });

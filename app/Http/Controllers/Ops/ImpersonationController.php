@@ -37,7 +37,7 @@ class ImpersonationController extends Controller
         $request->session()->regenerate();
         $request->session()->put(AuditLogger::IMPERSONATOR_SESSION_KEY, $superAdmin->id);
 
-        return redirect()->route('lab.dashboard');
+        return redirect()->to(\App\Support\ShopUrl::home($admin));
     }
 
     public function stop(Request $request, AuditLogger $audit): RedirectResponse

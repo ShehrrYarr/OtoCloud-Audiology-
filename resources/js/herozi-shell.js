@@ -56,7 +56,9 @@ function usesTopBar() {
 
 function setLabLayout(value) {
     if (value !== 'topbar' && value !== 'sidebar') return;
-    document.cookie = `${LAYOUT_COOKIE}=${value}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
+    // Scoped to the app's own path, so other apps on the same host never see it.
+    const path = new URL(document.querySelector('meta[name=app-base]')?.content || location.origin).pathname || '/';
+    document.cookie = `${LAYOUT_COOKIE}=${value}; path=${path}; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
     document.body.dataset.layout = value;
     applyLayoutAttributes();
 }

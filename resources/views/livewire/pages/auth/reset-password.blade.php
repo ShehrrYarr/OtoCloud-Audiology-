@@ -66,7 +66,7 @@ class extends Component {
         $user = User::where('email', mb_strtolower($this->email))->whereIn('role', [Role::LabAdmin->value, Role::SuperAdmin->value])->first();
 
         session()->flash('status', __($status));
-        $this->redirectRoute($user?->role->loginRoute() ?? 'login', navigate: true);
+        $this->redirect(\App\Support\ShopUrl::login($user), navigate: true);
     }
 }; ?>
 

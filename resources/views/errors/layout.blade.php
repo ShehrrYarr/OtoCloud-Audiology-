@@ -39,7 +39,7 @@
 <body>
     <main data-error-page="@yield('code')" @hasSection('ref') data-error-ref="@yield('ref')" @endif>
         <a class="brand" href="{{ url('/') }}"><span class="brand-mark"><x-brand-mark size="20" /></span>OtoCloud</a>
-        <p class="code">Error @yield('code')</p>
+        @hasSection('code')<p class="code">Error @yield('code')</p>@endif
         <h1>@yield('heading')</h1>
         @yield('body')
         <div class="actions">

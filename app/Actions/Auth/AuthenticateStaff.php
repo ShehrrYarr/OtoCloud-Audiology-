@@ -3,24 +3,26 @@
 namespace App\Actions\Auth;
 
 use App\Enums\Role;
+use App\Models\Lab;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
-/** Email + password login for lab admins and super admins (each on their own screen). */
+/** Email + password login: lab admins on their shop's page, super admins at /superadmin/login. */
 class AuthenticateStaff
 {
     public function __construct(private CompleteLogin $completeLogin) {}
 
-    public function handle(string $email, string $password, Role $role, bool $remember = false): User
+    public function handle(string $email, string $password, Role $role, bool $remember = false, ?Lab $lab = null): User
     {
         $email = mb_strtolower(trim($email));
-        $throttle = new LoginThrottle($role->value, $email, 'email');
+        $throttle = new LoginThrottle($role->value.($lab ? ':'.$lab->id : ''), $email, 'email');
         $throttle->ensureNotLocked();
 
         $user = User::query()
             ->where('email', $email)
             ->where('role', $role->value)
+            ->when($role === Role::LabAdmin, fn ($q) => $q->where('lab_id', $lab?->id ?? 0))
             ->first();
 
         if (! $user || ! Hash::check($password, $user->password)) {

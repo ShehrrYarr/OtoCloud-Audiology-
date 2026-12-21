@@ -27,13 +27,5 @@ enum Role: string
         };
     }
 
-    /** Route name of the login screen for this role. */
-    public function loginRoute(): string
-    {
-        return match ($this) {
-            self::SuperAdmin => 'ops.login',
-            self::LabAdmin => 'login',
-            self::Customer => 'portal.login',
-        };
-    }
+    /* Sign-in pages are per shop: see App\Support\ShopUrl::login(). */
 }

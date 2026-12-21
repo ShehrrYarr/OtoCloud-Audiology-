@@ -102,7 +102,7 @@ new #[Layout('layouts.app')] class extends Component {
     {
         $this->resetValidation();
         $this->editingId = null;
-        $this->lab = ['name' => '', 'code' => '', 'email' => '', 'phone' => '', 'address' => '', 'city' => '', 'plan_id' => (string) ($this->plans->first()?->id ?? ''), 'subscription_ends_at' => '', 'is_active' => true];
+        $this->lab = ['name' => '', 'slug' => '', 'code' => '', 'email' => '', 'phone' => '', 'address' => '', 'city' => '', 'plan_id' => (string) ($this->plans->first()?->id ?? ''), 'subscription_ends_at' => '', 'is_active' => true];
         $this->admin = ['name' => '', 'email' => '', 'phone' => '', 'password' => $this->generatePassword()];
         $this->dispatch('open-modal', name: 'lab-form');
     }
@@ -113,7 +113,7 @@ new #[Layout('layouts.app')] class extends Component {
         $lab = Lab::with('admin')->findOrFail($id);
         $this->editingId = $lab->id;
         $this->lab = [
-            'name' => $lab->name, 'code' => $lab->code, 'email' => (string) $lab->email, 'phone' => (string) $lab->phone,
+            'name' => $lab->name, 'slug' => $lab->slug, 'code' => $lab->code, 'email' => (string) $lab->email, 'phone' => (string) $lab->phone,
             'address' => (string) $lab->address, 'city' => (string) $lab->city, 'plan_id' => (string) ($lab->plan_id ?? ''),
             'subscription_ends_at' => $lab->subscription_ends_at?->format('Y-m-d') ?? '', 'is_active' => $lab->is_active,
         ];
@@ -124,12 +124,18 @@ new #[Layout('layouts.app')] class extends Component {
     public function save(ProvisionLab $provision, AuditLogger $audit): void
     {
         $this->lab['code'] = Str::upper(trim((string) ($this->lab['code'] ?? '')));
+        // The shop's address (/{slug}): from the name unless typed; fixed afterwards, renames don't change it.
+        $this->lab['slug'] = Str::lower(trim((string) ($this->lab['slug'] ?? ''), " /-\t"));
+        if ($this->lab['slug'] === '' && trim((string) ($this->lab['name'] ?? '')) !== '') {
+            $this->lab['slug'] = $provision->uniqueSlug($this->lab['name'], $this->editingId);
+        }
         $this->admin['email'] = Str::lower(trim((string) ($this->admin['email'] ?? '')));
         $existingAdmin = $this->editingId ? Lab::find($this->editingId)?->admin : null;
 
         $data = $this->validate([
             'lab.name' => ['required', 'string', 'max:120'],
             'lab.code' => ['required', 'regex:/^[A-Z0-9]{2,10}$/', Rule::unique('labs', 'code')->ignore($this->editingId)],
+            'lab.slug' => ['required', 'string', 'max:60', 'regex:/^'.Lab::SLUG_FORMAT.'$/', Rule::notIn(Lab::RESERVED_SLUGS), Rule::unique('labs', 'slug')->ignore($this->editingId)],
             'lab.email' => ['nullable', 'email', 'max:255'],
             'lab.phone' => ['nullable', 'string', 'max:30'],
             'lab.address' => ['nullable', 'string', 'max:255'],
@@ -143,8 +149,10 @@ new #[Layout('layouts.app')] class extends Component {
             'admin.password' => [$existingAdmin ? 'nullable' : 'required', PasswordRule::defaults()],
         ], [
             'lab.code.regex' => 'Use 2–10 capital letters or digits, e.g. HLC.',
+            'lab.slug.regex' => 'Use lowercase letters, digits and single hyphens, e.g. audiology-center-bahawalpur.',
+            'lab.slug.not_in' => 'That address is used by OtoCloud itself. Choose another.',
         ], [
-            'lab.name' => 'lab name', 'lab.code' => 'lab code', 'lab.email' => 'lab email', 'lab.plan_id' => 'plan',
+            'lab.name' => 'lab name', 'lab.slug' => 'web address', 'lab.code' => 'lab code', 'lab.email' => 'lab email', 'lab.plan_id' => 'plan',
             'lab.subscription_ends_at' => 'subscription end', 'admin.name' => 'admin name', 'admin.email' => 'admin email', 'admin.password' => 'password',
         ]);
 
@@ -337,6 +345,7 @@ new #[Layout('layouts.app')] class extends Component {
                             <td>
                                 <a href="{{ route('ops.labs.show', $row) }}" wire:navigate class="fw-medium text-reset">{{ $row->name }}</a>
                                 <div class="fs-12 text-muted">{{ $row->code }}{{ $row->city ? ' · '.$row->city : '' }}</div>
+                                <a href="{{ route('shop.login', ['lab' => $row->slug]) }}" target="_blank" rel="noopener" class="fs-12 text-break">/{{ $row->slug }} <i class="ri-external-link-line" aria-hidden="true"></i><span class="visually-hidden">(opens the lab's sign-in page in a new tab)</span></a>
                             </td>
                             <td>
                                 @if ($row->admin)
@@ -422,6 +431,16 @@ new #[Layout('layouts.app')] class extends Component {
                         <label class="form-label" for="lf-name">Name <span class="text-danger">*</span></label>
                         <input id="lf-name" type="text" wire:model="lab.name" class="form-control @error('lab.name') is-invalid @enderror">
                         @error('lab.name') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="lf-slug">Web address</label>
+                        <div class="input-group has-validation">
+                            <span class="input-group-text text-muted">{{ url('/') }}/</span>
+                            <input id="lf-slug" type="text" wire:model="lab.slug" class="form-control @error('lab.slug') is-invalid @enderror" maxlength="60"
+                                   placeholder="from the name, e.g. audiology-center-bahawalpur" aria-describedby="lf-slug-help">
+                            @error('lab.slug') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="form-text" id="lf-slug-help">The lab's own sign-in page and workspace. Leave empty to use the name. Renaming the lab later doesn't change it; changing it here breaks links the lab has already shared.</div>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="lf-code">Code <span class="text-danger">*</span></label>

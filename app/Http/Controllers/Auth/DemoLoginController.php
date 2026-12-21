@@ -38,6 +38,6 @@ class DemoLoginController extends Controller
 
         $completeLogin->handle($user);
 
-        return redirect()->route($user->homeRoute());
+        return redirect()->to(\App\Support\ShopUrl::home($user));
     }
 }

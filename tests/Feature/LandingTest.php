@@ -13,14 +13,17 @@ it('shows the product tour with real screenshots that exist', function () {
     }
 });
 
-it('offers exactly two ways in and two one-click demos, never the ops console', function () {
+it('offers exactly two ways in and two one-click demos, never the super admin console', function () {
+    app(DemoLab::class)->rebuild();
+    $demo = \App\Models\Lab::where('is_demo', true)->value('slug');
     $html = $this->get('/')->getContent();
 
+    // Shared sign-in pages are retired, so the sign-in links open the demo lab's own page.
     expect($html)->toContain(route('demo.login', 'lab-admin'))
         ->toContain(route('demo.login', 'customer'))
-        ->toContain(route('login'))
-        ->toContain(route('portal.login'))
-        ->not->toContain('/ops')
+        ->toContain(e(route('shop.login', ['lab' => $demo, 'as' => 'admin'])))
+        ->toContain('href="'.route('shop.login', ['lab' => $demo]).'"')
+        ->not->toContain('/superadmin')
         ->not->toContain('Super Admin')
         ->not->toContain('super admin');
 });
@@ -28,10 +31,11 @@ it('offers exactly two ways in and two one-click demos, never the ops console', 
 it('signs straight into each demo from the landing page', function (string $role, string $home) {
     app(DemoLab::class)->rebuild();
 
-    $this->post(route('demo.login', $role))->assertRedirect(route($home));
+    $target = route($home, ['lab' => \App\Models\Lab::where('is_demo', true)->value('slug')]);
+    $this->post(route('demo.login', $role))->assertRedirect($target);
     $this->assertAuthenticated();
     expect(auth()->user()->is_demo)->toBeTrue();
-    $this->get(route($home))->assertOk()->assertSee('demo lab');
+    $this->get($target)->assertOk()->assertSee('demo lab');
 })->with([['lab-admin', 'lab.dashboard'], ['customer', 'portal.dashboard']]);
 
 it('has no demo for the super admin', function () {

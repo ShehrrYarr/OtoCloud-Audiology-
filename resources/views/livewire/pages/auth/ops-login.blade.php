@@ -7,7 +7,7 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Validate;
 use Livewire\Volt\Component;
 
-/* Unlinked on purpose: the platform console is reached only by typing /ops/login. */
+/* Unlinked on purpose: the platform console is reached only by typing /superadmin/login. */
 new
 #[Layout('layouts.auth', ['heading' => 'Platform operations', 'subheading' => 'Restricted area.', 'bannerTitle' => 'OtoCloud operations', 'bannerText' => 'Manage labs, plans and the audit trail.'])]
 #[Title('Operations sign in')]

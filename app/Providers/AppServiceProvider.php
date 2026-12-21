@@ -30,7 +30,9 @@ class AppServiceProvider extends ServiceProvider
         // Livewire's update requests (every click and autosave on a page) go to /livewire/update,
         // not the page's route. Re-run the page's role and lab checks there too, so a suspended
         // lab or a changed role stops working at once instead of at the next page load.
+        // ResolveShop keeps the shop context (its slug in links) on those requests as well.
         \Livewire\Livewire::addPersistentMiddleware([
+            \App\Http\Middleware\ResolveShop::class,
             \App\Http\Middleware\EnsureRole::class,
             \App\Http\Middleware\EnsureLabIsActive::class,
         ]);

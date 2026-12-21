@@ -93,7 +93,7 @@ it('suspends a lab, which signs its users out, then reactivates it', function ()
     expect($lab->fresh()->is_active)->toBeFalse();
     $this->assertDatabaseHas('audit_logs', ['action' => 'lab.suspended', 'lab_id' => $lab->id]);
 
-    $this->actingAs($this->adminOf($lab))->get(route('lab.dashboard'))->assertRedirect(route('login'));
+    $this->actingAs($this->adminOf($lab))->get(route('lab.dashboard'))->assertRedirect(route('shop.login', ['lab' => $lab->slug, 'as' => 'admin']));
     $this->assertGuest();
 
     $this->actingAs($this->ops);
@@ -106,10 +106,11 @@ it('blocks labs whose subscription has ended', function () {
     $lab->update(['subscription_ends_at' => today()->subDay()]);
 
     $this->post(route('logout'));
-    Volt::test('pages.auth.lab-login')
+    $this->onShop($lab->fresh());
+    Volt::test('pages.auth.shop-login')
         ->set('email', $this->adminOf($lab)->email)
         ->set('password', Tests\TestCase::PASSWORD)
-        ->call('login')
+        ->call('loginAdmin')
         ->assertHasErrors(['email'])->assertSee('subscription has ended');
 
     $lab->update(['subscription_ends_at' => today()]);
@@ -167,9 +168,10 @@ it('signs in as a lab admin for support and returns, logging both', function () 
     $lab = $this->createLab(['code' => 'HLC']);
     $admin = $this->adminOf($lab);
 
-    $this->post(route('ops.impersonate', $lab))->assertRedirect(route('lab.dashboard'));
+    $dashboard = route('lab.dashboard', ['lab' => $lab->slug]);
+    $this->post(route('ops.impersonate', $lab))->assertRedirect($dashboard);
     $this->assertAuthenticatedAs($admin);
-    $this->get(route('lab.dashboard'))->assertOk()->assertSee('Return to Super Admin');
+    $this->get($dashboard)->assertOk()->assertSee('Return to Super Admin');
 
     // Changes made meanwhile carry the super admin as impersonator.
     app(AuditLogger::class)->log('client.created', null, 'test');

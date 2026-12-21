@@ -15,13 +15,13 @@ class EnsureLabIsActive
         $user = $request->user();
 
         if ($user && $user->lab_id !== null && ($problem = $user->lab?->accessProblem() ?? ($user->lab ? null : 'Your lab no longer exists.'))) {
-            $loginRoute = $user->role->loginRoute();
+            $loginUrl = \App\Support\ShopUrl::login($user);
 
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route($loginRoute)
+            return redirect()->to($loginUrl)
                 ->with('status', $problem);
         }
 

@@ -18,12 +18,17 @@ php artisan serve
 Seeded development logins are defined in `config/otocloud.php` (overridable through the
 `SEED_*` variables in `.env.example`); `database/seeders/DatabaseSeeder.php` lists who is who.
 
+Every lab (shop) has its own address, taken from its name when it is created (the super admin can edit it):
+
 | Area | URL |
 | --- | --- |
 | Landing page + one-click demos | `/` |
-| Lab Admin | `/login` |
-| Customer portal (email / mobile / CNIC) | `/portal/login` |
-| Platform operations (unlinked) | `/ops/login` |
+| A lab's sign-in page (Patient and Lab admin tabs) | `/{lab}`, e.g. `/audiology-center-bahawalpur` |
+| Lab Admin workspace | `/{lab}/dashboard`, `/{lab}/clients`, … |
+| Customer portal (email / mobile / CNIC) | `/{lab}/portal` |
+| Platform operations (unlinked) | `/superadmin/login` |
+
+`/login` and `/portal/login` only explain that each lab signs in from its own page.
 
 ## Useful commands
 
@@ -68,6 +73,11 @@ printed or saved as PDF from the browser) and the failure is logged.
   access-checked `/files/...` route; they are not under `public/`.
 - Run `php artisan schedule:work` (or a cron calling `schedule:run`) for the nightly demo reset.
 - After deploying: `php artisan migrate --force`, `php artisan optimize`, `npm run build`.
+- First install: `SEED_SAMPLE_LABS=false` plus unique `SEED_SUPER_ADMIN_*` values, then
+  `php artisan migrate --seed --force` creates only the plans, the super admin and the demo lab.
+- Under a sub-path (e.g. `http://host/oca`): `APP_URL` and `ASSET_URL` include the path,
+  `SESSION_PATH=/oca`, and the web server maps the path onto `public/` (Apache `Alias` with
+  `RewriteBase /oca/`). Build assets after setting `ASSET_URL`.
 
 ## Architecture notes
 

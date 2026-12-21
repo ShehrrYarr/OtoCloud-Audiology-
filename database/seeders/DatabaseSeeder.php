@@ -12,7 +12,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Seeded logins (development values live in config/otocloud.php / .env):
- *  - Super admin:  SEED_SUPER_ADMIN_EMAIL / SEED_SUPER_ADMIN_PASSWORD at /ops/login
+ *  - Super admin:  SEED_SUPER_ADMIN_EMAIL / SEED_SUPER_ADMIN_PASSWORD at /superadmin/login
  *  - Lab admins:   admin@hlc.test, admin@lhc.test, demo.admin@otocloud.test (SEED_DEFAULT_PASSWORD)
  *  - Customers:    email, mobile or CNIC of patients with a portal login (SEED_DEFAULT_PASSWORD)
  *                  Muhammad Ali (CNIC 31202-3456703-5) exists at two labs → lab chooser.
@@ -36,6 +36,12 @@ class DatabaseSeeder extends Seeder
             'role' => Role::SuperAdmin,
             'email_verified_at' => now(),
         ]);
+
+        if (! config('otocloud.seed.sample_labs')) {
+            $demo->rebuild();
+
+            return;
+        }
 
         $bahawalpur = $provision->handle([
             'name' => 'Audiology Center Bahawalpur',

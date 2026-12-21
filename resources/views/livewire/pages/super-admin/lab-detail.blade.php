@@ -76,6 +76,7 @@ new #[Layout('layouts.app')] class extends Component {
     <x-page-header :title="$lab->name" :subtitle="$lab->code.($lab->city ? ' · '.$lab->city : '').' · created '.$lab->created_at->format('d M Y')">
         <a href="{{ route('ops.labs') }}" wire:navigate class="btn btn-light"><i class="ri-arrow-left-line me-1"></i>Labs</a>
         <a href="{{ route('ops.labs', ['edit' => $lab->id]) }}" wire:navigate class="btn btn-light"><i class="ri-pencil-line me-1"></i>Edit</a>
+        <a href="{{ route('shop.login', ['lab' => $lab->slug]) }}" target="_blank" rel="noopener" class="btn btn-light"><i class="ri-external-link-line me-1"></i>Sign-in page</a>
         @if ($lab->admin && $lab->hasAccess())
             <form method="POST" action="{{ route('ops.impersonate', $lab) }}">
                 @csrf

@@ -9,6 +9,9 @@ return [
         'super_admin_email' => env('SEED_SUPER_ADMIN_EMAIL', 'ops@otocloud.test'),
         'super_admin_password' => env('SEED_SUPER_ADMIN_PASSWORD', 'OtoCloud#Ops2026'),
         'password' => env('SEED_DEFAULT_PASSWORD', 'OtoCloud#2026'),
+        // The two sample clinics (Bahawalpur, Lahore). Off in production: there only plans,
+        // the super admin and the shared demo lab are created.
+        'sample_labs' => (bool) env('SEED_SAMPLE_LABS', true),
     ],
 
     'demo' => [

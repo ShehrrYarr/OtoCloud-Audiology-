@@ -19,6 +19,34 @@ class Lab extends Model
     /** Mirrors the column defaults so new instances are complete before a refresh. */
     protected $attributes = ['is_active' => true, 'is_demo' => false];
 
+    /**
+     * Each shop lives at /{slug}. These first path segments belong to the platform itself,
+     * so no shop may use them.
+     */
+    public const RESERVED_SLUGS = [
+        'superadmin', 'login', 'logout', 'portal', 'demo', 'files', 'livewire', 'up', 'build',
+        'storage', 'assets', 'images', 'dev', 'forgot-password', 'reset-password', 'impersonation',
+        'favicon', 'robots', 'api', 'admin', 'ops', 'lab', 'oca', 'www', 'mail', 'help', 'support',
+    ];
+
+    /** Lowercase words joined by single hyphens, e.g. audiology-center-bahawalpur. */
+    public const SLUG_FORMAT = '[a-z0-9]+(?:-[a-z0-9]+)*';
+
+    /** Route constraint for {lab}: a slug that isn't reserved. */
+    public static function slugRoutePattern(): string
+    {
+        $reserved = implode('|', array_map('preg_quote', self::RESERVED_SLUGS));
+
+        return '(?!(?:'.$reserved.')(?:/|$))'.self::SLUG_FORMAT;
+    }
+
+    public static function isUsableSlug(string $slug): bool
+    {
+        return preg_match('/^'.self::SLUG_FORMAT.'$/', $slug) === 1
+            && strlen($slug) <= 60
+            && ! in_array($slug, self::RESERVED_SLUGS, true);
+    }
+
     protected $fillable = [
         'plan_id', 'name', 'slug', 'code', 'phone', 'email', 'address', 'city',
         'logo_path', 'signature_path', 'is_active', 'is_demo', 'subscription_ends_at', 'settings_json',

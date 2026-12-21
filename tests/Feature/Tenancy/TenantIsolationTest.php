@@ -75,15 +75,29 @@ it('stops a lab admin from viewing another lab\'s patient through the policy', f
 it('keeps each role inside its own area', function () {
     $customer = $this->createCustomer($this->labA);
 
-    $this->actingAs($this->adminOf($this->labA))->get('/ops')->assertForbidden();
-    $this->actingAs($this->adminOf($this->labA))->get('/portal')->assertForbidden();
-    $this->actingAs($customer)->get('/lab')->assertForbidden();
-    $this->actingAs($customer)->get('/ops')->assertForbidden();
+    $a = $this->labA->slug;
+
+    $this->actingAs($this->adminOf($this->labA))->get('/superadmin')->assertForbidden();
+    $this->actingAs($this->adminOf($this->labA))->get("/{$a}/portal")->assertForbidden();
+    $this->actingAs($customer)->get("/{$a}/dashboard")->assertForbidden();
+    $this->actingAs($customer)->get('/superadmin')->assertForbidden();
+});
+
+it('keeps people signed in to one shop out of another shop\'s pages', function () {
+    $b = $this->labB->slug;
+
+    $this->actingAs($this->adminOf($this->labA))->get("/{$b}/clients")
+        ->assertRedirect(route('shop.login', ['lab' => $b]));
+    $this->actingAs($this->createCustomer($this->labA)->fresh())->get("/{$b}/portal")
+        ->assertRedirect(route('shop.login', ['lab' => $b]));
+
+    // Another shop's sign-in page itself still opens (to switch accounts).
+    $this->get("/{$b}")->assertOk()->assertSee($this->labB->name);
 });
 
 it('shows a lab admin only their lab on the dashboard', function () {
     $this->actingAs($this->adminOf($this->labA))
-        ->get('/lab')
+        ->get('/'.$this->labA->slug.'/dashboard')
         ->assertOk()
         ->assertSee('Alpha')
         ->assertDontSee('Bravo');
@@ -93,7 +107,7 @@ it('signs lab users out when their lab is suspended', function () {
     $this->actingAs($this->adminOf($this->labA));
     $this->labA->update(['is_active' => false]);
 
-    $this->get('/lab')->assertRedirect(route('login'));
+    $this->get('/'.$this->labA->slug.'/dashboard')->assertRedirect(route('shop.login', ['lab' => $this->labA->slug, 'as' => 'admin']));
     $this->assertGuest();
 });
 

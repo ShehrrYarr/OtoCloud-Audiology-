@@ -1,6 +1,5 @@
 <?php
 
-use App\Actions\Auth\AuthenticateCustomer;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Volt\Volt;
 
@@ -13,16 +12,18 @@ beforeEach(function () {
     ]);
 });
 
-function portalLogin(string $identifier, string $password = 'Secret#123')
+function portalLogin(string $identifier, string $password = 'Secret#123', $lab = null)
 {
-    return Volt::test('pages.auth.portal-login')
+    test()->onShop($lab ?? test()->lab);
+
+    return Volt::test('pages.auth.shop-login')
         ->set('identifier', $identifier)
         ->set('password', $password)
-        ->call('login');
+        ->call('loginPatient');
 }
 
-it('signs a customer in with any identifier format', function (string $identifier) {
-    portalLogin($identifier)->assertHasNoErrors()->assertRedirect(route('portal.dashboard'));
+it('signs a patient in on their shop page with any identifier format', function (string $identifier) {
+    portalLogin($identifier)->assertHasNoErrors()->assertRedirect(route('portal.dashboard', ['lab' => $this->lab->slug]));
 
     $this->assertAuthenticatedAs($this->customer);
 })->with([
@@ -48,13 +49,13 @@ it('rejects an identifier that is not an email, mobile or CNIC', function () {
     $this->assertGuest();
 });
 
-it('does not let a lab admin into the customer portal', function () {
+it('does not sign a lab admin in on the patient tab', function () {
     portalLogin('hlc.admin@example.test')->assertHasErrors('identifier');
 
     $this->assertGuest();
 });
 
-it('blocks customers of a suspended lab', function () {
+it('blocks patients of a suspended lab', function () {
     $this->lab->update(['is_active' => false]);
 
     portalLogin('aswad@example.pk')->assertHasErrors('identifier');
@@ -63,7 +64,7 @@ it('blocks customers of a suspended lab', function () {
 });
 
 it('locks the identifier out after five failed attempts', function () {
-    RateLimiter::clear('login:customer:31202123456781|127.0.0.1');
+    RateLimiter::clear('login:customer:'.$this->lab->id.':31202123456781|127.0.0.1');
 
     foreach (range(1, 5) as $ignored) {
         portalLogin('31202-1234567-8', 'wrong')->assertHasErrors('identifier');
@@ -76,44 +77,22 @@ it('locks the identifier out after five failed attempts', function () {
     $this->assertGuest();
 });
 
-it('asks which lab to open when the same person has accounts at two labs', function () {
-    $otherLab = $this->createLab(['code' => 'LHC']);
-    $this->createCustomer($otherLab, ['email' => null, 'mobile' => null, 'cnic' => '3120212345678']);
-
-    portalLogin('31202-1234567-8')->assertRedirect(route('portal.choose-lab'));
-    $this->assertGuest();
-
-    $pending = session(AuthenticateCustomer::PENDING_SESSION_KEY);
-    expect($pending['ids'])->toHaveCount(2);
-
-    $otherAccount = $otherLab->users()->where('role', 'customer')->first();
-
-    Volt::test('pages.auth.choose-lab')
-        ->call('choose', $otherAccount->id)
-        ->assertRedirect(route('portal.dashboard'));
-
-    $this->assertAuthenticatedAs($otherAccount);
-});
-
-it('only offers labs whose password matched', function () {
+it('opens the account at the shop whose page was used when a person is a patient at two labs', function () {
     $otherLab = $this->createLab(['code' => 'LHC']);
     $other = $this->createCustomer($otherLab, ['email' => null, 'mobile' => null, 'cnic' => '3120212345678']);
-    $other->update(['password' => 'Different#999']);
 
-    portalLogin('31202-1234567-8')->assertRedirect(route('portal.dashboard'));
+    portalLogin('31202-1234567-8', lab: $otherLab)->assertRedirect(route('portal.dashboard', ['lab' => $otherLab->slug]));
+    $this->assertAuthenticatedAs($other);
 
+    auth()->logout();
+    portalLogin('31202-1234567-8')->assertRedirect(route('portal.dashboard', ['lab' => $this->lab->slug]));
     $this->assertAuthenticatedAs($this->customer);
 });
 
-it('refuses to log into an account that was not offered', function () {
+it('does not sign a patient in on another shop page', function () {
     $otherLab = $this->createLab(['code' => 'LHC']);
-    $stranger = $this->createCustomer($otherLab);
 
-    session()->put(AuthenticateCustomer::PENDING_SESSION_KEY, [
-        'ids' => [$this->customer->id], 'remember' => false, 'expires_at' => now()->addMinute()->timestamp,
-    ]);
-
-    Volt::test('pages.auth.choose-lab')->call('choose', $stranger->id)->assertForbidden();
+    portalLogin('aswad@example.pk', lab: $otherLab)->assertHasErrors('identifier');
 
     $this->assertGuest();
 });

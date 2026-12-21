@@ -11,7 +11,12 @@ use Livewire\Volt\Component;
 new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class extends Component {
     public function with(): array
     {
+        // Shared sign-in pages are gone (each lab has its own), so these open the demo lab's page.
+        $demo = \App\Models\Lab::where('is_demo', true)->where('is_active', true)->value('slug');
+
         return [
+            'patientLogin' => $demo ? route('shop.login', ['lab' => $demo]) : route('portal.login'),
+            'adminLogin' => $demo ? route('shop.login', ['lab' => $demo, 'as' => 'admin']) : route('login'),
             'tour' => [
                 'audiometry' => [
                     'label' => 'Audiometry', 'icon' => 'ri-line-chart-line', 'w' => 2520, 'h' => 1500,
@@ -79,8 +84,8 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                 <a href="#demo" class="oto-l-link">Demo</a>
                 <a href="#faq" class="oto-l-link">FAQ</a>
             </nav>
-            <a href="{{ route('portal.login') }}" wire:navigate class="btn btn-light d-none d-sm-inline-flex">Customer portal</a>
-            <a href="{{ route('login') }}" wire:navigate class="btn btn-primary d-none d-sm-inline-flex">Lab Admin sign in</a>
+            <a href="{{ $patientLogin }}" wire:navigate class="btn btn-light d-none d-sm-inline-flex">Customer portal</a>
+            <a href="{{ $adminLogin }}" wire:navigate class="btn btn-primary d-none d-sm-inline-flex">Lab Admin sign in</a>
             <button type="button" class="btn btn-light d-lg-none" x-on:click="menu = ! menu" :aria-expanded="menu" aria-controls="oto-l-menu" aria-label="Menu"><i class="ri-menu-line"></i></button>
         </div>
         <div id="oto-l-menu" class="container pb-3 d-lg-none" x-show="menu" x-cloak x-transition>
@@ -89,8 +94,8 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                     <a href="#{{ $id }}" class="oto-l-link py-2" x-on:click="menu = false" wire:key="m-{{ $id }}">{{ $label }}</a>
                 @endforeach
                 <div class="d-flex gap-2 mt-2 d-sm-none">
-                    <a href="{{ route('portal.login') }}" wire:navigate class="btn btn-light flex-fill">Customer portal</a>
-                    <a href="{{ route('login') }}" wire:navigate class="btn btn-primary flex-fill">Lab Admin sign in</a>
+                    <a href="{{ $patientLogin }}" wire:navigate class="btn btn-light flex-fill">Customer portal</a>
+                    <a href="{{ $adminLogin }}" wire:navigate class="btn btn-primary flex-fill">Lab Admin sign in</a>
                 </div>
             </div>
         </div>
@@ -282,7 +287,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                                     @csrf
                                     <button class="btn btn-primary"><i class="ri-play-circle-line me-1"></i>Try Lab Admin demo</button>
                                 </form>
-                                <a href="{{ route('login') }}" wire:navigate class="btn btn-light">Sign in to your lab</a>
+                                <a href="{{ $adminLogin }}" wire:navigate class="btn btn-light">See the lab sign-in page</a>
                             </div>
                         </div>
                     </div>
@@ -301,7 +306,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                                     @csrf
                                     <button class="btn btn-success"><i class="ri-play-circle-line me-1"></i>Try Customer demo</button>
                                 </form>
-                                <a href="{{ route('portal.login') }}" wire:navigate class="btn btn-light">Patient sign in</a>
+                                <a href="{{ $patientLogin }}" wire:navigate class="btn btn-light">See the patient sign-in page</a>
                             </div>
                         </div>
                     </div>
@@ -357,8 +362,8 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                 <span class="oto-brand-mark"><x-brand-mark :size="18" /></span>
                 <span>OtoCloud</span>
             </span>
-            <a href="{{ route('login') }}" wire:navigate class="oto-l-link">Lab Admin sign in</a>
-            <a href="{{ route('portal.login') }}" wire:navigate class="oto-l-link">Customer portal</a>
+            <a href="{{ $adminLogin }}" wire:navigate class="oto-l-link">Lab Admin sign in</a>
+            <a href="{{ $patientLogin }}" wire:navigate class="oto-l-link">Customer portal</a>
             <span class="text-muted fs-13">© {{ now()->year }} OtoCloud · Results are entered manually by the clinic.</span>
         </div>
     </footer>

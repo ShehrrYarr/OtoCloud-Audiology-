@@ -590,7 +590,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
             <div class="modal-body">
                 <p class="mb-3">
                     <span class="fw-semibold">{{ $current->full_name }}</span> can sign in at
-                    <span class="text-primary">{{ route('portal.login') }}</span> with any of:
+                    <span class="text-primary text-break">{{ route('shop.login') }}</span> with any of:
                 </p>
                 <ul class="list-group mb-4">
                     @foreach (['Email' => $current->email, 'Mobile' => $current->mobile_display, 'CNIC' => $current->cnic_display] as $label => $value)

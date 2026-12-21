@@ -25,6 +25,11 @@ abstract class TestCase extends BaseTestCase
             $this->app['session.store']->forget('password_hash_'.($guard ?? config('auth.defaults.guard')));
         }
 
+        // Like ShopUrlDefaults: route() in tests fills in the signed-in user's shop.
+        if ($user instanceof User && $user->lab_id && ($slug = Lab::whereKey($user->lab_id)->value('slug'))) {
+            \Illuminate\Support\Facades\URL::defaults(['lab' => $slug]);
+        }
+
         return parent::be($user, $guard);
     }
 
@@ -43,6 +48,13 @@ abstract class TestCase extends BaseTestCase
             'email' => $attributes['admin_email'] ?? Str::lower($code).'.admin@example.test',
             'password' => self::PASSWORD,
         ])->fresh();
+    }
+
+    /** As if the request were on /{slug}: the shop that pages and route() calls use. */
+    protected function onShop(Lab $lab): void
+    {
+        app()->instance('shop', $lab);
+        \Illuminate\Support\Facades\URL::defaults(['lab' => $lab->slug]);
     }
 
     protected function adminOf(Lab $lab): User
