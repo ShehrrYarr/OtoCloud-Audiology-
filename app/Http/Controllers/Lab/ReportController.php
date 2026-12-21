@@ -46,9 +46,10 @@ class ReportController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return response()->view('reports.pdf-unavailable', [
-                'previewUrl' => route('lab.reports.preview', [$session, 'template' => $template['key']]),
-            ], 503);
+            $previewUrl = route('lab.reports.preview', [$session, 'template' => $template['key']]);
+
+            // downloads.js reads the header and opens the print preview instead of retrying.
+            return response()->view('reports.pdf-unavailable', ['previewUrl' => $previewUrl], 503, ['X-Report-Preview' => $previewUrl]);
         }
 
         $audit->log('report.pdf', $session, "PDF report ({$template['name']}) for {$session->patient->full_name}");

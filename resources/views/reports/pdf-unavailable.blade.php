@@ -1,9 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>PDF unavailable</title></head>
-<body style="font-family:system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:0 20px;color:#1f2937">
-    <h1 style="font-size:22px">The PDF could not be generated</h1>
-    <p>The PDF service (headless Chrome) is not available on this server right now. You can still print the report, or save it as PDF from the print dialog.</p>
-    <p><a href="{{ $previewUrl }}">Open the print preview</a></p>
-</body>
-</html>
+@extends('errors.layout')
+@section('code', '503')
+@section('title', 'PDF unavailable')
+@section('heading', 'The PDF couldn’t be generated')
+@section('body')
+    <p>The PDF service isn’t responding right now. The report itself is fine: open the print preview and use Print → Save as PDF.</p>
+@endsection
+@section('actions')
+    <a class="btn btn-primary" href="{{ $previewUrl }}">Open the print preview</a>
+@endsection

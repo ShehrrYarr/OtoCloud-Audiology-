@@ -9,7 +9,7 @@ export default function confirmAction(title, text = '', confirmButtonText = 'Yes
         showCancelButton: true,
         confirmButtonText,
         cancelButtonText: 'Cancel',
-        customClass: { confirmButton: 'btn btn-danger me-2', cancelButton: 'btn btn-light' },
+        customClass: { confirmButton: `btn ${icon === 'warning' ? 'btn-danger' : 'btn-primary'} me-2`, cancelButton: 'btn btn-light' },
         buttonsStyling: false,
     }).then((result) => result.isConfirmed);
 }

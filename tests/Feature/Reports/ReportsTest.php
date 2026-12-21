@@ -90,7 +90,9 @@ it('downloads the report as a PDF and logs it', function () {
 it('explains when the PDF service is down', function () {
     fakePdf(new RuntimeException('Chrome not found'));
 
-    $this->get(route('lab.reports.pdf', [$this->session]))->assertStatus(503)->assertSee('print preview');
+    $this->get(route('lab.reports.pdf', [$this->session]))->assertStatus(503)->assertSee('print preview')
+        // downloads.js opens this instead of asking the failing PDF service again
+        ->assertHeader('X-Report-Preview', route('lab.reports.preview', [$this->session, 'template' => 'audiogram']));
 });
 
 it('embeds images in the PDF instead of linking them', function () {

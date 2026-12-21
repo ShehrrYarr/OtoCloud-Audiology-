@@ -31,6 +31,13 @@ Seeded development logins are defined in `config/otocloud.php` (overridable thro
 php vendor/bin/pest            # test suite (SQLite in memory)
 php artisan demo:reset         # rebuild the shared demo lab (also scheduled nightly at 03:00)
 php artisan landing:screenshots --url=http://localhost:8000   # refresh the landing page screenshots (local only; needs the app running and Chrome)
+php artisan perf:seed          # load-test data (busy clinic + 50 labs); only into a database named *_perf
+```
+
+Load testing, for example:
+
+```powershell
+$env:DB_DATABASE='otocloud_perf'; php artisan migrate:fresh --seed; php artisan perf:seed
 ```
 
 ## PDF reports (headless Chrome)
@@ -44,8 +51,23 @@ Chrome binary:
 - **VPS (Linux)**: `npx puppeteer browsers install chrome` (or install Chromium and set
   `PDF_CHROME_PATH`); set `PDF_NO_SANDBOX=true` if Chrome runs as root.
 
-If Chrome is unavailable the PDF button shows a page that links to the print preview
-(which can be printed or saved as PDF from the browser).
+If Chrome is unavailable the PDF button opens the print preview instead (which can be
+printed or saved as PDF from the browser) and the failure is logged.
+
+## Production checklist
+
+- `APP_ENV=production`, `APP_DEBUG=false`. With debug off, failed actions show a friendly
+  message with an error reference instead of a stack trace.
+- HTTPS everywhere. Session cookies are `Secure` by default in production
+  (`SESSION_SECURE_COOKIE` overrides); HSTS is sent on HTTPS responses.
+- `LOG_STACK=daily` (and `LOG_DAILY_DAYS=30`). Every request gets a reference (the
+  `X-Request-Id` header, also shown on error pages) that appears on each log line, so
+  `grep <reference> storage/logs/*` finds the entry a clinic quotes.
+- Back up the database **and** `storage/app/lab-files/`. Clinical uploads (client pictures,
+  otoscopy images, logos, signatures) are private and served only through the
+  access-checked `/files/...` route; they are not under `public/`.
+- Run `php artisan schedule:work` (or a cron calling `schedule:run`) for the nightly demo reset.
+- After deploying: `php artisan migrate --force`, `php artisan optimize`, `npm run build`.
 
 ## Architecture notes
 

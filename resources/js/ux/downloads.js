@@ -17,6 +17,14 @@ async function download(link) {
     try {
         const response = await fetch(href, { credentials: 'same-origin', headers: { Accept: 'application/pdf' } });
         const type = response.headers.get('Content-Type') ?? '';
+        const preview = response.headers.get('X-Report-Preview');
+        if (preview) {
+            // PDF service down: don't ask it again, go straight to the printable preview.
+            window.dispatchEvent(new CustomEvent('toast', { detail: { type: 'warning', timeout: 8000,
+                message: "The PDF couldn't be generated right now, so the print preview opened instead. Use Print → Save as PDF." } }));
+            window.open(preview, '_blank', 'noopener') ?? (window.location.href = preview);
+            return;
+        }
         if (!response.ok || !/pdf|octet-stream/i.test(type)) {
             window.location.href = href;
             return;
