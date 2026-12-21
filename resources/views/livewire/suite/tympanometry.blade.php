@@ -272,8 +272,8 @@ new class extends Component {
                             @foreach ([['volume_ml', 'Volume (ml)', '0.01'], ['pressure_dapa', 'Pressure (daPa)', '1'], ['compliance_ml', 'Compliance (ml)', '0.01'], ['gradient_dapa', 'Gradient (daPa)', '1']] as [$field, $label, $step])
                                 <div class="col-sm-6" wire:key="tv-{{ $ear }}-{{ $field }}">
                                     <div class="input-group input-group-sm has-validation">
-                                        <span class="input-group-text flex-grow-1 justify-content-end fw-semibold bg-body-tertiary">{{ $label }}</span>
-                                        <input type="number" step="{{ $step }}" wire:model.blur="values.{{ $ear }}.{{ $field }}"
+                                        <label for="tv-{{ $ear }}-{{ $field }}" class="input-group-text flex-grow-1 justify-content-end fw-semibold bg-body-tertiary mb-0">{{ $label }}</label>
+                                        <input type="number" id="tv-{{ $ear }}-{{ $field }}" step="{{ $step }}" wire:model.blur="values.{{ $ear }}.{{ $field }}"
                                                class="form-control text-end fw-semibold {{ $tone }} @error("values.{$ear}.{$field}") is-invalid @enderror" style="max-width: 6rem">
                                         @error("values.{$ear}.{$field}") <div class="invalid-feedback">{{ $message }}</div> @enderror
                                     </div>

@@ -190,7 +190,7 @@ new #[Layout('layouts.app')] #[Title('Appointments')] class extends Component {
                 @endforeach
             </select>
             <div class="form-icon ms-auto" style="min-width: 240px">
-                <input type="search" wire:model.live.debounce.300ms="search" class="form-control form-control-sm form-control-icon" placeholder="Client or reference…">
+                <input type="search" aria-label="Search appointments" wire:model.live.debounce.300ms="search" class="form-control form-control-sm form-control-icon" placeholder="Client or reference…">
                 <i class="ri-search-2-line text-muted"></i>
             </div>
         </div>
@@ -253,7 +253,7 @@ new #[Layout('layouts.app')] #[Title('Appointments')] class extends Component {
                             <button type="button" class="btn btn-sm btn-link" wire:click="$set('patient_id', null)">Change</button>
                         </div>
                     @else
-                        <input type="search" wire:model.live.debounce.250ms="patientSearch" class="form-control @error('patient_id') is-invalid @enderror" placeholder="Type a name or Person ID…">
+                        <input type="search" aria-label="Find a client by name or Person ID" wire:model.live.debounce.250ms="patientSearch" class="form-control @error('patient_id') is-invalid @enderror" placeholder="Type a name or Person ID…">
                         @error('patient_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         @if ($this->patientMatches->isNotEmpty())
                             <div class="list-group mt-1">
@@ -286,9 +286,9 @@ new #[Layout('layouts.app')] #[Title('Appointments')] class extends Component {
                 </div>
                 <div class="row g-3 mb-3">
                     <div class="col-sm-7">
-                        <label class="form-label">Date &amp; time<span class="text-danger ms-1">*</span></label>
-                        <x-date-picker model="scheduled_at" :timepicker="true" wire:key="apt-dp-{{ $editingId ?? 'new' }}" />
-                        @error('scheduled_at') <div class="text-danger fs-12 mt-1">{{ $message }}</div> @enderror
+                        <label class="form-label" for="apt-scheduled-at">Date &amp; time<span class="text-danger ms-1">*</span></label>
+                        <x-date-picker model="scheduled_at" id="apt-scheduled-at" :timepicker="true" wire:key="apt-dp-{{ $editingId ?? 'new' }}" />
+                        @error('scheduled_at') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-sm-5">
                         <label class="form-label" for="duration_minutes">Duration (min)</label>

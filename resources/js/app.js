@@ -8,6 +8,7 @@ import { initDownloads } from './ux/downloads';
 import { initSaveStatus } from './ux/save-status';
 import { initConnection } from './ux/connection';
 import { initTransitions } from './ux/transitions';
+import { initFieldErrors } from './ux/field-errors';
 
 window.otoConfirm = withConfirmTracking(confirmAction);
 
@@ -23,3 +24,4 @@ initDownloads();
 initSaveStatus();
 initConnection();
 initTransitions();
+initFieldErrors();

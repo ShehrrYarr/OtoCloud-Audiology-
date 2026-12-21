@@ -62,7 +62,7 @@ new class extends Component {
     @if (count(Catalog::GROUPS[$group]['modules']) > 1)
         <ul class="nav nav-pills oto-module-pills mb-3" role="tablist">
             @foreach (Catalog::GROUPS[$group]['modules'] as $key)
-                <li class="nav-item" wire:key="pill-{{ $key }}">
+                <li class="nav-item" role="presentation" wire:key="pill-{{ $key }}">
                     <button type="button" wire:click="choose('{{ $key }}')" role="tab" aria-selected="{{ $module === $key ? 'true' : 'false' }}"
                             @class(['nav-link d-flex align-items-center gap-2', 'active' => $module === $key])>
                         {{ Catalog::get($key)['label'] }}

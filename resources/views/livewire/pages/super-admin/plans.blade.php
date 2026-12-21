@@ -128,7 +128,7 @@ new #[Layout('layouts.app')] #[Title('Plans & limits')] class extends Component 
                             <button type="button" class="btn btn-sm btn-light" wire:click="edit({{ $plan->id }})"><i class="ri-pencil-line me-1"></i>Edit</button>
                             <a href="{{ route('ops.labs', ['plan' => $plan->id]) }}" wire:navigate class="btn btn-sm btn-light">Labs</a>
                             @if ($plan->labs_count === 0)
-                                <button type="button" class="btn btn-sm btn-light text-danger ms-auto"
+                                <button type="button" class="btn btn-sm btn-light text-danger ms-auto" aria-label="Delete plan {{ $plan->name }}" title="Delete plan"
                                         x-on:click="otoConfirm('Delete {{ e($plan->name) }}?', 'No lab uses this plan.', 'Delete').then(ok => ok && $wire.delete({{ $plan->id }}))"><i class="ri-delete-bin-line"></i></button>
                             @endif
                         </div>

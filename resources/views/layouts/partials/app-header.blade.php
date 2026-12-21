@@ -55,8 +55,10 @@
                 <div class="dropdown profile-dropdown features-dropdown">
                     <button type="button" id="accountNavbarDropdown" class="btn profile-btn shadow-none px-0 hstack gap-0 gap-sm-3"
                             data-bs-toggle="dropdown" aria-expanded="false" data-bs-auto-close="outside">
-                        <span class="avatar-item avatar avatar-title bg-primary-subtle text-primary fw-semibold">{{ $user->initials() }}</span>
+                        <span class="visually-hidden">Account menu:</span>
+                        <span class="avatar-item avatar avatar-title bg-primary-subtle text-primary fw-semibold" aria-hidden="true">{{ $user->initials() }}</span>
                         <span>
+                            <span class="visually-hidden d-xl-none">{{ $user->name }}</span>
                             <span class="h6 d-none d-xl-inline-block text-start fw-semibold mb-0">{{ $user->name }}</span>
                             <span class="d-none d-xl-block fs-12 text-start text-muted">{{ $user->role->label() }}</span>
                         </span>

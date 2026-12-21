@@ -4,7 +4,7 @@
      x-data="datePicker({ value: $wire.entangle('{{ $model }}'), timepicker: @js((bool) $timepicker), maxDate: @js($maxDate), minDate: @js($minDate) })"
      {{ $attributes->class(['oto-date-picker']) }}>
     <div class="form-icon">
-        <input x-ref="input" type="text" id="{{ $id }}" readonly
+        <input x-ref="input" type="text" id="{{ $id ?? 'dp-'.str_replace('.', '-', $model) }}" readonly
                class="form-control form-control-icon bg-body"
                :class="{ 'is-invalid': @js((bool) $invalid) }"
                placeholder="{{ $placeholder ?? ($timepicker ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy') }}">

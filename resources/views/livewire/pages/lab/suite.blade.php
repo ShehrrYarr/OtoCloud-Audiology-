@@ -212,8 +212,8 @@ new #[Layout('layouts.app')] class extends Component {
                     </div>
 
                     @if ($sessionId)
-                        <label class="form-label fs-12 text-muted mb-1">Date &amp; time</label>
-                        <x-date-picker model="session_datetime" :timepicker="true" class="mb-3" wire:key="sess-dp-{{ $sessionId }}" />
+                        <label class="form-label fs-12 text-muted mb-1" for="session-datetime">Date &amp; time</label>
+                        <x-date-picker model="session_datetime" id="session-datetime" :timepicker="true" class="mb-3" wire:key="sess-dp-{{ $sessionId }}" />
 
                         <div class="row g-2 mb-3">
                             <div class="col-6">
@@ -245,7 +245,7 @@ new #[Layout('layouts.app')] class extends Component {
                             </div>
                         </div>
 
-                        @error('session_datetime') <div class="text-danger fs-12 mt-2">{{ $message }}</div> @enderror
+                        @error('session_datetime') <div class="text-danger fs-12 mt-2" role="alert">{{ $message }}</div> @enderror
 
                         <div class="d-flex justify-content-between align-items-center mt-4">
                             <span class="fs-12 text-success" x-data="{ shown: false }" x-on:session-saved.window="shown = true; clearTimeout($el._t); $el._t = setTimeout(() => shown = false, 1500)" x-show="shown" x-transition>

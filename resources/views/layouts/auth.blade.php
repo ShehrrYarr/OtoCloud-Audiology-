@@ -4,7 +4,7 @@
     @include('layouts.partials.head')
 </head>
 <body data-shell="auth">
-    <div class="account-pages">
+    <main class="account-pages" id="main-content">
         <img src="{{ asset('assets/images/auth/auth_bg.jpeg') }}" alt="" class="auth-bg light">
         <img src="{{ asset('assets/images/auth/auth_bg_dark.jpg') }}" alt="" class="auth-bg dark">
         <div class="container">
@@ -40,7 +40,7 @@
                 </div>
             </div>
         </div>
-    </div>
+    </main>
 
     <x-toasts />
 </body>

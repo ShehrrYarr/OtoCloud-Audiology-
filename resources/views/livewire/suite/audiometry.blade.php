@@ -276,13 +276,13 @@ new class extends Component {
                     <div class="oto-channel-list">
                         <div class="oto-channel-heading">Output</div>
                         <template x-for="(o, key) in outputs" :key="key">
-                            <button type="button" class="oto-channel-option" :class="{ active: ch1.output === key }" x-on:click="setOutput(key)" x-text="o.label"></button>
+                            <button type="button" class="oto-channel-option" :class="{ active: ch1.output === key }" :aria-pressed="(ch1.output === key) ? 'true' : 'false'" x-on:click="setOutput(key)" x-text="o.label"></button>
                         </template>
                     </div>
                     <div class="oto-channel-list">
                         <div class="oto-channel-heading">Input</div>
                         <template x-for="(label, key) in inputs" :key="key">
-                            <button type="button" class="oto-channel-option" :class="{ active: ch1.input === key }" x-on:click="ch1.input = key" x-text="label"></button>
+                            <button type="button" class="oto-channel-option" :class="{ active: ch1.input === key }" :aria-pressed="(ch1.input === key) ? 'true' : 'false'" x-on:click="ch1.input = key" x-text="label"></button>
                         </template>
                     </div>
                 </div>
@@ -303,23 +303,23 @@ new class extends Component {
                             <div class="oto-display-freq" x-text="frequencyLabel"></div>
                             <div class="oto-display-caption">Frequency</div>
                         </div>
-                        <div class="oto-display-level text-end" :class="{ 'opacity-50': !isMasked }">
+                        <div class="oto-display-level text-end" :class="{ 'oto-dim': !isMasked }">
                             <span class="oto-display-db" x-text="ch2.db"></span><span class="oto-display-unit">dB</span>
                             <div class="oto-display-caption">HL</div>
                         </div>
                         <div class="oto-display-modes">
                             <span class="d-flex gap-1">
-                                <button type="button" :class="{ on: ch1.mode === 'man' }" x-on:click="ch1.mode = 'man'">Man</button>
-                                <button type="button" :class="{ on: ch1.mode === 'rev' }" x-on:click="ch1.mode = 'rev'">Rev</button>
-                                <button type="button" :class="{ on: pulse === 'single' }" x-on:click="pulse = 'single'" title="Single pulse">⎍</button>
-                                <button type="button" :class="{ on: pulse === 'multi' }" x-on:click="pulse = 'multi'" title="Multi pulse">⎍⎍</button>
+                                <button type="button" :class="{ on: ch1.mode === 'man' }" :aria-pressed="(ch1.mode === 'man') ? 'true' : 'false'" x-on:click="ch1.mode = 'man'">Man</button>
+                                <button type="button" :class="{ on: ch1.mode === 'rev' }" :aria-pressed="(ch1.mode === 'rev') ? 'true' : 'false'" x-on:click="ch1.mode = 'rev'">Rev</button>
+                                <button type="button" :class="{ on: pulse === 'single' }" :aria-pressed="(pulse === 'single') ? 'true' : 'false'" x-on:click="pulse = 'single'" title="Single pulse">⎍</button>
+                                <button type="button" :class="{ on: pulse === 'multi' }" :aria-pressed="(pulse === 'multi') ? 'true' : 'false'" x-on:click="pulse = 'multi'" title="Multi pulse">⎍⎍</button>
                             </span>
                             <span class="d-flex gap-1">
-                                <button type="button" :class="{ on: ch2.mode === 'man' }" x-on:click="ch2.mode = 'man'">Man</button>
-                                <button type="button" :class="{ on: ch2.mode === 'rev' }" x-on:click="ch2.mode = 'rev'">Rev</button>
-                                <button type="button" :class="{ on: ch2.mode === 'sim' }" x-on:click="ch2.mode = 'sim'">Sim</button>
-                                <button type="button" :class="{ on: ch2.mode === 'alt' }" x-on:click="ch2.mode = 'alt'">Alt</button>
-                                <button type="button" :class="{ on: masking }" x-on:click="masking = !masking" title="Masking on/off (M)">Masking</button>
+                                <button type="button" :class="{ on: ch2.mode === 'man' }" :aria-pressed="(ch2.mode === 'man') ? 'true' : 'false'" x-on:click="ch2.mode = 'man'">Man</button>
+                                <button type="button" :class="{ on: ch2.mode === 'rev' }" :aria-pressed="(ch2.mode === 'rev') ? 'true' : 'false'" x-on:click="ch2.mode = 'rev'">Rev</button>
+                                <button type="button" :class="{ on: ch2.mode === 'sim' }" :aria-pressed="(ch2.mode === 'sim') ? 'true' : 'false'" x-on:click="ch2.mode = 'sim'">Sim</button>
+                                <button type="button" :class="{ on: ch2.mode === 'alt' }" :aria-pressed="(ch2.mode === 'alt') ? 'true' : 'false'" x-on:click="ch2.mode = 'alt'">Alt</button>
+                                <button type="button" :class="{ on: masking }" :aria-pressed="(masking) ? 'true' : 'false'" x-on:click="masking = !masking" title="Masking on/off (M)">Masking</button>
                             </span>
                         </div>
                     </div>
@@ -351,13 +351,13 @@ new class extends Component {
                     <div class="oto-channel-list">
                         <div class="oto-channel-heading">Input</div>
                         <template x-for="(label, key) in inputs" :key="key">
-                            <button type="button" class="oto-channel-option" :class="{ active: ch2.input === key }" x-on:click="ch2.input = key" x-text="label"></button>
+                            <button type="button" class="oto-channel-option" :class="{ active: ch2.input === key }" :aria-pressed="(ch2.input === key) ? 'true' : 'false'" x-on:click="ch2.input = key" x-text="label"></button>
                         </template>
                     </div>
                     <div class="oto-channel-list">
                         <div class="oto-channel-heading">Output</div>
                         <template x-for="(label, key) in maskingOutputs" :key="key">
-                            <button type="button" class="oto-channel-option" :class="{ active: ch2.output === key }" x-on:click="ch2.output = key" x-text="label"></button>
+                            <button type="button" class="oto-channel-option" :class="{ active: ch2.output === key }" :aria-pressed="(ch2.output === key) ? 'true' : 'false'" x-on:click="ch2.output = key" x-text="label"></button>
                         </template>
                     </div>
                 </div>

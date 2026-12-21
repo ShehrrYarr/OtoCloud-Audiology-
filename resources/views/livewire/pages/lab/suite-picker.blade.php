@@ -58,7 +58,7 @@ new #[Layout('layouts.app')] class extends Component {
     <div class="card mb-0">
         <div class="card-header">
             <div class="form-icon" style="max-width: 420px">
-                <input type="search" wire:model.live.debounce.250ms="search" class="form-control form-control-icon" placeholder="Search name or Person ID…" autofocus>
+                <input type="search" aria-label="Search clients" wire:model.live.debounce.250ms="search" class="form-control form-control-icon" placeholder="Search name or Person ID…" autofocus>
                 <i class="ri-search-2-line text-muted"></i>
             </div>
         </div>

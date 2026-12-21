@@ -39,7 +39,7 @@ class extends Component {
             <label class="form-label" for="password">Password</label>
             <div class="input-group has-validation">
                 <input wire:model="password" type="password" id="password" class="form-control @error('password') is-invalid @enderror" autocomplete="current-password">
-                <a class="input-group-text bg-transparent toggle-password" href="#" aria-label="Show password"><i class="ri-eye-off-line text-muted"></i></a>
+                <button type="button" class="input-group-text bg-transparent toggle-password" aria-label="Show password" aria-pressed="false"><i class="ri-eye-off-line text-muted"></i></button>
                 @error('password') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
         </div>

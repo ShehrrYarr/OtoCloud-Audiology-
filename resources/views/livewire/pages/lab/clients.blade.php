@@ -457,7 +457,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                                     </div>
                                     <div wire:loading wire:target="picture" class="spinner-border spinner-border-sm text-primary" role="status"></div>
                                 </div>
-                                @error('picture') <div class="col-sm-8 offset-sm-4 text-danger fs-12 mt-1">{{ $message }}</div> @enderror
+                                @error('picture') <div class="col-sm-8 offset-sm-4 text-danger fs-12 mt-1" role="alert">{{ $message }}</div> @enderror
                             </div>
 
                             @foreach ([['address', 'Address'], ['address2', 'Address2'], ['zipcode', 'Zipcode'], ['city', 'City']] as [$field, $label])
@@ -544,7 +544,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
         <div class="card-header d-flex flex-wrap align-items-center gap-3">
             <h5 class="card-title mb-0 flex-grow-1">Client list</h5>
             <div class="form-icon" style="min-width: 280px">
-                <input type="search" id="client-search" wire:model.live.debounce.300ms="search" class="form-control form-control-icon"
+                <input type="search" id="client-search" aria-label="Search clients" wire:model.live.debounce.300ms="search" class="form-control form-control-icon"
                        placeholder="Search name, Person ID, mobile, CNIC…">
                 <i class="ri-search-2-line text-muted"></i>
             </div>

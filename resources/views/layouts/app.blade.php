@@ -5,6 +5,7 @@
     @include('layouts.partials.head')
 </head>
 <body data-shell="app" data-layout="{{ \App\Support\LabLayout::for(auth()->user()) }}" data-role="{{ auth()->user()->role->value }}">
+    <a href="#main-content" class="visually-hidden-focusable oto-skip-link">Skip to main content</a>
     @include('layouts.partials.app-header')
 
     {{-- The sidebar keeps its DOM (scroll position, open groups) across wire:navigate. --}}
@@ -12,7 +13,7 @@
         @include('layouts.partials.app-sidebar')
     @endpersist
 
-    <main class="app-wrapper">
+    <main class="app-wrapper" id="main-content" tabindex="-1">
         <div class="app-container" data-page-content>
             @include('layouts.partials.impersonation-banner')
 

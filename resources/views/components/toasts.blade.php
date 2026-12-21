@@ -8,17 +8,36 @@
         push(detail) {
             const toast = { id: Date.now() + Math.random(), type: detail.type ?? 'success', message: detail.message };
             this.toasts.push(toast);
-            setTimeout(() => this.toasts = this.toasts.filter(t => t.id !== toast.id), detail.timeout ?? 4000);
+            // Errors stay until closed; others give time to read (WCAG 2.2.1) and pause while hovered or focused.
+            if (toast.type === 'danger' && detail.timeout === undefined) return;
+            toast.remaining = detail.timeout ?? 6000;
+            this.schedule(toast);
         },
+        schedule(toast) {
+            toast.started = Date.now();
+            toast.timer = setTimeout(() => this.dismiss(toast.id), toast.remaining);
+        },
+        pause(toast) {
+            if (! toast.timer) return;
+            clearTimeout(toast.timer);
+            toast.timer = null;
+            toast.remaining -= Date.now() - toast.started;
+        },
+        resume(toast) {
+            if (toast.timer || toast.remaining === undefined) return;
+            this.schedule(toast);
+        },
+        dismiss(id) { this.toasts = this.toasts.filter(t => t.id !== id); },
     }"
      x-on:toast.window="push($event.detail)"
-     class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090">
+     class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090" role="status" aria-live="polite" aria-atomic="false">
     <template x-for="toast in toasts" :key="toast.id">
-        <div class="toast show align-items-center border-0" :class="'text-bg-' + toast.type" role="status" aria-live="polite">
+        <div class="toast show align-items-center border-0" :class="'text-bg-' + toast.type"
+             x-on:mouseenter="pause(toast)" x-on:mouseleave="resume(toast)" x-on:focusin="pause(toast)" x-on:focusout="resume(toast)">
             <div class="d-flex">
                 <div class="toast-body" x-text="toast.message"></div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Close"
-                        x-on:click="toasts = toasts.filter(t => t.id !== toast.id)"></button>
+                <button type="button" class="btn-close me-2 m-auto" :class="toast.type === 'warning' || toast.type === 'light' ? '' : 'btn-close-white'" aria-label="Close"
+                        x-on:click="dismiss(toast.id)"></button>
             </div>
         </div>
     </template>

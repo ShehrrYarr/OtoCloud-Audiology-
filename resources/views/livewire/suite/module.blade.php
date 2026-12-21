@@ -382,8 +382,8 @@ new class extends Component {
                                         </label>
                                     @endif
                                 </div>
-                                @error("photos.{$ear}") <div class="text-danger fs-12 mt-1">{{ $message }}</div> @enderror
-                                @error("photos.{$ear}.*") <div class="text-danger fs-12 mt-1">{{ $message }}</div> @enderror
+                                @error("photos.{$ear}") <div class="text-danger fs-12 mt-1" role="alert">{{ $message }}</div> @enderror
+                                @error("photos.{$ear}.*") <div class="text-danger fs-12 mt-1" role="alert">{{ $message }}</div> @enderror
                             </div>
                         @endforeach
                     </div>

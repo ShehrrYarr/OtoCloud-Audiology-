@@ -141,9 +141,9 @@ new class extends Component {
                     <textarea id="journal-body" rows="5" wire:model="body" class="form-control @error('body') is-invalid @enderror"></textarea>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Date &amp; time</label>
-                    <x-date-picker model="recorded_at" :timepicker="true" wire:key="journal-dp-{{ $editingId ?? 'new' }}" />
-                    @error('recorded_at') <div class="text-danger fs-12 mt-1">{{ $message }}</div> @enderror
+                    <label class="form-label" for="journal-recorded-at">Date &amp; time</label>
+                    <x-date-picker model="recorded_at" id="journal-recorded-at" :timepicker="true" wire:key="journal-dp-{{ $editingId ?? 'new' }}" />
+                    @error('recorded_at') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                 </div>
                 <div class="form-check mb-4">
                     <input class="form-check-input" type="checkbox" id="visible_to_patient" wire:model="visible_to_patient">

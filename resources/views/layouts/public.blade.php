@@ -4,6 +4,7 @@
     @include('layouts.partials.head')
 </head>
 <body data-shell="public" class="bg-body">
+    <a href="#main-content" class="visually-hidden-focusable oto-skip-link">Skip to main content</a>
     <div data-page-content>{{ $slot }}</div>
     <x-toasts />
 </body>

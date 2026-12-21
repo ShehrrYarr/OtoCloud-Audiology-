@@ -282,7 +282,7 @@ new #[Layout('layouts.app')] class extends Component {
                                     <button type="button" class="btn btn-sm btn-light text-danger" wire:click="removeImage('{{ $kind }}')">Remove</button>
                                 @endif
                             </div>
-                            @error($kind) <div class="text-danger fs-12 mt-1">{{ $message }}</div> @enderror
+                            @error($kind) <div class="text-danger fs-12 mt-1" role="alert">{{ $message }}</div> @enderror
                         </div>
                     </div>
                 </div>

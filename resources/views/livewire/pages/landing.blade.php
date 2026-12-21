@@ -96,7 +96,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
         </div>
     </header>
 
-    <main>
+    <main id="main-content" tabindex="-1">
         @if (session('status'))
             <div class="container pt-4"><div class="alert alert-warning mb-0">{{ session('status') }}</div></div>
         @endif
@@ -126,7 +126,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                     </div>
                     <div class="col-lg-7">
                         <div class="oto-l-hero-shot">
-                            <button type="button" class="oto-l-frame" x-on:click="open(@js(asset('images/landing/audiometry.jpg')), 'Audiometry screen')" aria-label="Enlarge the audiometry screenshot">
+                            <button type="button" class="oto-l-frame" x-on:click="open(@js(asset('images/landing/audiometry.jpg')), 'Audiometry screen')" aria-label="otocloud · Diagnostic Suite: enlarge the audiometry screenshot">
                                 <span class="oto-l-frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>otocloud · Diagnostic Suite</span></span>
                                 <img src="{{ asset('images/landing/audiometry.jpg') }}" width="2520" height="1500" alt="OtoCloud Diagnostic Suite: audiometer panel with right and left audiograms" fetchpriority="high">
                             </button>
@@ -192,7 +192,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                                 </ul>
                             </div>
                             <div class="col-lg-8">
-                                <button type="button" class="oto-l-frame {{ $key === 'report' ? 'is-portrait' : '' }}" x-on:click="open(@js(asset("images/landing/{$key}.jpg")), @js($item['label'].' screen'))" aria-label="Enlarge the {{ strtolower($item['label']) }} screenshot">
+                                <button type="button" class="oto-l-frame {{ $key === 'report' ? 'is-portrait' : '' }}" x-on:click="open(@js(asset("images/landing/{$key}.jpg")), @js($item['label'].' screen'))" aria-label="otocloud · {{ $item['label'] }}: enlarge the {{ strtolower($item['label']) }} screenshot">
                                     <span class="oto-l-frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>otocloud · {{ $item['label'] }}</span></span>
                                     <img src="{{ asset("images/landing/{$key}.jpg") }}" width="{{ $item['w'] }}" height="{{ $item['h'] }}" alt="OtoCloud {{ strtolower($item['label']) }} screen" loading="lazy">
                                 </button>

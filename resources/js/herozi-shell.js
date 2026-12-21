@@ -191,6 +191,8 @@ function bindDelegatedListeners() {
             const icon = toggle.querySelector('i');
             icon?.classList.toggle('ri-eye-line', show);
             icon?.classList.toggle('ri-eye-off-line', !show);
+            toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+            toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
             return;
         }
 

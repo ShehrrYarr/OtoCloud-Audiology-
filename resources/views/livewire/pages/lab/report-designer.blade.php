@@ -308,13 +308,13 @@ new #[PageLayout('layouts.app')] class extends Component {
                             </template>
                         </div>
                     </div>
-                    @error('name') <div class="px-3 pb-2 text-danger fs-12">{{ $message }}</div> @enderror
+                    @error('name') <div class="px-3 pb-2 text-danger fs-12" role="alert">{{ $message }}</div> @enderror
                 </div>
 
                 <div class="row g-3">
                     {{-- Canvas --}}
                     <div class="col-lg-8 col-xxl-9">
-                        <div class="oto-designer-viewport" x-ref="viewport" x-on:pointerdown.self="selectedId = null">
+                        <div class="oto-designer-viewport" x-ref="viewport" x-on:pointerdown.self="selectedId = null" tabindex="0" role="region" aria-label="Report page">
                             <div class="oto-designer-sizer" :style="`width:${pageSize[0] * scale}px;height:${pageSize[1] * scale}px`" x-on:pointerdown.self="selectedId = null">
                                 <div class="oto-report oto-page oto-designer-page" x-ref="page"
                                      :class="{ 'is-landscape': layout.orientation === 'landscape', 'show-grid': showGrid }"
@@ -372,8 +372,8 @@ new #[PageLayout('layouts.app')] class extends Component {
                                     <div class="row g-2 mb-3">
                                         <template x-for="key in ['x', 'y', 'w', 'h']" :key="key">
                                             <div class="col-3">
-                                                <label class="form-label fs-11 text-muted mb-0 text-uppercase" x-text="key + ' mm'"></label>
-                                                <input type="number" step="0.5" class="form-control form-control-sm" :value="selected[key]" :disabled="readOnly"
+                                                <label class="form-label fs-11 text-muted mb-0 text-uppercase" :for="'geo-' + key" x-text="key + ' mm'"></label>
+                                                <input type="number" step="0.5" class="form-control form-control-sm" :id="'geo-' + key" :aria-label="({ x: 'Left', y: 'Top', w: 'Width', h: 'Height' })[key] + ' in millimetres'" :value="selected[key]" :disabled="readOnly"
                                                        x-on:change="setGeometry(key, $event.target.value)">
                                             </div>
                                         </template>
@@ -453,7 +453,7 @@ new #[PageLayout('layouts.app')] class extends Component {
                                             </template>
                                         </div>
                                     </template>
-                                    @error('upload') <div class="text-danger fs-12">{{ $message }}</div> @enderror
+                                    @error('upload') <div class="text-danger fs-12" role="alert">{{ $message }}</div> @enderror
                                 </div>
                             </div>
                         </template>

@@ -58,9 +58,9 @@ class extends Component {
             <div class="input-group has-validation">
                 <input wire:model="password" type="password" id="password" class="form-control @error('password') is-invalid @enderror"
                        placeholder="Enter your password" autocomplete="current-password">
-                <a class="input-group-text bg-transparent toggle-password" href="#" aria-label="Show password">
+                <button type="button" class="input-group-text bg-transparent toggle-password" aria-label="Show password" aria-pressed="false">
                     <i class="ri-eye-off-line text-muted"></i>
-                </a>
+                </button>
                 @error('password') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
             <div class="form-text">Forgot it? Ask your lab to reset your portal password.</div>
