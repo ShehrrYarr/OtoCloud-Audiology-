@@ -72,7 +72,11 @@ printed or saved as PDF from the browser) and the failure is logged.
   otoscopy images, logos, signatures) are private and served only through the
   access-checked `/files/...` route; they are not under `public/`.
 - Run `php artisan schedule:work` (or a cron calling `schedule:run`) for the nightly demo reset.
-- After deploying: `php artisan migrate --force`, `php artisan optimize`, `npm run build`.
+- After deploying: `php artisan migrate --force`, `npm run build`, then
+  `php artisan config:cache`, `view:cache` and `event:cache` (or `php artisan optimize` when
+  the app is served from the domain root). Under a sub-path such as `/oca`, don't cache routes:
+  Laravel's compiled matcher trims `/oca/` to `/oca`, no longer sees the base path and answers
+  the landing page with 405.
 - First install: `SEED_SAMPLE_LABS=false` plus unique `SEED_SUPER_ADMIN_*` values, then
   `php artisan migrate --seed --force` creates only the plans, the super admin and the demo lab.
 - Under a sub-path (e.g. `http://host/oca`): `APP_URL` and `ASSET_URL` include the path,
