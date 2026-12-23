@@ -138,13 +138,10 @@ class TympanogramChart
         $curve = $this->curve();
         if ($curve !== []) {
             $points = collect($curve)->map(fn ($p) => $this->x($p[0]).','.$this->y($p[1]))->implode(' ');
-            $out[] = "<polyline points=\"{$points}\" fill=\"none\" stroke=\"{$color}\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>";
-
-            if ($this->record?->pressure_dapa !== null && $this->record?->compliance_ml !== null) {
-                $px = $this->x($this->record->pressure_dapa);
-                $py = $this->y((float) $this->record->compliance_ml);
-                $out[] = "<circle cx=\"{$px}\" cy=\"{$py}\" r=\"3\" fill=\"{$color}\"><title>Peak: {$this->record->pressure_dapa} daPa, {$this->record->compliance_ml} ml</title></circle>";
-            }
+            $peak = $this->record?->pressure_dapa !== null && $this->record?->compliance_ml !== null
+                ? "<title>Peak: {$this->record->pressure_dapa} daPa, {$this->record->compliance_ml} ml</title>"
+                : '';
+            $out[] = "<polyline points=\"{$points}\" fill=\"none\" stroke=\"{$color}\" stroke-width=\"1.6\" stroke-linejoin=\"round\">{$peak}</polyline>";
         }
 
         if ($this->record?->volume_ml !== null) {
