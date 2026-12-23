@@ -11,14 +11,21 @@ use App\Models\AudiogramPoint;
 use App\Models\AudiologySession;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 
 /*
  * AUD: manual pure-tone audiometry. Points come from the virtual audiometer
  * (keyboard / Stimuli button), from clicking the charts, or from the table.
  * Chart + overlay options live on the session (counseling_overlays_json).
+ *
+ * A masked threshold supersedes the unmasked one at the same ear, conduction,
+ * curve and frequency: storing it removes the unmasked point (with Undo), and
+ * an unmasked entry is refused while a masked one is there.
  */
 new class extends Component {
     /** Quick-entry table rows: key => [label, ear, conduction, masked]. */
@@ -57,6 +64,10 @@ new class extends Component {
     public array $overlays = [];
 
     public bool $showTable = false;
+
+    /** Unmasked points removed by a masked entry, kept for Undo: token => attributes (last 10). */
+    #[Locked]
+    public array $replaced = [];
 
     public function mount(AudiologySession $session): void
     {
@@ -109,7 +120,8 @@ new class extends Component {
         return $point ? $point->db_hl.($point->no_response ? ' NR' : '') : '';
     }
 
-    public function storePoint(array $point): void
+    /** Returns false when an unmasked entry is refused because a masked threshold is already there. */
+    public function storePoint(array $point): bool
     {
         $data = validator($point, [
             'ear' => ['required', Rule::enum(Ear::class)],
@@ -126,23 +138,42 @@ new class extends Component {
 
         $this->guardCombination($data);
 
-        AudiogramPoint::updateOrCreate(
-            [
-                'audiology_session_id' => $this->sessionId,
-                'ear' => $data['ear'],
-                'conduction' => $data['conduction'],
-                'curve_type' => $data['curve_type'],
-                'masked' => $data['masked'],
-                'frequency_hz' => $data['frequency_hz'],
-            ],
-            [
-                'transducer' => $data['transducer'],
-                'stimulus' => $data['stimulus'],
-                'masking_level_db' => $data['masked'] ? $data['masking_level_db'] : null,
-                'db_hl' => $data['db_hl'],
-                'no_response' => $data['no_response'],
-            ],
-        );
+        $spot = [
+            'audiology_session_id' => $this->sessionId,
+            'ear' => $data['ear'],
+            'conduction' => $data['conduction'],
+            'curve_type' => $data['curve_type'],
+            'frequency_hz' => $data['frequency_hz'],
+        ];
+
+        if (! $data['masked'] && ($masked = AudiogramPoint::where($spot)->where('masked', true)->first())) {
+            $this->dispatch('toast', type: 'warning', timeout: 8000, message: self::describe($masked).' already has a masked threshold ('
+                .self::level($masked).'). Delete it first to enter an unmasked value.');
+
+            return false;
+        }
+
+        $replaced = DB::transaction(function () use ($spot, $data) {
+            AudiogramPoint::updateOrCreate(
+                [...$spot, 'masked' => $data['masked']],
+                [
+                    'transducer' => $data['transducer'],
+                    'stimulus' => $data['stimulus'],
+                    'masking_level_db' => $data['masked'] ? $data['masking_level_db'] : null,
+                    'db_hl' => $data['db_hl'],
+                    'no_response' => $data['no_response'],
+                ],
+            );
+
+            $unmasked = $data['masked'] ? AudiogramPoint::where($spot)->where('masked', false)->first() : null;
+            $unmasked?->delete();
+
+            return $unmasked;
+        });
+
+        if ($replaced) {
+            $this->rememberReplaced($replaced);
+        }
 
         if ($data['frequency_hz'] > 8000 && ! $this->hf) {
             $this->hf = true;
@@ -150,6 +181,58 @@ new class extends Component {
         }
 
         unset($this->points);
+
+        return true;
+    }
+
+    /** Undo for "masked replaced unmasked": put the unmasked point back. */
+    #[On('aud-undo-replace')]
+    public function undoReplace(string $token): void
+    {
+        $attributes = $this->replaced[$token] ?? null;
+        if (! $attributes) {
+            return;
+        }
+        unset($this->replaced[$token]);
+
+        $spot = collect($attributes)->only(['ear', 'conduction', 'curve_type', 'frequency_hz'])->all();
+        if ($this->session->audiogramPoints()->where($spot)->where('masked', false)->exists()) {
+            $this->dispatch('toast', type: 'warning', message: 'An unmasked value is already stored there, so nothing was restored.');
+
+            return;
+        }
+
+        $point = $this->session->audiogramPoints()->create($attributes);
+        $this->dispatch('toast', type: 'dark', message: 'Restored unmasked '.self::level($point).' ('.self::describe($point).').');
+        unset($this->points);
+    }
+
+    private function rememberReplaced(AudiogramPoint $point): void
+    {
+        $token = Str::random(12);
+        $this->replaced = array_slice([...$this->replaced, $token => collect($point->getAttributes())->only([
+            'ear', 'conduction', 'transducer', 'stimulus', 'masked', 'masking_level_db', 'curve_type', 'frequency_hz', 'db_hl', 'no_response',
+        ])->all()], -10, null, true);
+
+        $this->dispatch('toast', type: 'dark', timeout: 10000,
+            message: 'Replaced unmasked '.self::level($point).' ('.self::describe($point).').',
+            action: ['label' => 'Undo', 'event' => 'aud-undo-replace', 'params' => ['token' => $token]]);
+    }
+
+    /** "Right AC, 1 kHz" (+ curve when not HL). */
+    private static function describe(AudiogramPoint $point): string
+    {
+        $ear = match ($point->ear->value) { 'ff1' => 'FF1', 'ff2' => 'FF2', default => ucfirst($point->ear->value) };
+        $conduction = match ($point->conduction->value) { 'air' => 'AC', 'bone' => 'BC', default => 'FF' };
+        $frequency = $point->frequency_hz >= 1000 ? ($point->frequency_hz / 1000).' kHz' : $point->frequency_hz.' Hz';
+        $curve = $point->curve_type->value === 'HL' ? '' : ', '.($point->curve_type->value === 'tinnitus' ? 'tinnitus' : $point->curve_type->value);
+
+        return in_array($point->ear->value, ['ff1', 'ff2'], true) ? "{$ear}, {$frequency}{$curve}" : "{$ear} {$conduction}, {$frequency}{$curve}";
+    }
+
+    private static function level(AudiogramPoint $point): string
+    {
+        return $point->db_hl.' dB'.($point->no_response ? ' NR' : '');
     }
 
     public function deletePoint(string $ear, string $conduction, string $curve, bool $masked, int $frequency): void
@@ -188,7 +271,7 @@ new class extends Component {
         $existing = $this->points->first(fn (AudiogramPoint $p) => $p->ear->value === $ear && $p->conduction->value === $conduction
             && $p->masked === $masked && $p->curve_type->value === $this->curve && $p->frequency_hz === $frequency);
 
-        $this->storePoint([
+        $stored = $this->storePoint([
             'ear' => $ear,
             'conduction' => $conduction,
             'transducer' => $existing?->transducer->value ?? match ($conduction) {
@@ -202,6 +285,10 @@ new class extends Component {
             'db_hl' => max(AudiogramPoint::MIN_DB, min(AudiogramPoint::MAX_DB, $db)),
             'no_response' => ! empty($m[1]) || ! empty($m[3]),
         ]);
+
+        if (! $stored) {
+            $this->addError("cell.{$row}.{$frequency}", 'A masked threshold is stored here. Delete it first.');
+        }
     }
 
     public function clearCurve(): void

@@ -71,15 +71,106 @@ it('stores a threshold from the audiometer and updates it in place', function ()
         ->transducer->value->toBe('phone');
 });
 
-it('keeps masked and unmasked thresholds apart and records the masking level', function () {
+it('replaces the unmasked threshold when a masked one is stored, and records the masking level', function (array $spot) {
     $session = newSession($this->patient);
     $aud = Volt::test('suite.audiometry', ['session' => $session]);
 
-    $aud->call('storePoint', airPoint());
+    $aud->call('storePoint', airPoint([...$spot, 'db_hl' => 35]));
+    $aud->call('storePoint', airPoint([...$spot, 'masked' => true, 'masking_level_db' => 60, 'db_hl' => 50]))
+        ->assertReturned(true)
+        ->assertDispatched('toast', fn ($event, $params) => str_starts_with($params['message'], 'Replaced unmasked 35 dB')
+            && $params['action']['label'] === 'Undo' && $params['action']['event'] === 'aud-undo-replace');
+
+    expect(AudiogramPoint::sole())
+        ->masked->toBeTrue()
+        ->db_hl->toBe(50)
+        ->masking_level_db->toBe(60);
+})->with([
+    'air' => [['conduction' => 'air']],
+    'bone' => [['conduction' => 'bone', 'transducer' => 'bone']],
+    'free field' => [['ear' => 'ff1', 'conduction' => 'free_field', 'transducer' => 'free_field', 'stimulus' => 'warble']],
+]);
+
+it('only replaces the unmasked point at the same ear, conduction, curve and frequency', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->call('storePoint', airPoint())                                                     // right AC 1 kHz: replaced
+        ->call('storePoint', airPoint(['frequency_hz' => 2000]))                             // other frequency
+        ->call('storePoint', airPoint(['ear' => 'left']))                                    // other ear
+        ->call('storePoint', airPoint(['conduction' => 'bone', 'transducer' => 'bone']))     // other conduction
+        ->call('storePoint', airPoint(['curve_type' => 'UCL', 'db_hl' => 100]))              // other curve
+        ->call('storePoint', airPoint(['masked' => true, 'masking_level_db' => 55, 'db_hl' => 45]));
+
+    expect(AudiogramPoint::count())->toBe(5)
+        ->and(AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'HL', 'frequency_hz' => 1000])->pluck('masked')->all())->toBe([true]);
+});
+
+it('keeps the masked threshold when an unmasked value is entered on top of it', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
     $aud->call('storePoint', airPoint(['masked' => true, 'masking_level_db' => 60, 'db_hl' => 50]));
+    $aud->call('storePoint', airPoint(['db_hl' => 30]))
+        ->assertReturned(false)
+        ->assertDispatched('toast', fn ($event, $params) => $params['type'] === 'warning'
+            && $params['message'] === 'Right AC, 1 kHz already has a masked threshold (50 dB). Delete it first to enter an unmasked value.');
+
+    expect(AudiogramPoint::sole())->masked->toBeTrue()->db_hl->toBe(50);
+});
+
+it('undoes a replacement by restoring the unmasked point, once', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->call('storePoint', airPoint(['db_hl' => 35, 'no_response' => true]))
+        ->call('storePoint', airPoint(['masked' => true, 'masking_level_db' => 60, 'db_hl' => 50]));
+    $token = array_key_first($aud->get('replaced'));
+
+    $aud->dispatch('aud-undo-replace', token: $token)
+        ->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'Restored unmasked 35 dB NR (Right AC, 1 kHz).');
 
     expect(AudiogramPoint::count())->toBe(2)
-        ->and(AudiogramPoint::where('masked', true)->value('masking_level_db'))->toBe(60);
+        ->and(AudiogramPoint::where('masked', false)->sole())->db_hl->toBe(35)->no_response->toBeTrue()->lab_id->toBe($this->lab->id);
+
+    $aud->dispatch('aud-undo-replace', token: $token)->dispatch('aud-undo-replace', token: 'made-up');
+    expect(AudiogramPoint::count())->toBe(2);
+});
+
+it('does not restore over an unmasked value entered since', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->call('storePoint', airPoint(['db_hl' => 35]))
+        ->call('storePoint', airPoint(['masked' => true, 'masking_level_db' => 60, 'db_hl' => 50]));
+    $token = array_key_first($aud->get('replaced'));
+    $aud->call('deletePoint', 'right', 'air', 'HL', true, 1000)
+        ->call('storePoint', airPoint(['db_hl' => 40]))
+        ->dispatch('aud-undo-replace', token: $token)
+        ->assertDispatched('toast', fn ($event, $params) => $params['type'] === 'warning');
+
+    expect(AudiogramPoint::sole())->db_hl->toBe(40);
+});
+
+it('applies the masking rule to the quick-entry table', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->call('setCell', 'left_bone', 500, '20')
+        ->call('setCell', 'left_bone_m', 500, '35')
+        ->assertHasNoErrors();
+    expect(AudiogramPoint::sole())->masked->toBeTrue()->db_hl->toBe(35);
+
+    $aud->call('setCell', 'left_bone', 500, '15')->assertHasErrors('cell.left_bone.500');
+    expect(AudiogramPoint::sole())->masked->toBeTrue();
+});
+
+it('keeps the undo list out of the browser\'s hands', function () {
+    $session = newSession($this->patient);
+
+    expect(fn () => Volt::test('suite.audiometry', ['session' => $session])
+        ->set('replaced', ['forged' => airPoint(['audiology_session_id' => 999])]))
+        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
 });
 
 it('rejects impossible thresholds and combinations', function (array $overrides) {

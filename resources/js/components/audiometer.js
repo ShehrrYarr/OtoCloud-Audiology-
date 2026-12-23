@@ -147,9 +147,10 @@ export default function audiometer({ geometry, hfGeometry, curve, hf }) {
             if (this.busy) return;
             this.busy = true;
             try {
-                await this.$wire.storePoint(this.payload(noResponse));
-                // Diagnostic Suite habit: move on to the next frequency after storing.
-                this.stepFrequency(1);
+                const stored = await this.$wire.storePoint(this.payload(noResponse));
+                // Diagnostic Suite habit: move on to the next frequency after storing
+                // (not when the entry was refused, e.g. unmasked over a masked threshold).
+                if (stored !== false) this.stepFrequency(1);
             } finally {
                 this.busy = false;
             }
