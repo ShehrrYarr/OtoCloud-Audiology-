@@ -165,6 +165,103 @@ it('applies the masking rule to the quick-entry table', function () {
     expect(AudiogramPoint::sole())->masked->toBeTrue();
 });
 
+/** Right and left HL air + bone (one masked each), plus an MCL air point and an FF1 point. */
+function seedCurves($aud): void
+{
+    foreach (['right', 'left'] as $ear) {
+        foreach ([500 => 30, 1000 => 35, 2000 => 40] as $f => $db) {
+            $aud->call('storePoint', airPoint(['ear' => $ear, 'frequency_hz' => $f, 'db_hl' => $db]));
+            $aud->call('storePoint', airPoint(['ear' => $ear, 'conduction' => 'bone', 'transducer' => 'bone', 'frequency_hz' => $f, 'db_hl' => $db - 20]));
+        }
+        $aud->call('storePoint', airPoint(['ear' => $ear, 'masked' => true, 'masking_level_db' => 60, 'frequency_hz' => 4000, 'db_hl' => 55]));
+        $aud->call('storePoint', airPoint(['ear' => $ear, 'conduction' => 'bone', 'transducer' => 'bone', 'masked' => true, 'masking_level_db' => 50, 'frequency_hz' => 4000, 'db_hl' => 45]));
+    }
+    $aud->call('storePoint', airPoint(['curve_type' => 'MCL', 'db_hl' => 70]));
+    $aud->call('storePoint', airPoint(['ear' => 'ff1', 'conduction' => 'free_field', 'transducer' => 'free_field', 'stimulus' => 'warble', 'db_hl' => 25]));
+}
+
+it('deletes one ear\'s whole AC curve, masked and unmasked, in the selected curve type only', function () {
+    $aud = Volt::test('suite.audiometry', ['session' => newSession($this->patient)]);
+    seedCurves($aud);
+    expect(AudiogramPoint::count())->toBe(18);
+
+    $aud->assertSee('Delete AC')->assertSee('Delete BC')
+        ->call('deleteConduction', 'air', 'right')
+        ->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'Deleted Right AC (4 points).' && $params['action']['label'] === 'Undo');
+
+    expect(AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'HL'])->count())->toBe(0)
+        ->and(AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'MCL'])->count())->toBe(1)
+        ->and(AudiogramPoint::where(['ear' => 'left', 'conduction' => 'air'])->count())->toBe(4)
+        ->and(AudiogramPoint::where('conduction', 'bone')->count())->toBe(8)
+        ->and(AudiogramPoint::where('ear', 'ff1')->count())->toBe(1);
+});
+
+it('deletes the BC curve of both ears, and MCL only when MCL is selected', function () {
+    $aud = Volt::test('suite.audiometry', ['session' => newSession($this->patient)]);
+    seedCurves($aud);
+
+    $aud->call('deleteConduction', 'bone', 'both')
+        ->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'Deleted Both ears BC (8 points).');
+    expect(AudiogramPoint::where('conduction', 'bone')->count())->toBe(0)->and(AudiogramPoint::count())->toBe(10);
+
+    $aud->set('curve', 'MCL')->call('deleteConduction', 'air', 'right')
+        ->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'Deleted Right AC (MCL) (1 point).');
+    expect(AudiogramPoint::where('curve_type', 'MCL')->count())->toBe(0)->and(AudiogramPoint::count())->toBe(9);
+});
+
+it('says when there is nothing to delete and shows point counts in the menu', function () {
+    $aud = Volt::test('suite.audiometry', ['session' => newSession($this->patient)]);
+    $aud->call('storePoint', airPoint(['ear' => 'left']));
+
+    expect($aud->instance()->curveCount('air', 'left'))->toBe(1)
+        ->and($aud->instance()->curveCount('air', 'both'))->toBe(1)
+        ->and($aud->instance()->curveCount('bone', 'left'))->toBe(0);
+
+    $aud->call('deleteConduction', 'air', 'right')
+        ->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'No Right AC points to delete.' && ! isset($params['action']));
+    expect(AudiogramPoint::count())->toBe(1);
+});
+
+it('undoes a curve delete once, keeping points entered since and the masking rule', function () {
+    $aud = Volt::test('suite.audiometry', ['session' => newSession($this->patient)]);
+    seedCurves($aud);
+    $before = AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'HL'])->orderBy('frequency_hz')->get(['frequency_hz', 'db_hl', 'masked', 'masking_level_db'])->toArray();
+
+    $aud->call('deleteConduction', 'air', 'right');
+    $token = array_key_first($aud->get('deletedCurves'));
+    $aud->dispatch('aud-undo-delete-curve', token: $token)
+        ->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'Restored Right AC (4 points).');
+
+    expect(AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'HL'])->orderBy('frequency_hz')->get(['frequency_hz', 'db_hl', 'masked', 'masking_level_db'])->toArray())->toBe($before)
+        ->and(AudiogramPoint::where('ear', 'right')->pluck('lab_id')->unique()->all())->toBe([$this->lab->id]);
+
+    $aud->dispatch('aud-undo-delete-curve', token: $token)->dispatch('aud-undo-delete-curve', token: 'made-up');
+    expect(AudiogramPoint::count())->toBe(18);
+
+    // Delete again, re-enter 1 kHz unmasked and mask 500 Hz, then undo: those spots keep the new values.
+    $aud->call('deleteConduction', 'air', 'right');
+    $token = array_key_last($aud->get('deletedCurves'));
+    $aud->call('storePoint', airPoint(['frequency_hz' => 1000, 'db_hl' => 60]))
+        ->call('storePoint', airPoint(['frequency_hz' => 500, 'masked' => true, 'masking_level_db' => 55, 'db_hl' => 45]))
+        ->dispatch('aud-undo-delete-curve', token: $token)
+        ->assertDispatched('toast', fn ($event, $params) => $params['type'] === 'warning' && str_starts_with($params['message'], 'Restored 2 of 4 Right AC points'));
+
+    $right = AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'HL'])->get();
+    expect($right)->toHaveCount(4)
+        ->and($right->firstWhere('frequency_hz', 1000)->db_hl)->toBe(60)
+        ->and($right->where('frequency_hz', 500)->sole())->masked->toBeTrue()->db_hl->toBe(45);
+});
+
+it('rejects other conductions and ears, and keeps deleted curves out of the browser\'s hands', function () {
+    $session = newSession($this->patient);
+    Volt::test('suite.audiometry', ['session' => $session])->call('deleteConduction', 'free_field', 'right')->assertStatus(400);
+    Volt::test('suite.audiometry', ['session' => $session])->call('deleteConduction', 'air', 'ff1')->assertStatus(400);
+
+    expect(fn () => Volt::test('suite.audiometry', ['session' => $session])
+        ->set('deletedCurves', ['forged' => ['label' => 'x', 'points' => [airPoint()]]]))
+        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+});
+
 it('keeps the undo list out of the browser\'s hands', function () {
     $session = newSession($this->patient);
 

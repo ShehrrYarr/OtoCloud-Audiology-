@@ -49,6 +49,11 @@ function isTyping(event) {
     return el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 }
 
+/** Keys pressed in a menu (e.g. Delete AC / BC) move through the menu, not the audiometer. */
+function isControlKey(event) {
+    return Boolean(event.target?.closest?.('.dropdown-menu, [data-bs-toggle="dropdown"]'));
+}
+
 export default function audiometer({ geometry, hfGeometry, curve, hf }) {
     return {
         outputs: OUTPUTS,
@@ -216,7 +221,7 @@ export default function audiometer({ geometry, hfGeometry, curve, hf }) {
         // ---- Keyboard ------------------------------------------------------------
 
         onKey(event) {
-            if (isTyping(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+            if (isTyping(event) || isControlKey(event) || event.ctrlKey || event.metaKey || event.altKey) return;
             const handled = {
                 ArrowUp: () => (event.shiftKey ? this.stepMasking(1) : this.stepLevel(1)),
                 ArrowDown: () => (event.shiftKey ? this.stepMasking(-1) : this.stepLevel(-1)),

@@ -27,6 +27,9 @@ use Livewire\Volt\Component;
  * A masked threshold supersedes the unmasked one at the same ear, conduction,
  * curve and frequency: storing it removes the unmasked point (with Undo), and
  * an unmasked entry is refused while a masked one is there.
+ *
+ * "Delete AC" / "Delete BC" remove one ear's (or both ears') whole air or bone
+ * curve of the selected curve type, masked and unmasked, with Undo.
  */
 new class extends Component {
     /** Quick-entry table rows: key => [label, ear, conduction, masked]. */
@@ -72,6 +75,12 @@ new class extends Component {
     /** Unmasked points removed by a masked entry, kept for Undo: token => attributes (last 10). */
     #[Locked]
     public array $replaced = [];
+
+    /** Curves removed by Delete AC / BC, kept for Undo: token => list of point attributes (last 5). */
+    #[Locked]
+    public array $deletedCurves = [];
+
+    private const POINT_FIELDS = ['ear', 'conduction', 'transducer', 'stimulus', 'masked', 'masking_level_db', 'curve_type', 'frequency_hz', 'db_hl', 'no_response'];
 
     public function mount(AudiologySession $session): void
     {
@@ -221,9 +230,7 @@ new class extends Component {
     private function rememberReplaced(AudiogramPoint $point): void
     {
         $token = Str::random(12);
-        $this->replaced = array_slice([...$this->replaced, $token => collect($point->getAttributes())->only([
-            'ear', 'conduction', 'transducer', 'stimulus', 'masked', 'masking_level_db', 'curve_type', 'frequency_hz', 'db_hl', 'no_response',
-        ])->all()], -10, null, true);
+        $this->replaced = array_slice([...$this->replaced, $token => collect($point->getAttributes())->only(self::POINT_FIELDS)->all()], -10, null, true);
 
         $this->dispatch('toast', type: 'dark', timeout: 10000,
             message: 'Replaced unmasked '.self::level($point).' ('.self::describe($point).').',
@@ -300,6 +307,93 @@ new class extends Component {
         if (! $stored) {
             $this->addError("cell.{$row}.{$frequency}", 'A masked threshold is stored here. Delete it first.');
         }
+    }
+
+    /** Points per ear for the Delete AC / BC menus, in the selected curve type. */
+    public function curveCount(string $conduction, string $ear): int
+    {
+        return $this->points->filter(fn (AudiogramPoint $p) => $p->conduction->value === $conduction
+            && $p->curve_type->value === $this->curve
+            && ($ear === 'both' ? in_array($p->ear->value, ['right', 'left'], true) : $p->ear->value === $ear))->count();
+    }
+
+    /** Delete one ear's (or both ears') air or bone curve of the selected curve type, masked and unmasked. */
+    public function deleteConduction(string $conduction, string $ears): void
+    {
+        abort_unless(in_array($conduction, ['air', 'bone'], true) && in_array($ears, ['right', 'left', 'both'], true), 400);
+        $label = self::curveLabel($conduction, $ears, $this->curve);
+
+        $points = $this->session->audiogramPoints()
+            ->where('conduction', $conduction)
+            ->where('curve_type', $this->curve)
+            ->whereIn('ear', $ears === 'both' ? ['right', 'left'] : [$ears])
+            ->get();
+
+        if ($points->isEmpty()) {
+            $this->dispatch('toast', type: 'secondary', message: "No {$label} points to delete.");
+
+            return;
+        }
+
+        DB::transaction(fn () => AudiogramPoint::whereKey($points->modelKeys())->delete());
+
+        $token = Str::random(12);
+        $this->deletedCurves = array_slice([...$this->deletedCurves, $token => [
+            'label' => $label,
+            'points' => $points->map(fn (AudiogramPoint $p) => collect($p->getAttributes())->only(self::POINT_FIELDS)->all())->values()->all(),
+        ]], -5, null, true);
+        unset($this->points);
+
+        $count = $points->count();
+        $this->dispatch('toast', type: 'dark', timeout: 10000,
+            message: "Deleted {$label} ({$count} ".str('point')->plural($count).').',
+            action: ['label' => 'Undo', 'event' => 'aud-undo-delete-curve', 'params' => ['token' => $token]]);
+    }
+
+    /** Undo for Delete AC / BC. Points entered since then win; the masking rule still applies. */
+    #[On('aud-undo-delete-curve')]
+    public function undoDeleteCurve(string $token): void
+    {
+        $deleted = $this->deletedCurves[$token] ?? null;
+        if (! $deleted) {
+            return;
+        }
+        unset($this->deletedCurves[$token]);
+
+        $restored = DB::transaction(function () use ($deleted) {
+            $current = $this->session->audiogramPoints()->get();
+            $restored = 0;
+
+            foreach ($deleted['points'] as $attributes) {
+                $spot = $current->filter(fn (AudiogramPoint $p) => $p->ear->value === $attributes['ear']
+                    && $p->conduction->value === $attributes['conduction']
+                    && $p->curve_type->value === $attributes['curve_type']
+                    && $p->frequency_hz === (int) $attributes['frequency_hz']);
+                // Something was entered there since: keep it. An unmasked point never goes back under a masked one.
+                if ($spot->contains(fn (AudiogramPoint $p) => $p->masked === (bool) $attributes['masked'] || ($p->masked && ! $attributes['masked']))) {
+                    continue;
+                }
+                $this->session->audiogramPoints()->create($attributes);
+                $restored++;
+            }
+
+            return $restored;
+        });
+
+        unset($this->points);
+        $total = count($deleted['points']);
+        $this->dispatch('toast', type: $restored === $total ? 'dark' : 'warning', message: $restored === $total
+            ? "Restored {$deleted['label']} ({$restored} ".str('point')->plural($restored).').'
+            : "Restored {$restored} of {$total} {$deleted['label']} points; the others were entered again since.");
+    }
+
+    /** "Right AC", "Both ears BC", plus the curve type when it is not HL. */
+    private static function curveLabel(string $conduction, string $ears, string $curve): string
+    {
+        $ear = $ears === 'both' ? 'Both ears' : ucfirst($ears);
+        $type = match ($curve) { 'HL' => '', 'tinnitus' => ' (tinnitus)', default => " ({$curve})" };
+
+        return $ear.' '.($conduction === 'air' ? 'AC' : 'BC').$type;
     }
 
     public function clearCurve(): void
@@ -503,7 +597,7 @@ new class extends Component {
                     <div class="btn-group btn-group-sm w-100 mb-1" role="group" aria-labelledby="aud-scale-label">
                         @foreach (HearingScale::cases() as $case)
                             <button type="button" wire:key="scale-{{ $case->value }}" wire:click="$set('scale', '{{ $case->value }}')"
-                                    title="{{ $case->fullName() }} · PTA {{ $case->rangeLabel(true) }}" aria-pressed="{{ $scale === $case->value ? 'true' : 'false' }}"
+                                    title="{{ $case->label() }}: {{ $case->fullName() }} · PTA {{ $case->rangeLabel(true) }}" aria-pressed="{{ $scale === $case->value ? 'true' : 'false' }}"
                                     @class(['btn', 'btn-primary' => $scale === $case->value, 'btn-light' => $scale !== $case->value])>{{ $case->label() }}</button>
                         @endforeach
                     </div>
@@ -570,7 +664,25 @@ new class extends Component {
 
             <div class="d-flex justify-content-between align-items-center mt-3">
                 <span class="text-muted fs-12">Examiner: {{ $this->session->examiner_name ?? '—' }} · {{ $this->points->count() }} points</span>
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap justify-content-end gap-2">
+                    @foreach (['air' => ['AC', 'air conduction'], 'bone' => ['BC', 'bone conduction']] as $conduction => [$short, $long])
+                        <div class="dropdown" wire:key="del-{{ $conduction }}">
+                            <button type="button" class="btn btn-sm btn-light text-danger dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                                    title="Delete {{ $short }}: the whole {{ $curve }} {{ $long }} curve">
+                                <i class="ri-eraser-line me-1"></i>Delete {{ $short }}
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end">
+                                <h6 class="dropdown-header">Delete {{ $curve }} {{ $long }}</h6>
+                                @foreach (['right' => 'Right', 'left' => 'Left', 'both' => 'Both ears'] as $ears => $earLabel)
+                                    @php($count = $this->curveCount($conduction, $ears))
+                                    <button type="button" class="dropdown-item d-flex justify-content-between gap-3" wire:key="del-{{ $conduction }}-{{ $ears }}"
+                                            wire:click="deleteConduction('{{ $conduction }}', '{{ $ears }}')" @disabled($count === 0)>
+                                        <span>{{ $earLabel }}</span><span class="text-muted">{{ $count }} {{ str('point')->plural($count) }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endforeach
                     <button type="button" class="btn btn-sm btn-light" wire:click="$toggle('showTable')">
                         <i class="ri-table-line me-1"></i>{{ $showTable ? 'Hide' : 'Show' }} quick-entry table
                     </button>
