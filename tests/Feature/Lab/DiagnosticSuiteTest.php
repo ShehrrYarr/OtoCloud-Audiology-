@@ -314,6 +314,61 @@ it('keeps the undo list out of the browser\'s hands', function () {
         ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
 });
 
+function bonePoint(array $overrides = []): array
+{
+    return airPoint(['conduction' => 'bone', 'transducer' => 'bone', ...$overrides]);
+}
+
+it('copies unmasked BC to empty frequencies of the other ear, with Undo', function () {
+    $session = newSession($this->patient);
+    $base = ['audiology_session_id' => $session->id, 'lab_id' => $this->lab->id];
+    foreach ([500 => 20, 1000 => 25, 2000 => 30, 4000 => 35] as $hz => $db) {
+        AudiogramPoint::create([...bonePoint(['frequency_hz' => $hz, 'db_hl' => $db]), ...$base]);
+    }
+    AudiogramPoint::create([...bonePoint(['frequency_hz' => 250, 'db_hl' => 40, 'masked' => true, 'masking_level_db' => 50]), ...$base]); // masked: stays
+    AudiogramPoint::create([...bonePoint(['frequency_hz' => 3000, 'db_hl' => 70, 'no_response' => true]), ...$base]);                // no response: skipped
+    AudiogramPoint::create([...bonePoint(['ear' => 'left', 'frequency_hz' => 2000, 'db_hl' => 45]), ...$base]);                      // already there
+    AudiogramPoint::create([...bonePoint(['curve_type' => 'MCL', 'frequency_hz' => 1500, 'db_hl' => 60]), ...$base]);               // other curve type
+
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+    expect($aud->instance()->copyBoneCount('right'))->toBe(3)->and($aud->instance()->copyBoneCount('left'))->toBe(0);
+    $aud->assertSee('Copy BC')->assertSee('Right → Left');
+
+    $aud->call('copyBone', 'right')
+        ->assertDispatched('toast', message: 'Copied Right BC to Left (3 points; 1 skipped, already there).');
+    $leftBone = fn () => AudiogramPoint::where('ear', 'left')->where('conduction', 'bone')->where('curve_type', 'HL')
+        ->orderBy('frequency_hz')->get(['frequency_hz', 'db_hl', 'masked'])->map(fn ($p) => [$p->frequency_hz, $p->db_hl, $p->masked])->all();
+    expect($leftBone())->toBe([[500, 20, false], [1000, 25, false], [2000, 45, false], [4000, 35, false]]);
+
+    // Copying again finds nothing left to fill.
+    $aud->call('copyBone', 'right')->assertDispatched('toast', message: 'Left BC already has points at every Right BC frequency.');
+
+    // Undo removes the copied points once, keeping one changed since.
+    $token = array_key_first($aud->get('copiedBone'));
+    $aud->call('storePoint', bonePoint(['ear' => 'left', 'frequency_hz' => 4000, 'db_hl' => 50]));
+    $aud->call('undoCopyBone', $token)
+        ->assertDispatched('toast', message: 'Removed 2 of 3 copied Right BC to Left points; the others were changed since.');
+    expect($leftBone())->toBe([[2000, 45, false], [4000, 50, false]]);
+    $aud->call('undoCopyBone', $token)->assertNotDispatched('toast');
+});
+
+it('copies the selected curve type only and says when there is nothing to copy', function () {
+    $session = newSession($this->patient);
+    $base = ['audiology_session_id' => $session->id, 'lab_id' => $this->lab->id];
+    AudiogramPoint::create([...bonePoint(['ear' => 'left', 'frequency_hz' => 1000, 'db_hl' => 15, 'curve_type' => 'MCL']), ...$base]);
+
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+    $aud->call('copyBone', 'left')->assertDispatched('toast', message: 'No unmasked Left BC points to copy.');
+
+    $aud->set('curve', 'MCL')->call('copyBone', 'left')
+        ->assertDispatched('toast', message: 'Copied Left BC (MCL) to Right (1 point).');
+    expect(AudiogramPoint::where('ear', 'right')->sole())->curve_type->value->toBe('MCL')->db_hl->toBe(15)->masked->toBeFalse();
+
+    $aud->call('copyBone', 'both')->assertStatus(400);
+    expect(fn () => Volt::test('suite.audiometry', ['session' => $session])->set('copiedBone', ['x' => ['label' => 'x', 'points' => [1 => 1]]]))
+        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+});
+
 it('rejects impossible thresholds and combinations', function (array $overrides) {
     $session = newSession($this->patient);
 

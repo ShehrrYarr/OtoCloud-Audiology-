@@ -80,6 +80,10 @@ new class extends Component {
     #[Locked]
     public array $deletedCurves = [];
 
+    /** Points added by Copy BC, kept for Undo: token => label + [point id => dB HL] (last 5). */
+    #[Locked]
+    public array $copiedBone = [];
+
     private const POINT_FIELDS = ['ear', 'conduction', 'transducer', 'stimulus', 'masked', 'masking_level_db', 'curve_type', 'frequency_hz', 'db_hl', 'no_response'];
 
     public function mount(AudiologySession $session): void
@@ -424,6 +428,90 @@ new class extends Component {
             : "Restored {$restored} of {$total} {$deleted['label']} points; the others were entered again since.");
     }
 
+    /**
+     * Copy BC: the unmasked, responding bone points of one ear (selected curve
+     * type) that the other ear has no bone point for yet. Unmasked BC is not
+     * ear-specific; masked BC and no-response points stay where they are.
+     *
+     * @return array{0: Collection<int, AudiogramPoint>, 1: int} points to copy, how many were skipped
+     */
+    private function bonePointsToCopy(string $from, Collection $points): array
+    {
+        $to = $from === 'right' ? 'left' : 'right';
+        $bone = $points->filter(fn (AudiogramPoint $p) => $p->conduction->value === 'bone' && $p->curve_type->value === $this->curve);
+        $taken = $bone->filter(fn (AudiogramPoint $p) => $p->ear->value === $to)->pluck('frequency_hz')->all();
+        $source = $bone->filter(fn (AudiogramPoint $p) => $p->ear->value === $from && ! $p->masked && ! $p->no_response);
+        $copy = $source->reject(fn (AudiogramPoint $p) => in_array($p->frequency_hz, $taken, true))->values();
+
+        return [$copy, $source->count() - $copy->count()];
+    }
+
+    /** Points the Copy BC menu would add (shown next to each direction). */
+    public function copyBoneCount(string $from): int
+    {
+        return $this->bonePointsToCopy($from, $this->points)[0]->count();
+    }
+
+    public function copyBone(string $from): void
+    {
+        abort_unless(in_array($from, ['right', 'left'], true), 400);
+        $to = $from === 'right' ? 'left' : 'right';
+        $source = self::curveLabel('bone', $from, $this->curve);
+        $label = "{$source} to ".ucfirst($to);
+
+        [$copy, $skipped] = $this->bonePointsToCopy($from, $this->session->audiogramPoints()->get());
+        if ($copy->isEmpty()) {
+            $this->dispatch('toast', type: 'secondary', message: $skipped
+                ? ucfirst($to)." BC already has points at every {$source} frequency."
+                : "No unmasked {$source} points to copy.");
+
+            return;
+        }
+
+        $created = DB::transaction(fn () => $copy->map(fn (AudiogramPoint $p) => $this->session->audiogramPoints()->create([
+            'ear' => $to, 'conduction' => 'bone', 'transducer' => $p->transducer?->value ?? 'bone', 'stimulus' => $p->stimulus?->value ?? 'tone',
+            'masked' => false, 'masking_level_db' => null, 'curve_type' => $this->curve,
+            'frequency_hz' => $p->frequency_hz, 'db_hl' => $p->db_hl, 'no_response' => false,
+        ])));
+
+        $token = Str::random(12);
+        $this->copiedBone = array_slice([...$this->copiedBone, $token => [
+            'label' => $label,
+            'points' => $created->mapWithKeys(fn (AudiogramPoint $p) => [$p->id => $p->db_hl])->all(),
+        ]], -5, null, true);
+        unset($this->points);
+
+        $count = $created->count();
+        $this->dispatch('toast', type: 'dark', timeout: 10000,
+            message: "Copied {$label} ({$count} ".str('point')->plural($count).($skipped ? "; {$skipped} skipped, already there" : '').').',
+            action: ['label' => 'Undo', 'event' => 'aud-undo-copy-bone', 'params' => ['token' => $token]]);
+    }
+
+    /** Undo for Copy BC: removes the copied points, except any changed since. */
+    #[On('aud-undo-copy-bone')]
+    public function undoCopyBone(string $token): void
+    {
+        $copied = $this->copiedBone[$token] ?? null;
+        if (! $copied) {
+            return;
+        }
+        unset($this->copiedBone[$token]);
+
+        $removed = 0;
+        foreach ($this->session->audiogramPoints()->whereKey(array_keys($copied['points']))->get() as $point) {
+            if (! $point->masked && ! $point->no_response && $point->db_hl === $copied['points'][$point->id]) {
+                $point->delete();
+                $removed++;
+            }
+        }
+
+        unset($this->points);
+        $total = count($copied['points']);
+        $this->dispatch('toast', type: $removed === $total ? 'dark' : 'warning', message: $removed === $total
+            ? "Removed the copied {$copied['label']} ({$removed} ".str('point')->plural($removed).').'
+            : "Removed {$removed} of {$total} copied {$copied['label']} points; the others were changed since.");
+    }
+
     /** "Right AC", "Both ears BC", plus the curve type when it is not HL. */
     private static function curveLabel(string $conduction, string $ears, string $curve): string
     {
@@ -712,6 +800,22 @@ new class extends Component {
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
                 <span class="text-muted fs-12">Examiner: {{ $this->session->examiner_name ?? '—' }} · {{ $this->points->count() }} points</span>
                 <div class="d-flex flex-wrap justify-content-end gap-2">
+                    <div class="dropdown" wire:key="copy-bc">
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                                title="Copy BC: the unmasked {{ $curve }} bone conduction points to the other ear">
+                            <i class="ri-file-copy-line me-1"></i>Copy BC
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <h6 class="dropdown-header">Copy unmasked {{ $curve }} BC to empty frequencies</h6>
+                            @foreach (['right' => 'Right → Left', 'left' => 'Left → Right'] as $from => $direction)
+                                @php($count = $this->copyBoneCount($from))
+                                <button type="button" class="dropdown-item d-flex justify-content-between gap-3" wire:key="copy-bc-{{ $from }}"
+                                        wire:click="copyBone('{{ $from }}')" @disabled($count === 0)>
+                                    <span>{{ $direction }}</span><span class="text-muted">{{ $count }} {{ str('point')->plural($count) }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
                     @foreach (['air' => ['AC', 'air conduction'], 'bone' => ['BC', 'bone conduction']] as $conduction => [$short, $long])
                         <div class="dropdown" wire:key="del-{{ $conduction }}">
                             <button type="button" class="btn btn-sm btn-light text-danger dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
