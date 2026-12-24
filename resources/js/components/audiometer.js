@@ -8,7 +8,8 @@
  *
  * Keyboard (when focus is not in a text field):
  *   ↑ / ↓        level ±5 dB            Shift+↑/↓   masking level ±5 dB
- *   ← / →        previous / next frequency
+ *   ← / →        previous / next frequency (full octaves; half-octaves
+ *                such as 750 Hz are reached by clicking the chart)
  *   Enter/Space  store threshold        N           store as no response
  *   Delete       remove point here      M           masking on/off
  */
@@ -37,12 +38,27 @@ export const INPUTS = { tone: 'Tone', warble: 'Warble', nb: 'NB', wn: 'WN' };
 
 const STANDARD = [125, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 6000, 8000];
 const HIGH = [8000, 9000, 10000, 11200, 12500, 14000, 16000, 18000, 20000];
+// Half-octaves are skipped when stepping; clicking the chart still reaches them.
+export const HALF_OCTAVES = [750, 1500, 3000, 6000];
 const SIDE_SWAP = {
     phone_right: 'phone_left', phone_left: 'phone_right', bone_right: 'bone_left', bone_left: 'bone_right',
     ff1: 'ff2', ff2: 'ff1', insert_right: 'insert_left', insert_left: 'insert_right', hf_right: 'hf_left', hf_left: 'hf_right',
 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+/**
+ * Next frequency when stepping one place left (-1) or right (+1).
+ * Half-octaves are skipped; from a half-octave the move goes to the full
+ * octave on that side (750 → 1000 or 500). Stays put at either end.
+ */
+export function nextFrequency(list, current, direction) {
+    const steps = list.filter((f) => !HALF_OCTAVES.includes(f));
+    const index = steps.indexOf(current);
+    if (index !== -1) return steps[clamp(index + direction, 0, steps.length - 1)];
+    const candidates = direction > 0 ? steps.filter((f) => f > current) : steps.filter((f) => f < current).reverse();
+    return candidates[0] ?? current;
+}
 
 function isTyping(event) {
     const el = event.target;
@@ -120,9 +136,7 @@ export default function audiometer({ geometry, hfGeometry, curve, hf }) {
         },
 
         stepFrequency(direction) {
-            const list = this.frequencies;
-            const index = list.indexOf(this.frequency);
-            this.frequency = list[clamp(index + direction, 0, list.length - 1)];
+            this.frequency = nextFrequency(this.frequencies, this.frequency, direction);
         },
 
         stepLevel(direction) {
@@ -153,7 +167,7 @@ export default function audiometer({ geometry, hfGeometry, curve, hf }) {
             this.busy = true;
             try {
                 const stored = await this.$wire.storePoint(this.payload(noResponse));
-                // Diagnostic Suite habit: move on to the next frequency after storing
+                // Diagnostic Suite habit: move on to the next octave after storing
                 // (not when the entry was refused, e.g. unmasked over a masked threshold).
                 if (stored !== false) this.stepFrequency(1);
             } finally {

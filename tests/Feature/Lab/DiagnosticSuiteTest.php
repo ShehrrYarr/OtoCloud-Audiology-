@@ -71,6 +71,19 @@ it('stores a threshold from the audiometer and updates it in place', function ()
         ->transducer->value->toBe('phone');
 });
 
+it('steps by octave but still stores half-octaves clicked on the chart', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+
+    $aud->assertSee('Next octave (→)')->assertSee('Previous octave (←)')
+        ->assertSee('including the half-octaves 750, 1500, 3000 and 6000 Hz');
+
+    foreach ([750, 1500, 3000, 6000] as $hz) {
+        $aud->call('storePoint', airPoint(['frequency_hz' => $hz]))->assertHasNoErrors();
+    }
+    expect(AudiogramPoint::pluck('frequency_hz')->sort()->values()->all())->toBe([750, 1500, 3000, 6000]);
+});
+
 it('replaces the unmasked threshold when a masked one is stored, and records the masking level', function (array $spot) {
     $session = newSession($this->patient);
     $aud = Volt::test('suite.audiometry', ['session' => $session]);

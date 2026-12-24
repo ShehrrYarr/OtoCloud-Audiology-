@@ -529,8 +529,8 @@ new class extends Component {
                             <button type="button" x-on:click="stepLevel(1)" title="Level up (↑)"><i class="ri-arrow-up-s-fill"></i></button>
                         </div>
                         <div class="oto-stimuli">
-                            <button type="button" x-on:click="stepFrequency(-1)" title="Previous frequency (←)"><i class="ri-arrow-left-s-fill"></i></button>
-                            <button type="button" x-on:click="stepFrequency(1)" title="Next frequency (→)"><i class="ri-arrow-right-s-fill"></i></button>
+                            <button type="button" x-on:click="stepFrequency(-1)" title="Previous octave (←)"><i class="ri-arrow-left-s-fill"></i></button>
+                            <button type="button" x-on:click="stepFrequency(1)" title="Next octave (→)"><i class="ri-arrow-right-s-fill"></i></button>
                         </div>
                         <div class="oto-stimuli">
                             <button type="button" x-on:click="stepMasking(-1)" title="Masking down (Shift+↓)"><i class="ri-arrow-down-s-fill"></i></button>
@@ -561,8 +561,8 @@ new class extends Component {
                 </div>
             </div>
             <p class="fs-12 text-muted text-center mb-0 mt-3 d-none d-sm-block">
-                Keyboard: <kbd>↑</kbd><kbd>↓</kbd> level · <kbd>←</kbd><kbd>→</kbd> frequency · <kbd>Enter</kbd> store · <kbd>N</kbd> no response ·
-                <kbd>M</kbd> masking · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> masking level · <kbd>Del</kbd> remove. Click a chart to store there (Shift+click = no response).
+                Keyboard: <kbd>↑</kbd><kbd>↓</kbd> level · <kbd>←</kbd><kbd>→</kbd> octave · <kbd>Enter</kbd> store · <kbd>N</kbd> no response ·
+                <kbd>M</kbd> masking · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> masking level · <kbd>Del</kbd> remove. Click a chart to store there, including the half-octaves 750, 1500, 3000 and 6000 Hz (Shift+click = no response).
             </p>
         </div>
     </div>
