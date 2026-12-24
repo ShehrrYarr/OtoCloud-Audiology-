@@ -268,9 +268,20 @@
     cursor: crosshair;
 }
 
+/* The audiogram lost a quarter octave on the left (viewBox 460 → 446 wide): draw it that much
+   narrower so frequencies keep their spacing. The AUD editor sizes its chart itself (cursor overlay). */
+.oto-audiogram {
+    width: calc(100% * 446 / 460);
+    margin-inline: auto;
+}
+
+.oto-aud-chart .oto-audiogram {
+    width: 100%;
+}
+
 /* Full-width charts on big screens would be huge: cap them so one fits the screen height. */
 .oto-aud-chart {
-    max-width: min(100%, 420px, calc((100vh - 9rem) * 460 / 430));
+    max-width: min(100%, 407px, calc((100vh - 9rem) * 446 / 430));
     margin-inline: auto;
 }
 
@@ -623,6 +634,7 @@
 /* ---------- Customer portal ---------- */
 .oto-portal-chart { max-width: 34rem; margin-inline: auto; }
 .oto-portal-chart svg { display: block; width: 100%; height: auto; }
+.oto-portal-chart svg.oto-audiogram { width: calc(100% * 446 / 460); margin-inline: auto; } /* same frequency spacing as before the left margin was halved */
 
 /* ---------- Landing page ---------- */
 .oto-landing { --l-radius: 1rem; --l-border: var(--bs-border-color); background: var(--bs-body-bg); }

@@ -35,7 +35,8 @@ class AudiogramChart
 
     public const MAX_DB = 120;
 
-    private const W = 460;
+    /** 460 before the left margin was halved; the frequency spacing is unchanged (≈ 56.9 units per octave). */
+    private const W = 446;
 
     private const H = 430;
 
@@ -47,8 +48,10 @@ class AudiogramChart
 
     private const BOTTOM = 42;
 
-    /** Half an octave of padding either side so .125 and 8 kHz symbols are not on the frame. */
-    private const PAD_OCTAVES = 0.5;
+    /** Padding so .125 and 8 kHz symbols are not on the frame: a quarter octave before 125 Hz, half an octave after the last frequency. */
+    private const PAD_LEFT_OCTAVES = 0.25;
+
+    private const PAD_RIGHT_OCTAVES = 0.5;
 
     /**
      * @param  'right'|'left'  $side
@@ -76,7 +79,7 @@ class AudiogramChart
             'top' => self::TOP,
             'plotWidth' => self::W - self::LEFT - self::RIGHT,
             'plotHeight' => self::H - self::TOP - self::BOTTOM,
-            'padOctaves' => self::PAD_OCTAVES,
+            'padOctaves' => self::PAD_LEFT_OCTAVES, // octaves before 125 Hz (the editor maps clicks from the left edge)
             'spanOctaves' => self::spanOctaves($hf),
             'minDb' => self::MIN_DB,
             'maxDb' => self::MAX_DB,
@@ -94,7 +97,7 @@ class AudiogramChart
 
     private static function spanOctaves(bool $hf): float
     {
-        return log($hf ? 20000 / 125 : 8000 / 125, 2) + 2 * self::PAD_OCTAVES;
+        return log($hf ? 20000 / 125 : 8000 / 125, 2) + self::PAD_LEFT_OCTAVES + self::PAD_RIGHT_OCTAVES;
     }
 
     private function hf(): bool
@@ -105,7 +108,7 @@ class AudiogramChart
     public function x(int|float $frequency): float
     {
         $g = self::geometry($this->hf());
-        $octave = log($frequency / 125, 2) + self::PAD_OCTAVES;
+        $octave = log($frequency / 125, 2) + self::PAD_LEFT_OCTAVES;
 
         return round(self::LEFT + $octave / $g['spanOctaves'] * $g['plotWidth'], 2);
     }
