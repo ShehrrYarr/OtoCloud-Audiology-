@@ -113,7 +113,7 @@
 .oto-channel-list {
     display: flex;
     flex-direction: column;
-    min-width: 6.5rem;
+    min-width: 4.75rem;
 }
 
 .oto-channel-heading {
@@ -135,6 +135,18 @@
     text-align: center;
 }
 
+/* Long output lists in two columns, so the audiometer is about half as tall. */
+@media (min-width: 992px) {
+    .oto-channel-grid {
+        display: grid;
+        grid-template-columns: repeat(2, auto);
+        align-content: start;
+        column-gap: 0.15rem;
+    }
+    .oto-channel-grid .oto-channel-heading { grid-column: 1 / -1; }
+    .oto-channel-grid .oto-channel-option { white-space: nowrap; }
+}
+
 .oto-channel-option:hover {
     background: var(--bs-tertiary-bg);
 }
@@ -153,13 +165,13 @@
     background: #141414;
     color: #fff;
     border-radius: 0.6rem;
-    padding: 0.9rem 1.25rem 2.2rem;
-    min-height: 8rem;
+    padding: 0.6rem 1.1rem 1.9rem;
+    min-height: 6.25rem;
     font-family: "Segoe UI", Arial, sans-serif;
 }
 
 .oto-display-db {
-    font-size: 2.6rem;
+    font-size: 2.25rem;
     font-weight: 700;
     line-height: 1;
 }
@@ -179,7 +191,7 @@
 }
 
 .oto-display-freq {
-    font-size: 1.8rem;
+    font-size: 1.6rem;
     font-weight: 600;
 }
 
@@ -218,7 +230,7 @@
     border: 0;
     background: #e6eef0;
     color: #2a6f73;
-    padding: 0.55rem 0.8rem;
+    padding: 0.35rem 0.55rem;
     font-size: 1.1rem;
 }
 
@@ -230,7 +242,7 @@
     background: linear-gradient(180deg, #3d8f94, #2a6f73);
     color: #fff;
     font-size: 0.9rem;
-    min-width: 6rem;
+    min-width: 4.5rem;
 }
 
 .oto-stimuli .oto-stimuli-main.oto-mask-on {
@@ -254,6 +266,29 @@
 
 .oto-chart-hit {
     cursor: crosshair;
+}
+
+/* Full-width charts on big screens would be huge: cap them so one fits the screen height. */
+.oto-aud-chart {
+    max-width: min(100%, 420px, calc((100vh - 9rem) * 460 / 430));
+    margin-inline: auto;
+}
+
+/* Tymps a little smaller than full card width, so both values rows stay in view. */
+.oto-imp-chart {
+    max-width: min(88%, 380px, calc((100vh - 20rem) * 460 / 430));
+    margin-inline: auto;
+}
+
+.oto-toolbar-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+    white-space: nowrap;
+}
+
+.oto-chart-options {
+    min-width: 17rem;
 }
 
 .oto-chart-cursor {

@@ -236,9 +236,9 @@ new class extends Component {
             $wire.editTrace(ear, p, ml);
         },
      }">
-    <div class="card mb-4">
-        <div class="card-body d-flex flex-wrap align-items-center gap-3 py-3">
-            <span class="fw-semibold">Probe tone</span>
+    <div class="card mb-3">
+        <div class="card-body d-flex flex-wrap align-items-center column-gap-3 row-gap-1 py-2 px-3">
+            <span class="fw-semibold fs-13">Probe tone</span>
             <div class="btn-group" role="group" aria-label="Probe tone">
                 @foreach (TympanometryRecord::PROBE_TONES as $tone)
                     <button type="button" wire:key="probe-{{ $tone }}" wire:click="$set('probe', {{ $tone }})"
@@ -252,7 +252,7 @@ new class extends Component {
         </div>
     </div>
 
-    <div class="row g-4">
+    <div class="row g-3">
         @foreach (['right' => ['text-danger', 'ri-arrow-left-s-line'], 'left' => ['text-primary', 'ri-arrow-right-s-line']] as $ear => [$tone])
             @php
                 $record = $this->records->get($ear);
@@ -261,27 +261,26 @@ new class extends Component {
             @endphp
             <div class="col-xl-6" wire:key="imp-{{ $ear }}-{{ $probe }}">
                 <div class="card mb-0 h-100">
-                    <div class="card-body p-3">
-                        <h5 class="text-center {{ $tone }} mb-2">{{ ucfirst($ear) }} · Tymp {{ $probe }} Hz</h5>
+                    <div class="card-body p-2">
+                        <h5 class="text-center fs-6 fw-semibold {{ $tone }} mb-1">{{ ucfirst($ear) }} · Tymp {{ $probe }} Hz</h5>
 
-                        <div @class(['position-relative', 'oto-trace-edit' => $editing]) @if ($editing) x-on:click="editTrace('{{ $ear }}', $event)" @endif>
+                        <div @class(['position-relative oto-imp-chart', 'oto-trace-edit' => $editing]) @if ($editing) x-on:click="editTrace('{{ $ear }}', $event)" @endif>
                             {!! $this->chart($ear) !!}
                         </div>
 
-                        <div class="row g-2 mt-2 oto-tymp-values">
+                        {{-- The four values in one row (2 × 2 on narrow screens). --}}
+                        <div class="row g-2 mt-1 oto-tymp-values">
                             @foreach ([['volume_ml', 'Volume (ml)', '0.01'], ['pressure_dapa', 'Pressure (daPa)', '1'], ['compliance_ml', 'Compliance (ml)', '0.01'], ['gradient_dapa', 'Gradient (daPa)', '1']] as [$field, $label, $step])
-                                <div class="col-sm-6" wire:key="tv-{{ $ear }}-{{ $field }}">
-                                    <div class="input-group input-group-sm has-validation">
-                                        <label for="tv-{{ $ear }}-{{ $field }}" class="input-group-text flex-grow-1 justify-content-end fw-semibold bg-body-tertiary mb-0">{{ $label }}</label>
-                                        <input type="number" id="tv-{{ $ear }}-{{ $field }}" step="{{ $step }}" wire:model.blur="values.{{ $ear }}.{{ $field }}"
-                                               class="form-control text-end fw-semibold {{ $tone }} @error("values.{$ear}.{$field}") is-invalid @enderror" style="max-width: 6rem">
-                                        @error("values.{$ear}.{$field}") <div class="invalid-feedback">{{ $message }}</div> @enderror
-                                    </div>
+                                <div class="col-6 col-sm-3" wire:key="tv-{{ $ear }}-{{ $field }}">
+                                    <label for="tv-{{ $ear }}-{{ $field }}" class="form-label fs-12 fw-semibold text-muted text-nowrap mb-0">{{ $label }}</label>
+                                    <input type="number" id="tv-{{ $ear }}-{{ $field }}" step="{{ $step }}" wire:model.blur="values.{{ $ear }}.{{ $field }}"
+                                           class="form-control form-control-sm text-end fw-semibold {{ $tone }} @error("values.{$ear}.{$field}") is-invalid @enderror">
+                                    @error("values.{$ear}.{$field}") <div class="invalid-feedback">{{ $message }}</div> @enderror
                                 </div>
                             @endforeach
                         </div>
 
-                        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
                             @if ($suggested)
                                 <span class="badge bg-info-subtle text-info" title="{{ Jerger::TYPES[$suggested] }}">Suggested: Type {{ $suggested }}</span>
                             @endif
@@ -312,8 +311,8 @@ new class extends Component {
     </div>
 
     {{-- Acoustic reflexes --}}
-    <div class="card mt-4 mb-0">
-        <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="card mt-3 mb-0">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
             <h6 class="card-title mb-0">Acoustic reflex thresholds (dB HL)</h6>
             <span class="fs-12 text-muted">Type a level, or <code>NR</code> when absent. Clear a cell to delete it.</span>
         </div>

@@ -172,23 +172,33 @@ new #[Layout('layouts.app')] class extends Component {
 
 @php($patient = $this->patient)
 <div class="oto-suite">
-    <x-page-header :title="'Diagnostic Suite — '.$patient->full_name"
-                   :breadcrumbs="['Clients' => route('lab.clients', ['client' => $patient->id]), $patient->person_id => route('lab.clients', ['client' => $patient->id]), match ($test) { 'aud' => 'Audiometry', 'imp' => 'Tympanometry', default => \App\Diagnostics\Catalog::GROUPS[$test]['label'] }]">
-        <span class="text-muted fs-13">{{ $patient->gender->label() }} · {{ $patient->birth_date->format('d/m/Y') }} · age {{ $patient->age() }}</span>
-        @if ($sessionId)
-            <a href="{{ route('lab.reports', ['session' => $sessionId]) }}" wire:navigate class="btn btn-sm btn-primary"><i class="ri-printer-line me-1"></i>Print</a>
-        @endif
-    </x-page-header>
+    {{-- One slim line: who, where, and Print (more room for the test below). --}}
+    <div class="oto-suite-head d-flex flex-wrap align-items-center column-gap-3 row-gap-1 mb-3">
+        <h4 class="mb-0 fw-semibold fs-5">Diagnostic Suite — {{ $patient->full_name }}</h4>
+        <nav aria-label="Breadcrumb">
+            <ol class="breadcrumb breadcrumb-arrow mb-0 fs-13">
+                <li class="breadcrumb-item"><a href="{{ route('lab.clients', ['client' => $patient->id]) }}" wire:navigate>Clients</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('lab.clients', ['client' => $patient->id]) }}" wire:navigate>{{ $patient->person_id }}</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ match ($test) { 'aud' => 'Audiometry', 'imp' => 'Tympanometry', default => \App\Diagnostics\Catalog::GROUPS[$test]['label'] } }}</li>
+            </ol>
+        </nav>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <span class="text-muted fs-13">{{ $patient->gender->label() }} · {{ $patient->birth_date->format('d/m/Y') }} · age {{ $patient->age() }}</span>
+            @if ($sessionId)
+                <a href="{{ route('lab.reports', ['session' => $sessionId]) }}" wire:navigate class="btn btn-sm btn-primary py-1"><i class="ri-printer-line me-1"></i>Print</a>
+            @endif
+        </div>
+    </div>
 
-    <div class="row g-4">
+    <div class="row g-3">
         {{-- Left panel: Protocols and sessions --}}
         <div class="col-xxl-2 col-xl-3">
-            <div class="card oto-suite-panel mb-4">
-                <div class="card-header py-3 d-flex align-items-center gap-2"><h6 class="mb-0 fw-semibold me-auto">Protocols and sessions</h6><span class="oto-save-status" data-save-status wire:ignore data-save-ignore="switchSession,newSession,deleteSession"></span></div>
-                <div class="card-body">
+            <div class="card oto-suite-panel mb-3">
+                <div class="card-header py-2 px-3 d-flex align-items-center gap-2"><h6 class="mb-0 fw-semibold me-auto">Protocols and sessions</h6><span class="oto-save-status" data-save-status wire:ignore data-save-ignore="switchSession,newSession,deleteSession"></span></div>
+                <div class="card-body p-3">
                     @if ($sessionId)
                         <label class="form-label fs-12 text-muted mb-1" for="protocol_name">Protocol</label>
-                        <select id="protocol_name" wire:model.live="protocol_name" class="form-select form-select-sm mb-3">
+                        <select id="protocol_name" wire:model.live="protocol_name" class="form-select form-select-sm mb-2">
                             @foreach ($this::PROTOCOLS as $protocol)
                                 <option value="{{ $protocol }}" wire:key="proto-{{ $loop->index }}">{{ $protocol }}</option>
                             @endforeach
@@ -196,7 +206,7 @@ new #[Layout('layouts.app')] class extends Component {
                     @endif
 
                     <label class="form-label fs-12 text-muted mb-1" for="session-select">Session</label>
-                    <div class="d-flex gap-2 mb-3">
+                    <div class="d-flex gap-2 mb-2">
                         <select id="session-select" class="form-select form-select-sm" x-on:change="$wire.switchSession(Number($event.target.value))" @disabled($this->sessions->isEmpty())>
                             @forelse ($this->sessions as $s)
                                 <option value="{{ $s->id }}" @selected($s->id === $sessionId) wire:key="sess-{{ $s->id }}">
@@ -213,9 +223,9 @@ new #[Layout('layouts.app')] class extends Component {
 
                     @if ($sessionId)
                         <label class="form-label fs-12 text-muted mb-1" for="session-datetime">Date &amp; time</label>
-                        <x-date-picker model="session_datetime" id="session-datetime" :timepicker="true" class="mb-3" wire:key="sess-dp-{{ $sessionId }}" />
+                        <x-date-picker model="session_datetime" id="session-datetime" :timepicker="true" class="mb-2" wire:key="sess-dp-{{ $sessionId }}" />
 
-                        <div class="row g-2 mb-3">
+                        <div class="row g-2 mb-2">
                             <div class="col-6">
                                 <label class="form-label fs-12 text-muted mb-1" for="examiner_name">Examiner</label>
                                 <input id="examiner_name" type="text" wire:model.blur="examiner_name" class="form-control form-control-sm" maxlength="100">
@@ -235,19 +245,19 @@ new #[Layout('layouts.app')] class extends Component {
                                 <span><i class="ri-chat-3-line me-1"></i>Comments &amp; findings</span>
                                 <i class="ri-arrow-down-s-line" :class="open && 'rotate-180'"></i>
                             </button>
-                            <div x-show="open" x-collapse class="pt-3">
+                            <div x-show="open" x-collapse class="pt-2">
                                 <label class="form-label fs-12 text-muted mb-1" for="comments">Comments</label>
                                 <textarea id="comments" rows="2" wire:model.blur="comments" class="form-control form-control-sm mb-2"></textarea>
                                 <label class="form-label fs-12 text-muted mb-1" for="diagnosis">Diagnosis / impression</label>
-                                <textarea id="diagnosis" rows="3" wire:model.blur="diagnosis" class="form-control form-control-sm mb-2"></textarea>
+                                <textarea id="diagnosis" rows="2" wire:model.blur="diagnosis" class="form-control form-control-sm mb-2"></textarea>
                                 <label class="form-label fs-12 text-muted mb-1" for="recommendations">Recommendations</label>
-                                <textarea id="recommendations" rows="3" wire:model.blur="recommendations" class="form-control form-control-sm"></textarea>
+                                <textarea id="recommendations" rows="2" wire:model.blur="recommendations" class="form-control form-control-sm"></textarea>
                             </div>
                         </div>
 
                         @error('session_datetime') <div class="text-danger fs-12 mt-2" role="alert">{{ $message }}</div> @enderror
 
-                        <div class="d-flex justify-content-between align-items-center mt-4">
+                        <div class="d-flex justify-content-between align-items-center mt-2">
                             <span class="fs-12 text-success" x-data="{ shown: false }" x-on:session-saved.window="shown = true; clearTimeout($el._t); $el._t = setTimeout(() => shown = false, 1500)" x-show="shown" x-transition>
                                 <i class="ri-check-line"></i> Saved
                             </span>

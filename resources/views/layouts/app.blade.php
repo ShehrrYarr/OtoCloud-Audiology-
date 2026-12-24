@@ -18,8 +18,8 @@
             @include('layouts.partials.impersonation-banner')
 
             @if (auth()->user()->lab?->is_demo)
-                <div class="alert alert-warning oto-demo-banner d-flex align-items-center gap-2 py-2 mb-4" role="status">
-                    <i class="ri-flask-line fs-5"></i>
+                <div class="alert alert-warning oto-demo-banner d-flex align-items-center gap-2 py-1 px-3 mb-3 fs-13" role="status">
+                    <i class="ri-flask-line"></i>
                     <span>You're exploring the shared <strong>demo lab</strong>. Anyone can edit it, and it resets every night.</span>
                 </div>
             @endif
