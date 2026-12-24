@@ -11,7 +11,7 @@
  *   ← / →        previous / next frequency (full octaves; half-octaves
  *                such as 750 Hz are reached by clicking the chart)
  *   Enter/Space  store threshold        N           store as no response
- *   Delete       remove point here      M           masking on/off
+ *   Delete       remove point here (masked or not)   M   masking on/off
  */
 
 // Channel 1 outputs → what gets stored. The server re-checks each combination (suite/audiometry guardCombination).
@@ -175,9 +175,10 @@ export default function audiometer({ geometry, hfGeometry, curve, hf }) {
             }
         },
 
+        /** Del: remove the point drawn at the cursor, masked or not (the server picks masked first). */
         async remove() {
             const p = this.payload();
-            await this.$wire.deletePoint(p.ear, p.conduction, p.curve_type, p.masked, p.frequency_hz);
+            await this.$wire.deletePointAt(p.ear, p.conduction, p.frequency_hz);
         },
 
         // ---- Chart interaction -------------------------------------------------

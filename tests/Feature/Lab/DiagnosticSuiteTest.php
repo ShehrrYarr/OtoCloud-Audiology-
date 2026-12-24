@@ -84,6 +84,35 @@ it('steps by octave but still stores half-octaves clicked on the chart', functio
     expect(AudiogramPoint::pluck('frequency_hz')->sort()->values()->all())->toBe([750, 1500, 3000, 6000]);
 });
 
+it('deletes the point at the cursor with Del whether masking is on or off, masked first', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+    $aud->call('storePoint', airPoint(['frequency_hz' => 2000, 'masked' => true, 'masking_level_db' => 50, 'db_hl' => 55]));
+
+    // A masked point is deleted even though Del carries no masking state.
+    $aud->call('deletePointAt', 'right', 'air', 2000)->assertNotDispatched('toast');
+    expect(AudiogramPoint::count())->toBe(0);
+
+    // Old sessions can hold both: the masked one goes first, then the unmasked one.
+    $base = ['audiology_session_id' => $session->id, 'lab_id' => $this->lab->id];
+    AudiogramPoint::create([...airPoint(['db_hl' => 30]), ...$base]);
+    AudiogramPoint::create([...airPoint(['db_hl' => 45, 'masked' => true, 'masking_level_db' => 50]), ...$base]);
+    AudiogramPoint::create([...airPoint(['conduction' => 'bone', 'transducer' => 'bone', 'db_hl' => 20]), ...$base]);
+    AudiogramPoint::create([...airPoint(['curve_type' => 'MCL', 'db_hl' => 60]), ...$base]);
+
+    $aud->call('deletePointAt', 'right', 'air', 1000);
+    expect(AudiogramPoint::where('conduction', 'air')->where('curve_type', 'HL')->pluck('db_hl')->all())->toBe([30]);
+    $aud->call('deletePointAt', 'right', 'air', 1000);
+    expect(AudiogramPoint::where('conduction', 'air')->where('curve_type', 'HL')->count())->toBe(0)
+        ->and(AudiogramPoint::count())->toBe(2); // bone and MCL untouched
+
+    $aud->call('deletePointAt', 'right', 'air', 1000)
+        ->assertDispatched('toast', message: 'No point at Right AC 1 kHz.');
+    $aud->call('deletePointAt', 'ff1', 'free_field', 1500)
+        ->assertDispatched('toast', message: 'No point at FF1 1.5 kHz.');
+    $aud->call('deletePointAt', 'middle', 'air', 1000)->assertStatus(400);
+});
+
 it('replaces the unmasked threshold when a masked one is stored, and records the masking level', function (array $spot) {
     $session = newSession($this->patient);
     $aud = Volt::test('suite.audiometry', ['session' => $session]);

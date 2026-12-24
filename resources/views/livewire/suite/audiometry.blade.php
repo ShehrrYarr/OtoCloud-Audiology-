@@ -265,6 +265,43 @@ new class extends Component {
         unset($this->points);
     }
 
+    /**
+     * Del key: remove the point drawn at the cursor, whatever the masking
+     * switch says. Where an old session has both, the masked one (drawn on
+     * top) goes first and the next Del removes the unmasked one.
+     */
+    public function deletePointAt(string $ear, string $conduction, int $frequency): void
+    {
+        abort_unless(in_array($ear, ['right', 'left', 'ff1', 'ff2'], true), 400);
+        abort_unless(in_array($conduction, ['air', 'bone', 'free_field'], true), 400);
+
+        $point = $this->session->audiogramPoints()
+            ->where(compact('ear', 'conduction'))
+            ->where('curve_type', $this->curve)
+            ->where('frequency_hz', $frequency)
+            ->orderByDesc('masked')
+            ->first();
+
+        if (! $point) {
+            $this->dispatch('toast', type: 'secondary', message: 'No point at '.self::spotLabel($ear, $conduction, $this->curve, $frequency).'.');
+
+            return;
+        }
+
+        $point->delete();
+        unset($this->points);
+    }
+
+    /** "Right AC 2 kHz", "Left BC (MCL) 750 Hz", "FF1 1.5 kHz". */
+    private static function spotLabel(string $ear, string $conduction, string $curve, int $frequency): string
+    {
+        $where = match ($ear) { 'ff1' => 'FF1', 'ff2' => 'FF2', default => ucfirst($ear).' '.($conduction === 'bone' ? 'BC' : 'AC') };
+        $type = match ($curve) { 'HL' => '', 'tinnitus' => ' (tinnitus)', default => " ({$curve})" };
+        $hz = $frequency < 1000 ? "{$frequency} Hz" : rtrim(rtrim(number_format($frequency / 1000, 1, '.', ''), '0'), '.').' kHz';
+
+        return $where.$type.' '.$hz;
+    }
+
     /** Quick-entry table: "35", "120 NR", "nr 110" or empty (= delete). */
     public function setCell(string $row, int $frequency, string $value): void
     {
