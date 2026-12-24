@@ -248,14 +248,52 @@ it('saves counseling overlays and chart options on the session', function () {
         ->offset_bone->toBeTrue();
 });
 
-it('renders both audiograms with PTA and WHO grade', function () {
+it('grades the PTA with BSA by default and says when 0.25 kHz is missing', function () {
     $session = newSession($this->patient);
-    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+    $aud = Volt::test('suite.audiometry', ['session' => $session])->assertSet('scale', 'bsa');
     foreach ([500 => 30, 1000 => 35, 2000 => 40, 4000 => 45] as $f => $db) {
         $aud->call('storePoint', airPoint(['frequency_hz' => $f, 'db_hl' => $db]));
     }
 
-    $aud->assertSee('37.5 dB HL')->assertSee('Moderate (WHO)')->assertSee('Right/FF1')->assertSee('Left/FF2');
+    $aud->assertSee('BSA PTA needs air thresholds at 0.25 kHz')->assertSee('Right/FF1')->assertSee('Left/FF2');
+
+    $aud->call('storePoint', airPoint(['frequency_hz' => 250, 'db_hl' => 25]))
+        ->assertSee('35 dB HL')->assertSee('Mild (BSA)');
+});
+
+it('switches to WHO or ASHA and remembers the choice for this user only', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+    foreach ([250 => 25, 500 => 30, 1000 => 35, 2000 => 40, 4000 => 45] as $f => $db) {
+        $aud->call('storePoint', airPoint(['frequency_hz' => $f, 'db_hl' => $db]));
+    }
+
+    $aud->set('scale', 'who')->assertSee('37.5 dB HL')->assertSee('Moderate (WHO)');
+    $aud->set('scale', 'asha')->assertSee('35 dB HL')->assertSee('Mild (ASHA)');
+
+    expect(auth()->user()->fresh()->hearing_scale)->toBe('asha')
+        ->and($this->lab->fresh()->setting('audiogram.hearing_scale'))->toBeNull();
+
+    Volt::test('suite.audiometry', ['session' => $session])->assertSet('scale', 'asha');
+});
+
+it('starts from the lab default scale until the user picks one', function () {
+    $this->lab->update(['settings_json' => ['audiogram' => ['hearing_scale' => 'who']]]);
+    auth()->user()->setRelation('lab', $this->lab->fresh());
+
+    Volt::test('suite.audiometry', ['session' => newSession($this->patient)])->assertSet('scale', 'who');
+});
+
+it('draws the severity bands of the chosen scale', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session])->call('toggleOverlay', 'severity');
+
+    $aud->set('scale', 'asha')->assertSee('Slight')->assertSee('Mod. severe');
+    $aud->set('scale', 'bsa')->assertDontSee('Slight')->assertDontSee('Mod. severe')->assertSee('Profound');
+});
+
+it('rejects an unknown scale', function () {
+    Volt::test('suite.audiometry', ['session' => newSession($this->patient)])->set('scale', 'nhs')->assertStatus(400);
 });
 
 it('saves tympanometry values per probe tone and suggests the Jerger type', function () {

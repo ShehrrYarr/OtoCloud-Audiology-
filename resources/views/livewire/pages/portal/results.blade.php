@@ -1,6 +1,7 @@
 <?php
 
 use App\Audiology\HearingLossGrade;
+use App\Enums\HearingScale;
 use App\Audiology\Jerger;
 use App\Charts\AudiogramChart;
 use App\Charts\TympanogramChart;
@@ -54,8 +55,8 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
         return PortalAccess::sessions()->with('audiogramPoints')->get()->reverse()->map(fn ($s) => [
             'id' => $s->id,
             'date' => $s->session_datetime->format('d M Y'),
-            'right' => HearingLossGrade::forEar($s->audiogramPoints, Ear::Right),
-            'left' => HearingLossGrade::forEar($s->audiogramPoints, Ear::Left),
+            'right' => HearingLossGrade::forEar($s->audiogramPoints, Ear::Right, HearingScale::forLab(auth()->user()->lab)),
+            'left' => HearingLossGrade::forEar($s->audiogramPoints, Ear::Left, HearingScale::forLab(auth()->user()->lab)),
         ])->filter(fn ($row) => $row['right']['pta'] !== null || $row['left']['pta'] !== null)->values()->all();
     }
 }; ?>
@@ -65,6 +66,7 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
     $points = $s?->audiogramPoints ?? collect();
     $hf = $points->contains(fn ($p) => $p->frequency_hz > 8000);
     $tymps = ($s?->tympanometryRecords ?? collect())->where('probe_hz', 226)->keyBy('ear');
+    $scale = HearingScale::forLab(auth()->user()->lab);
 @endphp
 
 <div>
@@ -133,16 +135,16 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                             </div>
                             <div class="row g-4 mb-2">
                                 @foreach (['right' => ['Right ear', 'text-danger'], 'left' => ['Left ear', 'text-primary']] as $ear => [$label, $cls])
-                                    @php($pta = HearingLossGrade::forEar($points, $ear === 'right' ? Ear::Right : Ear::Left))
+                                    @php($pta = HearingLossGrade::forEar($points, $ear === 'right' ? Ear::Right : Ear::Left, $scale))
                                     <div class="col-lg-6" wire:key="aud-{{ $ear }}-{{ implode('-', $overlays) }}">
                                         <h6 class="text-center fw-semibold {{ $cls }} mb-2">{{ $label }}</h6>
                                         <div class="oto-portal-chart">
-                                            {!! (new AudiogramChart($ear, $points, ['hf' => $hf, 'overlays' => $overlays, 'id' => 'p'.$ear.$s->id]))->render() !!}
+                                            {!! (new AudiogramChart($ear, $points, ['hf' => $hf, 'overlays' => $overlays, 'scale' => $scale, 'id' => 'p'.$ear.$s->id]))->render() !!}
                                         </div>
                                         <div class="text-center mt-2">
                                             @if ($pta['pta'] !== null)
                                                 <span class="fw-semibold">{{ $pta['pta'] }} dB HL</span>
-                                                <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }} ms-1">{{ $pta['grade'] }}</span>
+                                                <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }} ms-1">{{ $pta['grade'] }} ({{ $pta['scale'] }})</span>
                                                 <div class="fs-13 text-muted mt-1">{{ PortalAccess::gradeHelp($pta['grade']) }}</div>
                                             @endif
                                         </div>
@@ -153,7 +155,7 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                             <details class="mt-3 fs-13 text-muted">
                                 <summary class="text-body">How to read an audiogram</summary>
                                 <p class="mt-2 mb-1">Each mark is the quietest sound you could hear at that pitch. Pitch goes from low (left) to high (right); loudness goes from quiet (top) to loud (bottom).</p>
-                                <p class="mb-0">Marks near the top mean better hearing. The average uses 0.5, 1, 2 and 4 kHz and is graded with the WHO 2021 scale.</p>
+                                <p class="mb-0">Marks near the top mean better hearing. The average uses {{ $scale->rangeLabel(true) }} and is graded with the {{ $scale->fullName() }} scale.</p>
                             </details>
                         @else
                             <p class="text-muted mb-0">No audiogram was recorded in this test.</p>

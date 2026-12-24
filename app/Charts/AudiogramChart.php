@@ -5,6 +5,7 @@ namespace App\Charts;
 use App\Enums\Conduction;
 use App\Enums\CurveType;
 use App\Enums\Ear;
+use App\Enums\HearingScale;
 use App\Models\AudiogramPoint;
 use Illuminate\Support\Collection;
 
@@ -52,7 +53,7 @@ class AudiogramChart
     /**
      * @param  'right'|'left'  $side
      * @param  Collection<int, AudiogramPoint>  $points  all points of the session (filtered here)
-     * @param  array{title?: string, hf?: bool, overlays?: list<string>, hide_unmasked?: bool, offset_bone?: bool, id?: string, tinted?: bool}  $options
+     * @param  array{title?: string, hf?: bool, overlays?: list<string>, hide_unmasked?: bool, offset_bone?: bool, id?: string, tinted?: bool, scale?: HearingScale}  $options
      */
     public function __construct(
         private string $side,
@@ -381,20 +382,29 @@ class AudiogramChart
         return $base;
     }
 
+    /** Band fill per grade, so a grade looks the same whichever scale draws it. */
+    private const SEVERITY_FILLS = [
+        'Normal' => '#e8f5e9', 'Slight' => '#f1f8e9', 'Mild' => '#fffde7', 'Moderate' => '#fff3e0',
+        'Mod. severe' => '#fce4ec', 'Severe' => '#ffebee', 'Profound' => '#f3e5f5', 'Complete' => '#ede7f6',
+    ];
+
     private function severityOverlay(): string
     {
-        $bands = [[-10, 20, 'Normal'], [20, 35, 'Mild'], [35, 50, 'Moderate'], [50, 65, 'Mod. severe'], [65, 80, 'Severe'], [80, 95, 'Profound'], [95, 120, 'Complete']];
-        $fills = ['#e8f5e9', '#fffde7', '#fff3e0', '#fce4ec', '#ffebee', '#f3e5f5', '#ede7f6'];
+        $scale = $this->options['scale'] ?? HearingScale::DEFAULT;
         $out = [];
         $left = self::LEFT;
         $width = self::W - self::LEFT - self::RIGHT;
 
-        foreach ($bands as $i => [$from, $to, $label]) {
+        foreach ($scale->bands(self::MIN_DB, self::MAX_DB) as [$from, $to, $label]) {
             $y = $this->y($from);
             $h = $this->y($to) - $y;
-            $out[] = "<rect x=\"{$left}\" y=\"{$y}\" width=\"{$width}\" height=\"{$h}\" fill=\"{$fills[$i]}\" opacity=\"0.85\"/>";
+            $fill = self::SEVERITY_FILLS[$label] ?? '#f5f5f5';
+            $out[] = "<rect x=\"{$left}\" y=\"{$y}\" width=\"{$width}\" height=\"{$h}\" fill=\"{$fill}\" opacity=\"0.85\"/>";
+            // Thin bands (ASHA "Slight" is 10 dB) still fit a 10px label.
             $out[] = '<text x="'.($this->plotRight() - 6).'" y="'.($y + $h / 2 + 4).'" text-anchor="end" font-size="10" fill="#777" font-style="italic">'.$label.'</text>';
         }
+        // Scale name in the empty half-octave strip left of 125 Hz, clear of the "dB HL" label below.
+        $out[] = '<text x="'.($left + 3).'" y="'.($this->y(self::MIN_DB) + 11).'" font-size="9" fill="#888">'.$scale->label().'</text>';
 
         return '<g class="oto-overlay-severity">'.implode('', $out).'</g>';
     }

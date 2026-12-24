@@ -137,7 +137,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                             </button>
                             <div class="oto-l-float oto-l-float-1" aria-hidden="true">
                                 <span class="oto-l-float-icon bg-info-subtle text-info"><x-brand-mark :size="18" /></span>
-                                <span><strong>33.8 dB HL</strong><small>Average · Mild (WHO)</small></span>
+                                <span><strong>33.8 dB HL</strong><small>Average · Mild (BSA)</small></span>
                             </div>
                             <div class="oto-l-float oto-l-float-2" aria-hidden="true">
                                 <span class="oto-l-float-icon bg-success-subtle text-success"><i class="ri-pulse-line"></i></span>
@@ -219,7 +219,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                 <div class="row g-4">
                     @foreach ([
                         ['ri-keyboard-box-line', 'Keyboard-fast entry', 'Arrow keys set the level and frequency, Enter stores the point. Quick-entry tables accept values like "120 NR".'],
-                        ['ri-bar-chart-grouped-line', 'Results that calculate themselves', 'Average hearing level with WHO grades, Jerger types, SISI scores, QuickSIN SNR loss, OAE SNR and more.'],
+                        ['ri-bar-chart-grouped-line', 'Results that calculate themselves', 'Average hearing level graded on the BSA, WHO or ASHA scale, Jerger types, SISI scores, QuickSIN SNR loss, OAE SNR and more.'],
                         ['ri-layout-masonry-line', 'Your reports, your layout', 'A drag-and-drop designer for A4 reports, with built-in templates to start from and a default per lab.'],
                         ['ri-user-heart-line', 'A portal for patients', 'Patients sign in with email, mobile or CNIC to see their signed-off results and download their reports.'],
                         ['ri-lock-2-line', 'Each lab on its own', 'Every query is limited to the signed-in lab. A lab has one administrator account, and every sign-in and change is logged.'],

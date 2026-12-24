@@ -46,7 +46,7 @@ it('shows a save status in every autosaving Diagnostic Suite panel', function (s
         $response->assertSee('data-save-status wire:ignore data-save-ignore="'.$ignore.'"', false);
     }
 })->with([
-    'audiometry' => ['aud', ['switchSession,newSession,deleteSession', 'curve,showTable']],
+    'audiometry' => ['aud', ['switchSession,newSession,deleteSession', 'curve,showTable,scale']],
     'tympanometry' => ['imp', ['switchSession,newSession,deleteSession', 'probe,toggleTraceEdit,editingTrace']],
     'extended tests' => ['speech', ['switchSession,newSession,deleteSession', 'addRow']],
 ]);

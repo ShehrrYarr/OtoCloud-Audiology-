@@ -30,6 +30,15 @@ it('updates clinic details and report defaults', function () {
         ->and($lab->code)->toBe('HLC');
 });
 
+it('defaults to the BSA scale and saves another lab-wide', function () {
+    $page = Volt::test('pages.lab.settings')->assertSet('hearing_scale', 'bsa')->assertSee('British Society of Audiology (2018)');
+
+    $page->set('hearing_scale', 'asha')->call('save')->assertHasNoErrors();
+    expect($this->lab->fresh()->setting('audiogram.hearing_scale'))->toBe('asha');
+
+    $page->set('hearing_scale', 'nhs')->call('save')->assertHasErrors('hearing_scale');
+});
+
 it('rejects an unknown default template', function () {
     Volt::test('pages.lab.settings')->set('default_template', '999')->call('save')->assertHasErrors('default_template');
 });

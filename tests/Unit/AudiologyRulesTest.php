@@ -3,13 +3,54 @@
 use App\Audiology\HearingLossGrade;
 use App\Audiology\Jerger;
 use App\Audiology\TympCurve;
+use App\Enums\Conduction;
+use App\Enums\CurveType;
+use App\Enums\Ear;
+use App\Enums\HearingScale;
+use App\Models\AudiogramPoint;
 
 it('grades a pure-tone average with the WHO 2021 bands', function (float $pta, string $grade) {
-    expect(HearingLossGrade::grade($pta)[0])->toBe($grade);
+    expect(HearingLossGrade::grade($pta, HearingScale::Who)[0])->toBe($grade);
 })->with([
     [5, 'Normal hearing'], [19.9, 'Normal hearing'], [20, 'Mild'], [34.9, 'Mild'], [35, 'Moderate'],
     [50, 'Moderately severe'], [65, 'Severe'], [80, 'Profound'], [95, 'Complete or total'],
 ]);
+
+it('grades a pure-tone average with the BSA 2018 bands', function (float $pta, string $grade) {
+    expect(HearingLossGrade::grade($pta, HearingScale::Bsa)[0])->toBe($grade);
+})->with([
+    [-5, 'Normal hearing'], [20, 'Normal hearing'], [20.2, 'Mild'], [40, 'Mild'], [41, 'Moderate'],
+    [70, 'Moderate'], [70.5, 'Severe'], [95, 'Severe'], [96, 'Profound'], [120, 'Profound'],
+]);
+
+it('grades a pure-tone average with the ASHA bands', function (float $pta, string $grade) {
+    expect(HearingLossGrade::grade($pta, HearingScale::Asha)[0])->toBe($grade);
+})->with([
+    [15, 'Normal hearing'], [16, 'Slight'], [25, 'Slight'], [26, 'Mild'], [40, 'Mild'], [41, 'Moderate'],
+    [55, 'Moderate'], [56, 'Moderately severe'], [70, 'Moderately severe'], [71, 'Severe'], [90, 'Severe'], [91, 'Profound'],
+]);
+
+it('averages each scale\'s own frequencies', function () {
+    $points = collect([250 => 10, 500 => 20, 1000 => 30, 2000 => 40, 4000 => 60])->map(fn ($db, $f) => new AudiogramPoint([
+        'ear' => Ear::Right, 'conduction' => Conduction::Air, 'curve_type' => CurveType::HL, 'masked' => false, 'frequency_hz' => $f, 'db_hl' => $db,
+    ]))->values();
+
+    expect(HearingLossGrade::forEar($points, Ear::Right, HearingScale::Bsa))->pta->toBe(32.0)->grade->toBe('Mild')->scale->toBe('BSA')->range->toBe('0.25–4k')
+        ->and(HearingLossGrade::forEar($points, Ear::Right, HearingScale::Who))->pta->toBe(37.5)->grade->toBe('Moderate')->range->toBe('0.5–4k')
+        ->and(HearingLossGrade::forEar($points, Ear::Right, HearingScale::Asha))->pta->toBe(30.0)->grade->toBe('Mild')->range->toBe('0.5–2k');
+
+    $without250 = $points->reject(fn ($p) => $p->frequency_hz === 250);
+    expect(HearingLossGrade::forEar($without250, Ear::Right, HearingScale::Bsa))->pta->toBeNull()->missing->toBe([250])
+        ->and(HearingLossGrade::describeMissing([250, 500]))->toBe('0.25, 0.5 kHz');
+});
+
+it('splits the chart into bands that cover -10 to 120 dB HL for every scale', function (HearingScale $scale) {
+    $bands = $scale->bands();
+    expect($bands[0][0])->toBe(-10)->and(end($bands)[1])->toBe(120);
+    foreach (array_slice($bands, 1) as $i => $band) {
+        expect($band[0])->toBe($bands[$i][1]);
+    }
+})->with(HearingScale::cases());
 
 it('suggests a Jerger type from 226 Hz values', function (?int $pressure, ?float $compliance, ?string $type) {
     expect(Jerger::classify($pressure, $compliance))->toBe($type);

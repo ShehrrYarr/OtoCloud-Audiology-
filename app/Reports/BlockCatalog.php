@@ -29,6 +29,9 @@ final class BlockCatalog
 
     private const EAR = ['type' => 'select', 'label' => 'Ear', 'options' => ['right' => 'Right', 'left' => 'Left']];
 
+    /** Hearing-loss scale for PTA grades and severity bands; 'lab' follows Lab settings. */
+    private const SCALE = ['type' => 'select', 'label' => 'Hearing-loss scale', 'options' => ['lab' => 'Lab default', 'bsa' => 'BSA', 'who' => 'WHO', 'asha' => 'ASHA'], 'default' => 'lab'];
+
     private const PROBE = ['type' => 'select', 'label' => 'Probe tone', 'options' => ['226' => '226 Hz', '678' => '678 Hz', '1000' => '1000 Hz'], 'default' => '226'];
 
     /** @return array<string, array{label: string, group: string, icon: string, w: float, h: float, options: array<string, array>}> */
@@ -169,6 +172,7 @@ final class BlockCatalog
                 'offset_bone' => ['type' => 'bool', 'label' => 'Offset bone symbols', 'default' => false],
                 'tinted' => ['type' => 'bool', 'label' => 'Tinted background', 'default' => true],
                 'show_pta' => ['type' => 'bool', 'label' => 'PTA & grade under chart', 'default' => false],
+                'scale' => self::SCALE,
             ]],
             'legend' => ['label' => 'Symbol legend', 'group' => 'aud', 'icon' => 'ri-shapes-line', 'w' => 190, 'h' => 22, 'options' => [
                 'rows' => ['type' => 'checks', 'label' => 'Rows', 'options' => ['HL' => 'HL', 'MCL' => 'MCL', 'UCL' => 'UCL'], 'default' => ['HL', 'UCL']],
@@ -178,7 +182,10 @@ final class BlockCatalog
                 'curve' => ['type' => 'select', 'label' => 'Curve', 'options' => ['HL' => 'HL', 'MCL' => 'MCL', 'UCL' => 'UCL', 'tinnitus' => 'Tinnitus'], 'default' => 'HL'],
                 ...$text(7.5),
             ]],
-            'pta' => ['label' => 'PTA & degree', 'group' => 'aud', 'icon' => 'ri-percent-line', 'w' => 190, 'h' => 8, 'options' => [...$text(9)]],
+            'pta' => ['label' => 'PTA & degree', 'group' => 'aud', 'icon' => 'ri-percent-line', 'w' => 190, 'h' => 8, 'options' => [
+                'scale' => self::SCALE,
+                ...$text(9),
+            ]],
             'aud_examiner' => ['label' => 'AUD examiner', 'group' => 'aud', 'icon' => 'ri-user-star-line', 'w' => 90, 'h' => 7, 'options' => [
                 'label' => ['type' => 'text', 'label' => 'Label', 'default' => 'Examiner'],
                 ...$text(9),

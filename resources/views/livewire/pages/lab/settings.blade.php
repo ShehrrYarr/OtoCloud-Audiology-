@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\HearingScale;
 use App\Models\Lab;
 use App\Reports\TemplateRepository;
 use App\Services\AuditLogger;
 use App\Support\ClientOptions;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -32,6 +34,8 @@ new #[Layout('layouts.app')] class extends Component {
 
     public string $categories = '';
 
+    public string $hearing_scale = 'bsa';
+
     public $logo;
 
     public $signature;
@@ -51,6 +55,7 @@ new #[Layout('layouts.app')] class extends Component {
             'signatory_title' => (string) $lab->setting('reports.signatory_title'),
             'default_template' => $templates->defaultKey($lab),
             'categories' => implode("\n", ClientOptions::categories($lab)),
+            'hearing_scale' => HearingScale::forLab($lab)->value,
         ]);
     }
 
@@ -83,7 +88,8 @@ new #[Layout('layouts.app')] class extends Component {
             'signatory_title' => ['nullable', 'string', 'max:80'],
             'default_template' => ['required', 'string'],
             'categories' => ['nullable', 'string', 'max:2000'],
-        ], [], ['default_template' => 'default template']);
+            'hearing_scale' => ['required', Rule::enum(HearingScale::class)],
+        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale']);
 
         if (! $this->templates->firstWhere('key', $data['default_template'])) {
             $this->addError('default_template', 'Choose one of your templates.');
@@ -100,6 +106,7 @@ new #[Layout('layouts.app')] class extends Component {
         data_set($settings, 'reports.signatory_title', $data['signatory_title'] ?: null);
         data_set($settings, 'reports.default_template', $data['default_template']);
         $settings['client_categories'] = $categories;
+        data_set($settings, 'audiogram.hearing_scale', $data['hearing_scale']);
 
         $lab->update([
             'name' => $data['name'],
@@ -244,6 +251,21 @@ new #[Layout('layouts.app')] class extends Component {
                                 @endforeach
                             </select>
                             @error('default_template') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+                    <h6 class="fw-semibold mb-1">Audiogram</h6>
+                    <p class="text-muted fs-13">Scale used to grade the pure-tone average and draw the "Severity areas" overlay on reports and in the patient portal. Each person can view another scale on the AUD screen.</p>
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label" for="s-scale">Hearing-loss scale</label>
+                            <select id="s-scale" wire:model="hearing_scale" class="form-select @error('hearing_scale') is-invalid @enderror">
+                                @foreach (HearingScale::cases() as $scale)
+                                    <option value="{{ $scale->value }}" wire:key="hs-{{ $scale->value }}">{{ $scale->label() }} — {{ $scale->fullName() }} · PTA {{ $scale->rangeLabel(true) }}</option>
+                                @endforeach
+                            </select>
+                            @error('hearing_scale') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                     </div>
 

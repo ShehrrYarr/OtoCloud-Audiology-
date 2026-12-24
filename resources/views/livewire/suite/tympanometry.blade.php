@@ -293,7 +293,7 @@ new class extends Component {
                             </select>
                             @if ($record)
                                 <div class="ms-auto d-flex gap-2">
-                                    <button type="button" wire:click="toggleTraceEdit('{{ $ear }}')" @class(['btn btn-sm', 'btn-warning' => $editing, 'btn-light' => ! $editing])>
+                                    <button type="button" wire:click="toggleTraceEdit('{{ $ear }}')" @class(['btn btn-sm', 'btn-warning text-dark' => $editing, 'btn-light' => ! $editing])>
                                         <i class="ri-edit-2-line me-1"></i>{{ $editing ? 'Done editing' : 'Edit trace' }}
                                     </button>
                                     @if ($record->curve_points_json)

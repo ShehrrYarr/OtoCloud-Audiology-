@@ -60,7 +60,7 @@ it('shows the audiogram, PTA and findings on the audiogram report', function () 
         ->assertSee('PURE TONE AUDIOGRAM')
         ->assertSee('Right/FF1')
         ->assertSee('Left/FF2')
-        ->assertSee('33.8 dB HL', false)
+        ->assertSee('34 dB HL', false)
         ->assertSee('Mild conductive hearing loss, both ears.');
 });
 
@@ -158,7 +158,19 @@ it('renders blocks for the designer canvas', function () {
         ->call('renderBlocks', [['id' => 'abc', 'type' => 'pta', 'x' => 0, 'y' => 0, 'w' => 190, 'h' => 8, 'options' => []]], 0, 1)
         ->effects['returns'][0];
 
-    expect($html)->toHaveKey('abc')->and($html['abc'])->toContain('33.8 dB HL');
+    expect($html)->toHaveKey('abc')->and($html['abc'])->toContain('34 dB HL — Mild (BSA)');
+});
+
+it('grades PTA blocks with the lab default or the block\'s own scale', function () {
+    $render = fn (array $options) => Volt::test('pages.lab.report-designer', ['previewSessionId' => $this->session->id])
+        ->call('renderBlocks', [['id' => 'p', 'type' => 'pta', 'x' => 0, 'y' => 0, 'w' => 190, 'h' => 8, 'options' => $options]], 0, 1)
+        ->effects['returns'][0]['p'];
+
+    expect($render(['scale' => 'who']))->toContain('33.8 dB HL — Mild (WHO)')
+        ->and($render(['scale' => 'asha']))->toContain('33.3 dB HL — Mild (ASHA)');
+
+    $this->lab->update(['settings_json' => ['audiogram' => ['hearing_scale' => 'who']]]);
+    expect($render([]))->toContain('(WHO)');
 });
 
 it('duplicates, favourites, defaults and deletes templates', function () {

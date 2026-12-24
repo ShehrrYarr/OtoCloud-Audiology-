@@ -1,6 +1,7 @@
 <?php
 
 use App\Audiology\HearingLossGrade;
+use App\Enums\HearingScale;
 use App\Enums\AppointmentStatus;
 use App\Enums\Ear;
 use App\Models\Patient;
@@ -46,8 +47,8 @@ new #[Layout('layouts.app')] #[Title('My hearing')] class extends Component {
 
         return [
             'session' => $session,
-            'right' => HearingLossGrade::forEar($points, Ear::Right),
-            'left' => HearingLossGrade::forEar($points, Ear::Left),
+            'right' => HearingLossGrade::forEar($points, Ear::Right, HearingScale::forLab(auth()->user()->lab)),
+            'left' => HearingLossGrade::forEar($points, Ear::Left, HearingScale::forLab(auth()->user()->lab)),
         ];
     }
 }; ?>
@@ -77,7 +78,7 @@ new #[Layout('layouts.app')] #[Title('My hearing')] class extends Component {
                                         <div class="d-flex align-items-center mb-2">
                                             <span class="badge bg-{{ $color }}-subtle text-{{ $color }} me-2">{{ $label }}</span>
                                             @if ($pta['grade'])
-                                                <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['grade'] }}</span>
+                                                <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['grade'] }} ({{ $pta['scale'] }})</span>
                                             @endif
                                         </div>
                                         @if ($pta['pta'] !== null)

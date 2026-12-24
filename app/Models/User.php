@@ -35,6 +35,7 @@ class User extends Authenticatable
         'is_demo',
         'email_verified_at',
         'last_login_at',
+        'hearing_scale',
     ];
 
     protected $hidden = [

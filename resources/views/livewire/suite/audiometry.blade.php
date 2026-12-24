@@ -5,6 +5,7 @@ use App\Charts\AudiogramChart;
 use App\Enums\Conduction;
 use App\Enums\CurveType;
 use App\Enums\Ear;
+use App\Enums\HearingScale;
 use App\Enums\Stimulus;
 use App\Enums\Transducer;
 use App\Models\AudiogramPoint;
@@ -65,6 +66,9 @@ new class extends Component {
 
     public bool $showTable = false;
 
+    /** Hearing-loss scale for the PTA grade and severity bands; remembered per user. */
+    public string $scale = 'bsa';
+
     /** Unmasked points removed by a masked entry, kept for Undo: token => attributes (last 10). */
     #[Locked]
     public array $replaced = [];
@@ -79,6 +83,12 @@ new class extends Component {
         $this->hf = (bool) ($options['hf'] ?? $session->audiogramPoints()->where('frequency_hz', '>', 8000)->exists());
         $this->hideUnmasked = (bool) ($options['hide_unmasked'] ?? false);
         $this->offsetBone = (bool) ($options['offset_bone'] ?? false);
+        $this->scale = HearingScale::forUser(auth()->user())->value;
+    }
+
+    public function hearingScale(): HearingScale
+    {
+        return HearingScale::tryFrom($this->scale) ?? HearingScale::DEFAULT;
     }
 
     #[Computed]
@@ -101,13 +111,14 @@ new class extends Component {
             'overlays' => $this->overlays,
             'hide_unmasked' => $this->hideUnmasked,
             'offset_bone' => $this->offsetBone,
+            'scale' => $this->hearingScale(),
             'id' => "aud-{$this->sessionId}-{$side}",
         ]))->render();
     }
 
     public function pta(Ear $ear): array
     {
-        return HearingLossGrade::forEar($this->points, $ear);
+        return HearingLossGrade::forEar($this->points, $ear, $this->hearingScale());
     }
 
     /** Table cell text for one row/frequency in the current curve. */
@@ -316,6 +327,12 @@ new class extends Component {
         if ($property === 'curve') {
             abort_unless(CurveType::tryFrom($this->curve), 400);
         }
+
+        if ($property === 'scale') {
+            abort_unless(HearingScale::tryFrom($this->scale), 400);
+            // Remember the choice for this user; the lab default is untouched.
+            auth()->user()->forceFill(['hearing_scale' => $this->scale])->save();
+        }
     }
 
     private function saveOptions(): void
@@ -476,11 +493,21 @@ new class extends Component {
                     <div class="d-flex flex-wrap gap-2 mb-4">
                         @foreach ($this::OVERLAYS as $key => [$label, $icon])
                             <button type="button" wire:key="ov-{{ $key }}" wire:click="toggleOverlay('{{ $key }}')" title="{{ $label }}"
-                                    @class(['btn btn-sm', 'btn-warning' => in_array($key, $overlays, true), 'btn-light' => ! in_array($key, $overlays, true)])>
+                                    @class(['btn btn-sm', 'btn-warning text-dark' => in_array($key, $overlays, true), 'btn-light' => ! in_array($key, $overlays, true)])>
                                 <i class="{{ $icon }} me-1"></i>{{ $label }}
                             </button>
                         @endforeach
                     </div>
+
+                    <h6 class="fw-semibold mb-2" id="aud-scale-label">Hearing-loss scale</h6>
+                    <div class="btn-group btn-group-sm w-100 mb-1" role="group" aria-labelledby="aud-scale-label">
+                        @foreach (HearingScale::cases() as $case)
+                            <button type="button" wire:key="scale-{{ $case->value }}" wire:click="$set('scale', '{{ $case->value }}')"
+                                    title="{{ $case->fullName() }} · PTA {{ $case->rangeLabel(true) }}" aria-pressed="{{ $scale === $case->value ? 'true' : 'false' }}"
+                                    @class(['btn', 'btn-primary' => $scale === $case->value, 'btn-light' => $scale !== $case->value])>{{ $case->label() }}</button>
+                        @endforeach
+                    </div>
+                    <p class="text-muted fs-12 mb-4">{{ $this->hearingScale()->fullName() }}</p>
 
                     <h6 class="fw-semibold mb-3">Chart</h6>
                     <div class="form-check form-switch mb-2">
@@ -509,7 +536,7 @@ new class extends Component {
                             <div class="card-body p-3 position-relative">
                                 @if ($side === 'right')
                                     {{-- One status for the whole audiogram (points, table, chart options). --}}
-                                    <span class="oto-save-status oto-save-corner" data-save-status wire:ignore data-save-ignore="curve,showTable"></span>
+                                    <span class="oto-save-status oto-save-corner" data-save-status wire:ignore data-save-ignore="curve,showTable,scale"></span>
                                 @endif
                                 <h5 class="text-center {{ $tone }} mb-2">
                                     <span x-text="side === '{{ $side }}' ? outputs[ch1.output].label + ' - ' + inputs[ch1.input] : '{{ $title }}'">{{ $title }}</span>
@@ -529,10 +556,10 @@ new class extends Component {
                                 </div>
                                 <div class="d-flex flex-wrap justify-content-center gap-2 mt-2 fs-13">
                                     @if ($pta['pta'] !== null)
-                                        <span class="badge bg-light text-body">PTA<sub>0.5–4k</sub> {{ $pta['pta'] }} dB HL</span>
-                                        <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['grade'] }} (WHO)</span>
+                                        <span class="badge bg-light text-body">PTA<sub>{{ $pta['range'] }}</sub> {{ $pta['pta'] }} dB HL</span>
+                                        <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['grade'] }} ({{ $pta['scale'] }})</span>
                                     @else
-                                        <span class="text-muted fs-12">PTA needs air thresholds at {{ collect($pta['missing'])->map(fn ($f) => $f >= 1000 ? ($f / 1000).'k' : $f)->implode(', ') }} Hz</span>
+                                        <span class="text-muted fs-12">{{ $pta['scale'] }} PTA needs air thresholds at {{ HearingLossGrade::describeMissing($pta['missing']) }}</span>
                                     @endif
                                 </div>
                             </div>
