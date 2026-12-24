@@ -561,9 +561,9 @@ new class extends Component {
 
                     <div class="d-flex justify-content-between align-items-center gap-2 mt-3 oto-stimuli-row">
                         <div class="oto-stimuli">
-                            <button type="button" x-on:click="stepLevel(-1)" title="Level down (↓)"><i class="ri-arrow-down-s-fill"></i></button>
+                            <button type="button" x-on:click="stepLevel(1)" title="Louder, +5 dB (↓)"><i class="ri-arrow-down-s-fill"></i></button>
                             <button type="button" class="oto-stimuli-main" x-on:click="store(false)" :disabled="busy" title="Store threshold (Enter)">Stimuli</button>
-                            <button type="button" x-on:click="stepLevel(1)" title="Level up (↑)"><i class="ri-arrow-up-s-fill"></i></button>
+                            <button type="button" x-on:click="stepLevel(-1)" title="Softer, −5 dB (↑)"><i class="ri-arrow-up-s-fill"></i></button>
                         </div>
                         <div class="oto-stimuli">
                             <button type="button" x-on:click="stepFrequency(-1)" title="Previous octave (←)"><i class="ri-arrow-left-s-fill"></i></button>
@@ -598,7 +598,7 @@ new class extends Component {
                 </div>
             </div>
             <p class="fs-12 text-muted text-center mb-0 mt-3 d-none d-sm-block">
-                Keyboard: <kbd>↑</kbd><kbd>↓</kbd> level · <kbd>←</kbd><kbd>→</kbd> octave · <kbd>Enter</kbd> store · <kbd>N</kbd> no response ·
+                Keyboard: <kbd>↓</kbd> louder · <kbd>↑</kbd> softer · <kbd>←</kbd><kbd>→</kbd> octave · <kbd>Enter</kbd> store · <kbd>N</kbd> no response ·
                 <kbd>M</kbd> masking · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> masking level · <kbd>Del</kbd> remove. Click a chart to store there, including the half-octaves 750, 1500, 3000 and 6000 Hz (Shift+click = no response).
             </p>
         </div>

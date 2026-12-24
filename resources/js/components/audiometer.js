@@ -7,7 +7,8 @@
  * frequency + level as a threshold through Livewire.
  *
  * Keyboard (when focus is not in a text field):
- *   ↑ / ↓        level ±5 dB            Shift+↑/↓   masking level ±5 dB
+ *   ↓ / ↑        cursor down / up the chart: louder +5 dB / softer −5 dB
+ *   Shift+↑/↓    masking level ±5 dB
  *   ← / →        previous / next frequency (full octaves; half-octaves
  *                such as 750 Hz are reached by clicking the chart)
  *   Enter/Space  store threshold        N           store as no response
@@ -238,8 +239,9 @@ export default function audiometer({ geometry, hfGeometry, curve, hf }) {
         onKey(event) {
             if (isTyping(event) || isControlKey(event) || event.ctrlKey || event.metaKey || event.altKey) return;
             const handled = {
-                ArrowUp: () => (event.shiftKey ? this.stepMasking(1) : this.stepLevel(1)),
-                ArrowDown: () => (event.shiftKey ? this.stepMasking(-1) : this.stepLevel(-1)),
+                // The audiogram puts louder levels lower down, so ↓ moves the cursor down (+5 dB).
+                ArrowUp: () => (event.shiftKey ? this.stepMasking(1) : this.stepLevel(-1)),
+                ArrowDown: () => (event.shiftKey ? this.stepMasking(-1) : this.stepLevel(1)),
                 ArrowLeft: () => this.stepFrequency(-1),
                 ArrowRight: () => this.stepFrequency(1),
                 Enter: () => this.store(false),

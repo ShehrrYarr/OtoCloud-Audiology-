@@ -76,7 +76,9 @@ it('steps by octave but still stores half-octaves clicked on the chart', functio
     $aud = Volt::test('suite.audiometry', ['session' => $session]);
 
     $aud->assertSee('Next octave (→)')->assertSee('Previous octave (←)')
-        ->assertSee('including the half-octaves 750, 1500, 3000 and 6000 Hz');
+        ->assertSee('including the half-octaves 750, 1500, 3000 and 6000 Hz')
+        // ↓ moves the cursor down the chart (louder), like the audiogram's axis.
+        ->assertSee('title="Louder, +5 dB (↓)"', false)->assertSee('title="Softer, −5 dB (↑)"', false);
 
     foreach ([750, 1500, 3000, 6000] as $hz) {
         $aud->call('storePoint', airPoint(['frequency_hz' => $hz]))->assertHasNoErrors();
