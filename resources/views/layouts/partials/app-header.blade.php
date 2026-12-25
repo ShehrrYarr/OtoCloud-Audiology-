@@ -46,8 +46,9 @@
                             <button type="button" class="dropdown-item" data-theme-set="auto"><i class="ri-computer-line me-2"></i>System</button>
                         </div>
                     </div>
-                    <button type="button" id="fullscreen-button" class="btn icon-btn btn-text-primary rounded-circle d-none d-sm-block">
-                        <span class="visually-hidden">Toggle fullscreen</span>
+                    <button type="button" id="fullscreen-button" class="btn icon-btn btn-text-primary rounded-circle d-none d-sm-block"
+                            title="Fullscreen (Alt+Enter)" aria-pressed="false" aria-keyshortcuts="Alt+Enter">
+                        <span class="visually-hidden">Fullscreen</span>
                         <i class="ri-fullscreen-line fs-16"></i>
                     </button>
                 </div>

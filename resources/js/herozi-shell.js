@@ -200,8 +200,7 @@ function bindDelegatedListeners() {
 
         // Fullscreen toggle.
         if (target.closest('#fullscreen-button')) {
-            if (document.fullscreenElement) document.exitFullscreen();
-            else document.documentElement.requestFullscreen?.();
+            toggleFullscreen();
             return;
         }
 
@@ -219,6 +218,15 @@ function bindDelegatedListeners() {
         }
     });
 
+    // Alt+Enter toggles fullscreen wherever the top bar's fullscreen button is (even in text boxes).
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
+        if (!document.getElementById('fullscreen-button')) return;
+        event.preventDefault();
+        toggleFullscreen();
+    });
+    document.addEventListener('fullscreenchange', syncFullscreenButton);
+
     window.addEventListener('scroll', () => {
         const wrap = document.getElementById('progress-scroll');
         if (wrap) wrap.classList.toggle('active-progress', window.scrollY > 50);
@@ -233,7 +241,29 @@ function bindDelegatedListeners() {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLayoutAttributes);
 }
 
+function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+/** Button label, tooltip and icon follow the fullscreen state (the header is re-rendered on navigation). */
+function syncFullscreenButton() {
+    const button = document.getElementById('fullscreen-button');
+    if (!button) return;
+    const on = Boolean(document.fullscreenElement);
+    const label = on ? 'Exit fullscreen' : 'Fullscreen';
+    button.title = `${label} (Alt+Enter)`;
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    button.setAttribute('aria-keyshortcuts', 'Alt+Enter');
+    const text = button.querySelector('.visually-hidden');
+    if (text) text.textContent = label;
+    const icon = button.querySelector('i');
+    icon?.classList.toggle('ri-fullscreen-line', !on);
+    icon?.classList.toggle('ri-fullscreen-exit-line', on);
+}
+
 function afterPageReady() {
+    syncFullscreenButton();
     applyLayoutAttributes();
     initSimpleBar();
     initBootstrapWidgets();

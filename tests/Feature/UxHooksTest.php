@@ -97,3 +97,19 @@ it('ships the Phase 5 scripts and styles in the build', function () {
         ->toContain('.oto-spinner')
         ->toContain('#nprogress');
 })->skip(fn () => ! is_file(public_path('build/manifest.json')), 'Run npm run build first.');
+
+it('names Alt+Enter on the fullscreen button', function (string $who) {
+    [$user, $page] = match ($who) {
+        'lab admin' => [$this->admin, route('lab.dashboard', ['lab' => $this->lab->slug])],
+        'super admin' => [\App\Models\User::factory()->superAdmin()->create(), route('ops.dashboard')],
+        'patient' => [$this->createCustomer($this->lab), route('portal.dashboard', ['lab' => $this->lab->slug])],
+    };
+
+    $this->actingAs($user)->get($page)->assertOk()
+        ->assertSee('id="fullscreen-button"', false)
+        ->assertSee('title="Fullscreen (Alt+Enter)" aria-pressed="false" aria-keyshortcuts="Alt+Enter"', false);
+})->with(['lab admin', 'super admin', 'patient']);
+
+it('has no fullscreen button (or shortcut) on the public pages', function () {
+    $this->get(route('home'))->assertOk()->assertDontSee('id="fullscreen-button"', false);
+});
