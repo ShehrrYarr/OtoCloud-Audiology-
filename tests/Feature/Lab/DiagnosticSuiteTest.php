@@ -123,7 +123,7 @@ it('replaces the unmasked threshold when a masked one is stored, and records the
     $aud->call('storePoint', airPoint([...$spot, 'masked' => true, 'masking_level_db' => 60, 'db_hl' => 50]))
         ->assertReturned(true)
         ->assertDispatched('toast', fn ($event, $params) => str_starts_with($params['message'], 'Replaced unmasked 35 dB')
-            && $params['action']['label'] === 'Undo' && $params['action']['event'] === 'aud-undo-replace');
+            && $params['action']['label'] === 'Undo' && $params['action']['event'] === 'aud-undo-step');
 
     expect(AudiogramPoint::sole())
         ->masked->toBeTrue()
@@ -163,35 +163,41 @@ it('keeps the masked threshold when an unmasked value is entered on top of it', 
     expect(AudiogramPoint::sole())->masked->toBeTrue()->db_hl->toBe(50);
 });
 
-it('undoes a replacement by restoring the unmasked point, once', function () {
+/** Id of the newest undo step. */
+function lastStepId($aud): string
+{
+    return collect($aud->get('undoStack'))->last()['id'];
+}
+
+it('undoes a replacement from its note: the masked point goes, the unmasked one comes back, once', function () {
     $session = newSession($this->patient);
     $aud = Volt::test('suite.audiometry', ['session' => $session]);
 
     $aud->call('storePoint', airPoint(['db_hl' => 35, 'no_response' => true]))
         ->call('storePoint', airPoint(['masked' => true, 'masking_level_db' => 60, 'db_hl' => 50]));
-    $token = array_key_first($aud->get('replaced'));
+    $id = lastStepId($aud);
 
-    $aud->dispatch('aud-undo-replace', token: $token)
-        ->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'Restored unmasked 35 dB NR (Right AC, 1 kHz).');
+    $aud->dispatch('aud-undo-step', id: $id)
+        ->assertDispatched('toast', message: 'Undone: store masked Right AC 1 kHz 50 dB.');
 
-    expect(AudiogramPoint::count())->toBe(2)
-        ->and(AudiogramPoint::where('masked', false)->sole())->db_hl->toBe(35)->no_response->toBeTrue()->lab_id->toBe($this->lab->id);
+    expect(AudiogramPoint::sole())->masked->toBeFalse()->db_hl->toBe(35)->no_response->toBeTrue()->lab_id->toBe($this->lab->id);
 
-    $aud->dispatch('aud-undo-replace', token: $token)->dispatch('aud-undo-replace', token: 'made-up');
-    expect(AudiogramPoint::count())->toBe(2);
+    $aud->dispatch('aud-undo-step', id: $id)->dispatch('aud-undo-step', id: 'made-up');
+    expect(AudiogramPoint::sole())->db_hl->toBe(35);
 });
 
-it('does not restore over an unmasked value entered since', function () {
+it('does not undo over values entered since', function () {
     $session = newSession($this->patient);
     $aud = Volt::test('suite.audiometry', ['session' => $session]);
 
     $aud->call('storePoint', airPoint(['db_hl' => 35]))
         ->call('storePoint', airPoint(['masked' => true, 'masking_level_db' => 60, 'db_hl' => 50]));
-    $token = array_key_first($aud->get('replaced'));
+    $id = lastStepId($aud);
     $aud->call('deletePoint', 'right', 'air', 'HL', true, 1000)
         ->call('storePoint', airPoint(['db_hl' => 40]))
-        ->dispatch('aud-undo-replace', token: $token)
-        ->assertDispatched('toast', fn ($event, $params) => $params['type'] === 'warning');
+        ->dispatch('aud-undo-step', id: $id)
+        ->assertDispatched('toast', fn ($event, $params) => $params['type'] === 'warning'
+            && $params['message'] === 'Nothing undone for store masked Right AC 1 kHz 50 dB: it was all changed since.');
 
     expect(AudiogramPoint::sole())->db_hl->toBe(40);
 });
@@ -272,23 +278,24 @@ it('undoes a curve delete once, keeping points entered since and the masking rul
     $before = AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'HL'])->orderBy('frequency_hz')->get(['frequency_hz', 'db_hl', 'masked', 'masking_level_db'])->toArray();
 
     $aud->call('deleteConduction', 'air', 'right');
-    $token = array_key_first($aud->get('deletedCurves'));
-    $aud->dispatch('aud-undo-delete-curve', token: $token)
-        ->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'Restored Right AC (4 points).');
+    $id = lastStepId($aud);
+    $aud->dispatch('aud-undo-step', id: $id)
+        ->assertDispatched('toast', message: 'Undone: delete Right AC (4 points).');
 
     expect(AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'HL'])->orderBy('frequency_hz')->get(['frequency_hz', 'db_hl', 'masked', 'masking_level_db'])->toArray())->toBe($before)
         ->and(AudiogramPoint::where('ear', 'right')->pluck('lab_id')->unique()->all())->toBe([$this->lab->id]);
 
-    $aud->dispatch('aud-undo-delete-curve', token: $token)->dispatch('aud-undo-delete-curve', token: 'made-up');
+    $aud->dispatch('aud-undo-step', id: $id)->dispatch('aud-undo-step', id: 'made-up');
     expect(AudiogramPoint::count())->toBe(18);
 
     // Delete again, re-enter 1 kHz unmasked and mask 500 Hz, then undo: those spots keep the new values.
     $aud->call('deleteConduction', 'air', 'right');
-    $token = array_key_last($aud->get('deletedCurves'));
+    $id = lastStepId($aud);
     $aud->call('storePoint', airPoint(['frequency_hz' => 1000, 'db_hl' => 60]))
         ->call('storePoint', airPoint(['frequency_hz' => 500, 'masked' => true, 'masking_level_db' => 55, 'db_hl' => 45]))
-        ->dispatch('aud-undo-delete-curve', token: $token)
-        ->assertDispatched('toast', fn ($event, $params) => $params['type'] === 'warning' && str_starts_with($params['message'], 'Restored 2 of 4 Right AC points'));
+        ->dispatch('aud-undo-step', id: $id)
+        ->assertDispatched('toast', fn ($event, $params) => $params['type'] === 'warning'
+            && $params['message'] === 'Undone in part: delete Right AC (4 points). 2 of 4 changed since and were kept.');
 
     $right = AudiogramPoint::where(['ear' => 'right', 'conduction' => 'air', 'curve_type' => 'HL'])->get();
     expect($right)->toHaveCount(4)
@@ -302,7 +309,7 @@ it('rejects other conductions and ears, and keeps deleted curves out of the brow
     Volt::test('suite.audiometry', ['session' => $session])->call('deleteConduction', 'air', 'ff1')->assertStatus(400);
 
     expect(fn () => Volt::test('suite.audiometry', ['session' => $session])
-        ->set('deletedCurves', ['forged' => ['label' => 'x', 'points' => [airPoint()]]]))
+        ->set('redoStack', [['id' => 'x', 'label' => 'x', 'points' => [], 'display' => []]]))
         ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
 });
 
@@ -310,7 +317,7 @@ it('keeps the undo list out of the browser\'s hands', function () {
     $session = newSession($this->patient);
 
     expect(fn () => Volt::test('suite.audiometry', ['session' => $session])
-        ->set('replaced', ['forged' => airPoint(['audiology_session_id' => 999])]))
+        ->set('undoStack', [['id' => 'forged', 'label' => 'x', 'points' => ['right|air|HL|1000|0' => [airPoint(), null]], 'display' => []]]))
         ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
 });
 
@@ -344,12 +351,12 @@ it('copies unmasked BC to empty frequencies of the other ear, with Undo', functi
     $aud->call('copyBone', 'right')->assertDispatched('toast', message: 'Left BC already has points at every Right BC frequency.');
 
     // Undo removes the copied points once, keeping one changed since.
-    $token = array_key_first($aud->get('copiedBone'));
+    $id = collect($aud->get('undoStack'))->firstWhere('label', 'copy Right BC to Left (3 points)')['id'];
     $aud->call('storePoint', bonePoint(['ear' => 'left', 'frequency_hz' => 4000, 'db_hl' => 50]));
-    $aud->call('undoCopyBone', $token)
-        ->assertDispatched('toast', message: 'Removed 2 of 3 copied Right BC to Left points; the others were changed since.');
+    $aud->call('undoStep', $id)
+        ->assertDispatched('toast', message: 'Undone in part: copy Right BC to Left (3 points). 1 of 3 changed since and was kept.');
     expect($leftBone())->toBe([[2000, 45, false], [4000, 50, false]]);
-    $aud->call('undoCopyBone', $token)->assertNotDispatched('toast');
+    $aud->call('undoStep', $id)->assertNotDispatched('toast');
 });
 
 it('copies the selected curve type only and says when there is nothing to copy', function () {
@@ -365,8 +372,72 @@ it('copies the selected curve type only and says when there is nothing to copy',
     expect(AudiogramPoint::where('ear', 'right')->sole())->curve_type->value->toBe('MCL')->db_hl->toBe(15)->masked->toBeFalse();
 
     $aud->call('copyBone', 'both')->assertStatus(400);
-    expect(fn () => Volt::test('suite.audiometry', ['session' => $session])->set('copiedBone', ['x' => ['label' => 'x', 'points' => [1 => 1]]]))
-        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+});
+
+it('undoes and redoes the last steps with Ctrl+Z / Ctrl+Y, ten deep', function () {
+    $aud = Volt::test('suite.audiometry', ['session' => newSession($this->patient)]);
+    $aud->call('storePoint', airPoint(['frequency_hz' => 1000, 'db_hl' => 35]))
+        ->call('storePoint', airPoint(['frequency_hz' => 2000, 'db_hl' => 40]))
+        ->call('storePoint', airPoint(['frequency_hz' => 2000, 'db_hl' => 45]));   // an edit
+
+    $aud->assertSee('Undo: store Right AC 2 kHz 45 dB (Ctrl+Z)')->assertSee('Nothing to redo (Ctrl+Y)');
+    $aud->call('undo')->assertDispatched('toast', message: 'Undone: store Right AC 2 kHz 45 dB.');
+    expect(AudiogramPoint::firstWhere('frequency_hz', 2000)->db_hl)->toBe(40);
+    $aud->call('undo');
+    expect(AudiogramPoint::pluck('frequency_hz')->all())->toBe([1000]);
+
+    $aud->assertSee('Redo: store Right AC 2 kHz 40 dB (Ctrl+Y)');
+    $aud->call('redo')->assertDispatched('toast', message: 'Redone: store Right AC 2 kHz 40 dB.');
+    expect(AudiogramPoint::firstWhere('frequency_hz', 2000)->db_hl)->toBe(40);
+
+    // Something new clears the redo list.
+    $aud->call('deletePointAt', 'right', 'air', 1000);
+    expect($aud->get('redoStack'))->toBe([]);
+    $aud->call('redo')->assertDispatched('toast', message: 'Nothing to redo.');
+    $aud->call('undo')->assertDispatched('toast', message: 'Undone: remove Right AC 1 kHz (35 dB).');
+    expect(AudiogramPoint::count())->toBe(2);
+
+    // Twelve more steps: only the last ten can be undone.
+    foreach ([125, 250, 500, 750, 1500, 3000, 4000, 6000, 8000, 125, 250, 500] as $i => $hz) {
+        $aud->call('storePoint', airPoint(['ear' => 'left', 'frequency_hz' => $hz, 'db_hl' => 10 + $i]));
+    }
+    expect($aud->get('undoStack'))->toHaveCount(10);
+    foreach (range(1, 10) as $ignored) {
+        $aud->call('undo');
+    }
+    $aud->call('undo')->assertDispatched('toast', message: 'Nothing to undo.');
+    expect(AudiogramPoint::where('ear', 'left')->orderBy('frequency_hz')->pluck('db_hl', 'frequency_hz')->all())->toBe([125 => 10, 250 => 11]);
+});
+
+it('undoes Del, the table, Clear and chart display changes, and shows the curve type it changed', function () {
+    $session = newSession($this->patient);
+    $aud = Volt::test('suite.audiometry', ['session' => $session]);
+    seedCurves($aud);
+
+    $aud->call('clearCurve')->assertDispatched('toast', fn ($event, $params) => $params['message'] === 'HL points cleared.' && $params['action']['label'] === 'Undo');
+    expect(AudiogramPoint::count())->toBe(1);
+    $aud->call('undo')->assertDispatched('toast', message: 'Undone: clear HL (17 points).');
+    expect(AudiogramPoint::count())->toBe(18);
+
+    $aud->call('setCell', 'left_air', 500, '')->call('undo');
+    expect(AudiogramPoint::where(['ear' => 'left', 'conduction' => 'air', 'frequency_hz' => 500])->sole()->db_hl)->toBe(30);
+
+    // Undoing an MCL step while HL is shown switches to MCL.
+    $aud->set('curve', 'MCL')->call('deletePointAt', 'right', 'air', 1000)->set('curve', 'HL')
+        ->call('undo')->assertSet('curve', 'MCL');
+    expect(AudiogramPoint::where('curve_type', 'MCL')->count())->toBe(1);
+
+    // Overlays and chart options are steps too, saved on the session when undone.
+    $aud->set('curve', 'HL')->call('toggleOverlay', 'banana')->set('offsetBone', true);
+    $aud->call('undo')->assertDispatched('toast', message: 'Undone: Offset bone symbols on.')->assertSet('offsetBone', false);
+    $aud->call('undo')->assertDispatched('toast', message: 'Undone: show Speech banana.')->assertSet('overlays', []);
+    expect($session->fresh()->counseling_overlays_json)->overlays->toBe([])->offset_bone->toBeFalse();
+    $aud->call('redo')->assertSet('overlays', ['banana']);
+
+    // Switching curve type or scale is not a step.
+    $steps = count($aud->get('undoStack'));
+    $aud->set('curve', 'UCL')->set('scale', 'who');
+    expect($aud->get('undoStack'))->toHaveCount($steps);
 });
 
 it('rejects impossible thresholds and combinations', function (array $overrides) {

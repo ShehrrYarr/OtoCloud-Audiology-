@@ -13,6 +13,7 @@
  *                such as 750 Hz are reached by clicking the chart)
  *   Enter/Space  store threshold        N           store as no response
  *   Delete       remove point here (masked or not)   M   masking on/off
+ *   Ctrl+Z       undo     Ctrl+Y / Ctrl+Shift+Z   redo  (last 10 steps; normal text undo in text boxes)
  */
 
 // Channel 1 outputs → what gets stored. The server re-checks each combination (suite/audiometry guardCombination).
@@ -64,6 +65,13 @@ export function nextFrequency(list, current, direction) {
 function isTyping(event) {
     const el = event.target;
     return el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+}
+
+/** Text boxes keep the browser's own Ctrl+Z (undo typing); checkboxes and buttons do not. */
+function isTextEntry(el) {
+    if (!el) return false;
+    if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+    return el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file'].includes(el.type);
 }
 
 /** Keys pressed in a menu (e.g. Delete AC / BC) move through the menu, not the audiometer. */
@@ -237,6 +245,16 @@ export default function audiometer({ geometry, hfGeometry, curve, hf }) {
         // ---- Keyboard ------------------------------------------------------------
 
         onKey(event) {
+            // Undo / redo the last AUD steps (the server keeps the history).
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && !isTextEntry(event.target)) {
+                const key = event.key.toLowerCase();
+                if (key === 'z' || key === 'y') {
+                    event.preventDefault();
+                    if (key === 'y' || event.shiftKey) this.$wire.redo();
+                    else this.$wire.undo();
+                    return;
+                }
+            }
             if (isTyping(event) || isControlKey(event) || event.ctrlKey || event.metaKey || event.altKey) return;
             const handled = {
                 // The audiogram puts louder levels lower down, so ↓ moves the cursor down (+5 dB).

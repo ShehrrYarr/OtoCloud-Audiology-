@@ -29,7 +29,13 @@ use Livewire\Volt\Component;
  * an unmasked entry is refused while a masked one is there.
  *
  * "Delete AC" / "Delete BC" remove one ear's (or both ears') whole air or bone
- * curve of the selected curve type, masked and unmasked, with Undo.
+ * curve of the selected curve type, masked and unmasked.
+ *
+ * Undo / redo: every change to points (store, remove, table, Delete AC/BC,
+ * Copy BC, Clear) and to the chart display (overlays, chart options) is one
+ * step in a 10-step history that lives while the page is open. A step keeps
+ * the before/after state of each spot it touched; undo only puts back spots
+ * that still look as the step left them, so later edits are never lost.
  */
 new class extends Component {
     /** Quick-entry table rows: key => [label, ear, conduction, masked]. */
@@ -72,19 +78,24 @@ new class extends Component {
     /** Hearing-loss scale for the PTA grade and severity bands; remembered per user. */
     public string $scale = 'bsa';
 
-    /** Unmasked points removed by a masked entry, kept for Undo: token => attributes (last 10). */
+    /**
+     * Undo history, oldest first (at most HISTORY steps), and the redo list.
+     * A step: ['id', 'label', 'points' => [spot key => [before, after]], 'display' => [property => [before, after]]],
+     * where a point state is null (no point) or its stored values. See record() / applyStep().
+     */
     #[Locked]
-    public array $replaced = [];
+    public array $undoStack = [];
 
-    /** Curves removed by Delete AC / BC, kept for Undo: token => list of point attributes (last 5). */
     #[Locked]
-    public array $deletedCurves = [];
+    public array $redoStack = [];
 
-    /** Points added by Copy BC, kept for Undo: token => label + [point id => dB HL] (last 5). */
-    #[Locked]
-    public array $copiedBone = [];
+    private const HISTORY = 10;
 
-    private const POINT_FIELDS = ['ear', 'conduction', 'transducer', 'stimulus', 'masked', 'masking_level_db', 'curve_type', 'frequency_hz', 'db_hl', 'no_response'];
+    /** Chart options that are undo steps, with their names for notes. */
+    private const DISPLAY_OPTIONS = ['hf' => 'HF audiogram', 'hideUnmasked' => 'Hide unmasked where masked exist', 'offsetBone' => 'Offset bone symbols'];
+
+    /** Display state captured in updating() for the chart option being switched. */
+    private ?array $displayBefore = null;
 
     public function mount(AudiologySession $session): void
     {
@@ -177,6 +188,8 @@ new class extends Component {
             return false;
         }
 
+        $begun = $this->begin(self::spotKeys($data['ear'], $data['conduction'], $data['curve_type'], $data['frequency_hz']));
+
         $replaced = DB::transaction(function () use ($spot, $data) {
             AudiogramPoint::updateOrCreate(
                 [...$spot, 'masked' => $data['masked']],
@@ -195,50 +208,23 @@ new class extends Component {
             return $unmasked;
         });
 
-        if ($replaced) {
-            $this->rememberReplaced($replaced);
-        }
-
         if ($data['frequency_hz'] > 8000 && ! $this->hf) {
             $this->hf = true;
             $this->saveOptions();
         }
 
         unset($this->points);
+        $id = $this->record(($data['masked'] ? 'store masked ' : 'store ')
+            .self::spotLabel($data['ear'], $data['conduction'], $data['curve_type'], $data['frequency_hz'])
+            .' '.$data['db_hl'].' dB'.($data['no_response'] ? ' NR' : ''), $begun);
+
+        if ($replaced) {
+            $this->dispatch('toast', type: 'dark', timeout: 10000,
+                message: 'Replaced unmasked '.self::level($replaced).' ('.self::describe($replaced).').',
+                action: $id ? self::undoAction($id) : null);
+        }
 
         return true;
-    }
-
-    /** Undo for "masked replaced unmasked": put the unmasked point back. */
-    #[On('aud-undo-replace')]
-    public function undoReplace(string $token): void
-    {
-        $attributes = $this->replaced[$token] ?? null;
-        if (! $attributes) {
-            return;
-        }
-        unset($this->replaced[$token]);
-
-        $spot = collect($attributes)->only(['ear', 'conduction', 'curve_type', 'frequency_hz'])->all();
-        if ($this->session->audiogramPoints()->where($spot)->where('masked', false)->exists()) {
-            $this->dispatch('toast', type: 'warning', message: 'An unmasked value is already stored there, so nothing was restored.');
-
-            return;
-        }
-
-        $point = $this->session->audiogramPoints()->create($attributes);
-        $this->dispatch('toast', type: 'dark', message: 'Restored unmasked '.self::level($point).' ('.self::describe($point).').');
-        unset($this->points);
-    }
-
-    private function rememberReplaced(AudiogramPoint $point): void
-    {
-        $token = Str::random(12);
-        $this->replaced = array_slice([...$this->replaced, $token => collect($point->getAttributes())->only(self::POINT_FIELDS)->all()], -10, null, true);
-
-        $this->dispatch('toast', type: 'dark', timeout: 10000,
-            message: 'Replaced unmasked '.self::level($point).' ('.self::describe($point).').',
-            action: ['label' => 'Undo', 'event' => 'aud-undo-replace', 'params' => ['token' => $token]]);
     }
 
     /** "Right AC, 1 kHz" (+ curve when not HL). */
@@ -259,6 +245,7 @@ new class extends Component {
 
     public function deletePoint(string $ear, string $conduction, string $curve, bool $masked, int $frequency): void
     {
+        $begun = $this->begin(self::spotKeys($ear, $conduction, $curve, $frequency));
         $this->session->audiogramPoints()
             ->where(compact('ear', 'conduction'))
             ->where('curve_type', $curve)
@@ -267,6 +254,7 @@ new class extends Component {
             ->delete();
 
         unset($this->points);
+        $this->record('clear '.($masked ? 'masked ' : '').self::spotLabel($ear, $conduction, $curve, $frequency), $begun);
     }
 
     /**
@@ -292,8 +280,10 @@ new class extends Component {
             return;
         }
 
+        $begun = $this->begin(self::spotKeys($ear, $conduction, $this->curve, $frequency));
         $point->delete();
         unset($this->points);
+        $this->record('remove '.($point->masked ? 'masked ' : '').self::spotLabel($ear, $conduction, $this->curve, $frequency).' ('.self::level($point).')', $begun);
     }
 
     /** "Right AC 2 kHz", "Left BC (MCL) 750 Hz", "FF1 1.5 kHz". */
@@ -376,56 +366,15 @@ new class extends Component {
             return;
         }
 
+        $begun = $this->begin($points->map(fn (AudiogramPoint $p) => self::keyOf($p))->all());
         DB::transaction(fn () => AudiogramPoint::whereKey($points->modelKeys())->delete());
-
-        $token = Str::random(12);
-        $this->deletedCurves = array_slice([...$this->deletedCurves, $token => [
-            'label' => $label,
-            'points' => $points->map(fn (AudiogramPoint $p) => collect($p->getAttributes())->only(self::POINT_FIELDS)->all())->values()->all(),
-        ]], -5, null, true);
         unset($this->points);
 
         $count = $points->count();
+        $id = $this->record("delete {$label} ({$count} ".str('point')->plural($count).')', $begun);
         $this->dispatch('toast', type: 'dark', timeout: 10000,
             message: "Deleted {$label} ({$count} ".str('point')->plural($count).').',
-            action: ['label' => 'Undo', 'event' => 'aud-undo-delete-curve', 'params' => ['token' => $token]]);
-    }
-
-    /** Undo for Delete AC / BC. Points entered since then win; the masking rule still applies. */
-    #[On('aud-undo-delete-curve')]
-    public function undoDeleteCurve(string $token): void
-    {
-        $deleted = $this->deletedCurves[$token] ?? null;
-        if (! $deleted) {
-            return;
-        }
-        unset($this->deletedCurves[$token]);
-
-        $restored = DB::transaction(function () use ($deleted) {
-            $current = $this->session->audiogramPoints()->get();
-            $restored = 0;
-
-            foreach ($deleted['points'] as $attributes) {
-                $spot = $current->filter(fn (AudiogramPoint $p) => $p->ear->value === $attributes['ear']
-                    && $p->conduction->value === $attributes['conduction']
-                    && $p->curve_type->value === $attributes['curve_type']
-                    && $p->frequency_hz === (int) $attributes['frequency_hz']);
-                // Something was entered there since: keep it. An unmasked point never goes back under a masked one.
-                if ($spot->contains(fn (AudiogramPoint $p) => $p->masked === (bool) $attributes['masked'] || ($p->masked && ! $attributes['masked']))) {
-                    continue;
-                }
-                $this->session->audiogramPoints()->create($attributes);
-                $restored++;
-            }
-
-            return $restored;
-        });
-
-        unset($this->points);
-        $total = count($deleted['points']);
-        $this->dispatch('toast', type: $restored === $total ? 'dark' : 'warning', message: $restored === $total
-            ? "Restored {$deleted['label']} ({$restored} ".str('point')->plural($restored).').'
-            : "Restored {$restored} of {$total} {$deleted['label']} points; the others were entered again since.");
+            action: $id ? self::undoAction($id) : null);
     }
 
     /**
@@ -468,48 +417,20 @@ new class extends Component {
             return;
         }
 
+        $begun = $this->begin($copy->map(fn (AudiogramPoint $p) => self::key($to, 'bone', $this->curve, $p->frequency_hz, false))->all());
         $created = DB::transaction(fn () => $copy->map(fn (AudiogramPoint $p) => $this->session->audiogramPoints()->create([
             'ear' => $to, 'conduction' => 'bone', 'transducer' => $p->transducer?->value ?? 'bone', 'stimulus' => $p->stimulus?->value ?? 'tone',
             'masked' => false, 'masking_level_db' => null, 'curve_type' => $this->curve,
             'frequency_hz' => $p->frequency_hz, 'db_hl' => $p->db_hl, 'no_response' => false,
         ])));
 
-        $token = Str::random(12);
-        $this->copiedBone = array_slice([...$this->copiedBone, $token => [
-            'label' => $label,
-            'points' => $created->mapWithKeys(fn (AudiogramPoint $p) => [$p->id => $p->db_hl])->all(),
-        ]], -5, null, true);
         unset($this->points);
 
         $count = $created->count();
+        $id = $this->record("copy {$label} ({$count} ".str('point')->plural($count).')', $begun);
         $this->dispatch('toast', type: 'dark', timeout: 10000,
             message: "Copied {$label} ({$count} ".str('point')->plural($count).($skipped ? "; {$skipped} skipped, already there" : '').').',
-            action: ['label' => 'Undo', 'event' => 'aud-undo-copy-bone', 'params' => ['token' => $token]]);
-    }
-
-    /** Undo for Copy BC: removes the copied points, except any changed since. */
-    #[On('aud-undo-copy-bone')]
-    public function undoCopyBone(string $token): void
-    {
-        $copied = $this->copiedBone[$token] ?? null;
-        if (! $copied) {
-            return;
-        }
-        unset($this->copiedBone[$token]);
-
-        $removed = 0;
-        foreach ($this->session->audiogramPoints()->whereKey(array_keys($copied['points']))->get() as $point) {
-            if (! $point->masked && ! $point->no_response && $point->db_hl === $copied['points'][$point->id]) {
-                $point->delete();
-                $removed++;
-            }
-        }
-
-        unset($this->points);
-        $total = count($copied['points']);
-        $this->dispatch('toast', type: $removed === $total ? 'dark' : 'warning', message: $removed === $total
-            ? "Removed the copied {$copied['label']} ({$removed} ".str('point')->plural($removed).').'
-            : "Removed {$removed} of {$total} copied {$copied['label']} points; the others were changed since.");
+            action: $id ? self::undoAction($id) : null);
     }
 
     /** "Right AC", "Both ears BC", plus the curve type when it is not HL. */
@@ -523,24 +444,40 @@ new class extends Component {
 
     public function clearCurve(): void
     {
-        $this->session->audiogramPoints()->where('curve_type', $this->curve)->delete();
+        $points = $this->session->audiogramPoints()->where('curve_type', $this->curve)->get();
+        $begun = $this->begin($points->map(fn (AudiogramPoint $p) => self::keyOf($p))->all());
+        AudiogramPoint::whereKey($points->modelKeys())->delete();
         unset($this->points);
-        $this->dispatch('toast', message: "{$this->curve} points cleared.", type: 'secondary');
+
+        $count = $points->count();
+        $id = $this->record("clear {$this->curve} ({$count} ".str('point')->plural($count).')', $begun);
+        $this->dispatch('toast', message: "{$this->curve} points cleared.", type: 'secondary', action: $id ? self::undoAction($id) : null);
     }
 
     public function toggleOverlay(string $key): void
     {
         abort_unless(isset(self::OVERLAYS[$key]), 400);
-        $this->overlays = in_array($key, $this->overlays, true)
-            ? array_values(array_diff($this->overlays, [$key]))
-            : [...$this->overlays, $key];
+        $begun = $this->begin();
+        $on = ! in_array($key, $this->overlays, true);
+        $this->overlays = $on ? [...$this->overlays, $key] : array_values(array_diff($this->overlays, [$key]));
         $this->saveOptions();
+        $this->record(($on ? 'show ' : 'hide ').self::OVERLAYS[$key][0], $begun);
+    }
+
+    public function updating(string $property): void
+    {
+        if (isset(self::DISPLAY_OPTIONS[$property])) {
+            $this->displayBefore = $this->begin();
+        }
     }
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['hf', 'hideUnmasked', 'offsetBone'], true)) {
+        if (isset(self::DISPLAY_OPTIONS[$property])) {
             $this->saveOptions();
+            if ($this->displayBefore) {
+                $this->record(self::DISPLAY_OPTIONS[$property].($this->{$property} ? ' on' : ' off'), $this->displayBefore);
+            }
         }
 
         if ($property === 'curve') {
@@ -564,6 +501,187 @@ new class extends Component {
             'offset_bone' => $this->offsetBone,
         ]]);
         unset($this->session);
+    }
+
+    // ---- Undo / redo ------------------------------------------------------------
+
+    /** Spot key: one point slot (ear, conduction, curve type, frequency, masked). */
+    private static function key(string $ear, string $conduction, string $curve, int $frequency, bool $masked): string
+    {
+        return "{$ear}|{$conduction}|{$curve}|{$frequency}|".(int) $masked;
+    }
+
+    private static function keyOf(AudiogramPoint $p): string
+    {
+        return self::key($p->ear->value, $p->conduction->value, $p->curve_type->value, $p->frequency_hz, $p->masked);
+    }
+
+    /** Both slots (unmasked and masked) at one frequency. */
+    private static function spotKeys(string $ear, string $conduction, string $curve, int $frequency): array
+    {
+        return [self::key($ear, $conduction, $curve, $frequency, false), self::key($ear, $conduction, $curve, $frequency, true)];
+    }
+
+    private static function stateOf(?AudiogramPoint $p): ?array
+    {
+        return $p ? [
+            'transducer' => $p->transducer?->value, 'stimulus' => $p->stimulus?->value, 'masking_level_db' => $p->masking_level_db,
+            'db_hl' => $p->db_hl, 'no_response' => $p->no_response,
+        ] : null;
+    }
+
+    /** @return array<string, ?array> spot key => current state */
+    private function snapshot(array $keys): array
+    {
+        $current = $this->session->audiogramPoints()->get()->keyBy(fn (AudiogramPoint $p) => self::keyOf($p));
+
+        return collect($keys)->unique()->mapWithKeys(fn (string $k) => [$k => self::stateOf($current->get($k))])->all();
+    }
+
+    private function displayState(): array
+    {
+        $overlays = $this->overlays;
+        sort($overlays);
+
+        return ['overlays' => $overlays, 'hf' => $this->hf, 'hideUnmasked' => $this->hideUnmasked, 'offsetBone' => $this->offsetBone];
+    }
+
+    /** State before a change: the given spots plus the chart display. */
+    private function begin(array $keys = []): array
+    {
+        return ['points' => $this->snapshot($keys), 'display' => $this->displayState()];
+    }
+
+    /** Store what changed since begin() as one undo step; clears the redo list. Returns the step id (null: nothing changed). */
+    private function record(string $label, array $begun): ?string
+    {
+        $after = $this->snapshot(array_keys($begun['points']));
+        $points = [];
+        foreach ($begun['points'] as $k => $before) {
+            if ($before != $after[$k]) {
+                $points[$k] = [$before, $after[$k]];
+            }
+        }
+        $display = [];
+        foreach ($this->displayState() as $field => $now) {
+            if ($begun['display'][$field] != $now) {
+                $display[$field] = [$begun['display'][$field], $now];
+            }
+        }
+        if (! $points && ! $display) {
+            return null;
+        }
+
+        $id = Str::random(10);
+        $this->undoStack = array_slice([...$this->undoStack, compact('id', 'label', 'points', 'display')], -self::HISTORY);
+        $this->redoStack = [];
+
+        return $id;
+    }
+
+    private static function undoAction(string $id): array
+    {
+        return ['label' => 'Undo', 'event' => 'aud-undo-step', 'params' => ['id' => $id]];
+    }
+
+    public function undo(): void
+    {
+        $step = array_pop($this->undoStack);
+        $step ? $this->replay($step, true) : $this->dispatch('toast', type: 'secondary', message: 'Nothing to undo.');
+    }
+
+    public function redo(): void
+    {
+        $step = array_pop($this->redoStack);
+        $step ? $this->replay($step, false) : $this->dispatch('toast', type: 'secondary', message: 'Nothing to redo.');
+    }
+
+    /** "Undo" in a note: that step, even if newer steps came after it (spots changed since are kept). */
+    #[On('aud-undo-step')]
+    public function undoStep(string $id): void
+    {
+        $index = collect($this->undoStack)->search(fn (array $step) => $step['id'] === $id);
+        if ($index === false) {
+            return; // already undone, or no longer in the history
+        }
+        $step = $this->undoStack[$index];
+        array_splice($this->undoStack, $index, 1);
+        $this->replay($step, true);
+    }
+
+    private function replay(array $step, bool $undo): void
+    {
+        [$done, $total] = $this->applyStep($step, $undo);
+
+        if ($undo) {
+            $this->redoStack = array_slice([...$this->redoStack, $step], -self::HISTORY);
+        } else {
+            $this->undoStack = array_slice([...$this->undoStack, $step], -self::HISTORY);
+        }
+
+        // Show the curve type the step changed, so the result is visible.
+        $curves = collect(array_keys($step['points']))->map(fn (string $k) => explode('|', $k)[2])->unique();
+        if ($curves->count() === 1 && $curves->first() !== $this->curve) {
+            $this->curve = $curves->first();
+        }
+
+        $verb = $undo ? 'Undone' : 'Redone';
+        $kept = $total - $done;
+        $this->dispatch('toast', type: $kept ? 'warning' : 'dark', message: match (true) {
+            $kept === 0 => "{$verb}: {$step['label']}.",
+            $done === 0 => 'Nothing '.($undo ? 'undone' : 'redone')." for {$step['label']}: it was all changed since.",
+            default => "{$verb} in part: {$step['label']}. {$kept} of {$total} changed since and ".($kept === 1 ? 'was' : 'were').' kept.',
+        });
+    }
+
+    /**
+     * Put each spot and display option of a step back to its before (undo) or after (redo) state,
+     * but only where it still looks as the step left it. Removals go first, and an unmasked point
+     * is never put back where a masked one now is (the masking rule).
+     *
+     * @return array{0: int, 1: int} changes applied, changes in the step
+     */
+    private function applyStep(array $step, bool $undo): array
+    {
+        [$from, $to] = $undo ? [1, 0] : [0, 1];
+        $current = $this->snapshot(array_keys($step['points']));
+        $done = 0;
+
+        DB::transaction(function () use ($step, $from, $to, $current, &$done) {
+            $changes = collect($step['points'])->sortBy(fn (array $c) => $c[$to] === null ? 0 : 1);
+            foreach ($changes as $k => $change) {
+                if ($current[$k] != $change[$from]) {
+                    continue;
+                }
+                [$ear, $conduction, $curve, $frequency, $masked] = explode('|', $k);
+                $spot = ['ear' => $ear, 'conduction' => $conduction, 'curve_type' => $curve, 'frequency_hz' => (int) $frequency];
+                $points = $this->session->audiogramPoints()->where($spot);
+
+                if ($change[$to] === null) {
+                    (clone $points)->where('masked', (bool) $masked)->delete();
+                } elseif (! $masked && (clone $points)->where('masked', true)->exists()) {
+                    continue;
+                } else {
+                    $this->session->audiogramPoints()->updateOrCreate([...$spot, 'masked' => (bool) $masked], $change[$to]);
+                }
+                $done++;
+            }
+        });
+
+        $display = $this->displayState();
+        foreach ($step['display'] as $field => $change) {
+            if ($display[$field] == $change[$from]) {
+                $this->{$field} = $change[$to];
+                $done++;
+            }
+        }
+        if ($step['display']) {
+            $this->saveOptions();
+        }
+
+        unset($this->points);
+
+        return [$done, count($step['points']) + count($step['display'])];
     }
 
     /** Reject physically meaningless combinations (e.g. bone conduction on FF1). */
@@ -736,6 +854,18 @@ new class extends Component {
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
                 <span class="text-muted fs-12">Examiner: {{ $this->session->examiner_name ?? '—' }} · {{ $this->points->count() }} points</span>
                 <div class="d-flex flex-wrap justify-content-end gap-2">
+                    @php($lastUndo = end($undoStack) ?: null)
+                    @php($lastRedo = end($redoStack) ?: null)
+                    <div class="btn-group btn-group-sm" role="group" aria-label="History">
+                        <button type="button" class="btn btn-light" wire:click="undo" @disabled(! $lastUndo)
+                                title="{{ $lastUndo ? 'Undo: '.$lastUndo['label'].' (Ctrl+Z)' : 'Nothing to undo (Ctrl+Z)' }}">
+                            <i class="ri-arrow-go-back-line" aria-hidden="true"></i><span class="visually-hidden">Undo</span>
+                        </button>
+                        <button type="button" class="btn btn-light" wire:click="redo" @disabled(! $lastRedo)
+                                title="{{ $lastRedo ? 'Redo: '.$lastRedo['label'].' (Ctrl+Y)' : 'Nothing to redo (Ctrl+Y)' }}">
+                            <i class="ri-arrow-go-forward-line" aria-hidden="true"></i><span class="visually-hidden">Redo</span>
+                        </button>
+                    </div>
                     <div class="dropdown" wire:key="copy-bc">
                         <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
                                 title="Copy BC: the unmasked {{ $curve }} bone conduction points to the other ear">
