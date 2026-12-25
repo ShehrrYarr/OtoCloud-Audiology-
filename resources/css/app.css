@@ -298,6 +298,17 @@
     white-space: nowrap;
 }
 
+/* AUD toolbar: one row. When it gets short, Chart options and then the overlays fold to their
+   icons (names stay for screen readers and in the tooltips). */
+.oto-aud-toolbar .card-body { container-type: inline-size; }
+.oto-aud-toolbar .oto-tb-text { margin-left: 0.25rem; }
+@container (max-width: 1250px) {
+    .oto-tb-options { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+}
+@container (max-width: 1170px) {
+    .oto-tb-overlay { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+}
+
 .oto-chart-options {
     min-width: 17rem;
 }

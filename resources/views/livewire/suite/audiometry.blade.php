@@ -691,70 +691,6 @@ new class extends Component {
         </div>
     </div>
 
-    {{-- Toolbar: curve type, counseling overlays, hearing-loss scale, chart options --}}
-    <div class="card oto-aud-toolbar mb-3">
-        <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center column-gap-4 row-gap-2">
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <span class="oto-toolbar-label" id="aud-curve-label">Test symbols</span>
-                <div class="btn-group btn-group-sm" role="group" aria-labelledby="aud-curve-label">
-                    @foreach (CurveType::cases() as $case)
-                        <button type="button" wire:key="curve-{{ $case->value }}" wire:click="$set('curve', '{{ $case->value }}')" aria-pressed="{{ $curve === $case->value ? 'true' : 'false' }}"
-                                @class(['btn d-inline-flex align-items-center gap-1', 'btn-primary' => $curve === $case->value, 'btn-light' => $curve !== $case->value])>
-                            <svg width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true">{!! AudiogramChart::glyph(Ear::Right, Conduction::Air, $case, false, $curve === $case->value ? '#fff' : null) !!}</svg>
-                            {{ $case === CurveType::Tinnitus ? 'Tinnitus' : $case->value }}
-                        </button>
-                    @endforeach
-                </div>
-            </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <span class="oto-toolbar-label" id="aud-scale-label" title="Hearing-loss scale">Scale</span>
-                <div class="btn-group btn-group-sm" role="group" aria-labelledby="aud-scale-label">
-                    @foreach (HearingScale::cases() as $case)
-                        <button type="button" wire:key="scale-{{ $case->value }}" wire:click="$set('scale', '{{ $case->value }}')"
-                                title="{{ $case->label() }}: {{ $case->fullName() }} · PTA {{ $case->rangeLabel(true) }}" aria-pressed="{{ $scale === $case->value ? 'true' : 'false' }}"
-                                @class(['btn', 'btn-primary' => $scale === $case->value, 'btn-light' => $scale !== $case->value])>{{ $case->label() }}</button>
-                    @endforeach
-                </div>
-            </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <span class="oto-toolbar-label" id="aud-overlay-label" title="Counseling overlays">Overlays</span>
-                <div class="d-flex flex-wrap gap-1" role="group" aria-labelledby="aud-overlay-label">
-                    @foreach ($this::OVERLAYS as $key => [$label, $icon])
-                        <button type="button" wire:key="ov-{{ $key }}" wire:click="toggleOverlay('{{ $key }}')" aria-pressed="{{ in_array($key, $overlays, true) ? 'true' : 'false' }}"
-                                @class(['btn btn-sm', 'btn-warning text-dark' => in_array($key, $overlays, true), 'btn-light' => ! in_array($key, $overlays, true)])>
-                            <i class="{{ $icon }} me-1"></i>{{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-            </div>
-
-            @php($chartOptions = (int) $hf + (int) $hideUnmasked + (int) $offsetBone)
-            <div class="dropdown ms-auto">
-                {{-- wire:ignore.self: Livewire re-renders after each switch; keep the menu open. --}}
-                <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" wire:ignore.self>
-                    <i class="ri-settings-3-line me-1"></i>Chart options
-                    @if ($chartOptions)<span class="badge rounded-pill bg-primary ms-1">{{ $chartOptions }}</span>@endif
-                </button>
-                <div class="dropdown-menu dropdown-menu-end p-3 oto-chart-options" wire:ignore.self>
-                    <div class="form-check form-switch mb-2">
-                        <input class="form-check-input" type="checkbox" id="opt-hf" wire:model.live="hf">
-                        <label class="form-check-label" for="opt-hf">HF audiogram (to 20 kHz)</label>
-                    </div>
-                    <div class="form-check form-switch mb-2">
-                        <input class="form-check-input" type="checkbox" id="opt-hide" wire:model.live="hideUnmasked">
-                        <label class="form-check-label" for="opt-hide">Hide unmasked where masked exist</label>
-                    </div>
-                    <div class="form-check form-switch mb-0">
-                        <input class="form-check-input" type="checkbox" id="opt-offset" wire:model.live="offsetBone">
-                        <label class="form-check-label" for="opt-offset">Offset bone symbols</label>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     {{-- Charts --}}
     <div>
             <div class="row g-3">
@@ -843,6 +779,71 @@ new class extends Component {
                     </button>
                 </div>
             </div>
+    </div>
+
+    {{-- Toolbar: curve type, hearing-loss scale, counseling overlays, chart options. One row:
+         labels fold to icons when the row is short (see .oto-aud-toolbar in app.css). --}}
+    <div class="card oto-aud-toolbar mt-3 mb-0">
+        <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center column-gap-3 row-gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="oto-toolbar-label" id="aud-curve-label">Test symbols</span>
+                <div class="btn-group btn-group-sm" role="group" aria-labelledby="aud-curve-label">
+                    @foreach (CurveType::cases() as $case)
+                        <button type="button" wire:key="curve-{{ $case->value }}" wire:click="$set('curve', '{{ $case->value }}')" aria-pressed="{{ $curve === $case->value ? 'true' : 'false' }}"
+                                @class(['btn d-inline-flex align-items-center gap-1', 'btn-primary' => $curve === $case->value, 'btn-light' => $curve !== $case->value])>
+                            <svg width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true">{!! AudiogramChart::glyph(Ear::Right, Conduction::Air, $case, false, $curve === $case->value ? '#fff' : null) !!}</svg>
+                            {{ $case === CurveType::Tinnitus ? 'Tinnitus' : $case->value }}
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="oto-toolbar-label" id="aud-scale-label" title="Hearing-loss scale">Scale</span>
+                <div class="btn-group btn-group-sm" role="group" aria-labelledby="aud-scale-label">
+                    @foreach (HearingScale::cases() as $case)
+                        <button type="button" wire:key="scale-{{ $case->value }}" wire:click="$set('scale', '{{ $case->value }}')"
+                                title="{{ $case->label() }}: {{ $case->fullName() }} · PTA {{ $case->rangeLabel(true) }}" aria-pressed="{{ $scale === $case->value ? 'true' : 'false' }}"
+                                @class(['btn', 'btn-primary' => $scale === $case->value, 'btn-light' => $scale !== $case->value])>{{ $case->label() }}</button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="oto-toolbar-label" id="aud-overlay-label" title="Counseling overlays">Overlays</span>
+                <div class="d-flex flex-wrap gap-1" role="group" aria-labelledby="aud-overlay-label">
+                    @foreach ($this::OVERLAYS as $key => [$label, $icon])
+                        <button type="button" wire:key="ov-{{ $key }}" wire:click="toggleOverlay('{{ $key }}')" aria-pressed="{{ in_array($key, $overlays, true) ? 'true' : 'false' }}"
+                                title="{{ $label }}" @class(['btn btn-sm', 'btn-warning text-dark' => in_array($key, $overlays, true), 'btn-light' => ! in_array($key, $overlays, true)])>
+                            <i class="{{ $icon }} oto-tb-icon"></i><span class="oto-tb-text oto-tb-overlay">{{ $label }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+
+            @php($chartOptions = (int) $hf + (int) $hideUnmasked + (int) $offsetBone)
+            <div class="dropdown ms-auto">
+                {{-- wire:ignore.self: Livewire re-renders after each switch; keep the menu open. --}}
+                <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Chart options" wire:ignore.self>
+                    <i class="ri-settings-3-line oto-tb-icon"></i><span class="oto-tb-text oto-tb-options">Chart options</span>
+                    @if ($chartOptions)<span class="badge rounded-pill bg-primary ms-1">{{ $chartOptions }}</span>@endif
+                </button>
+                <div class="dropdown-menu dropdown-menu-end p-3 oto-chart-options" wire:ignore.self>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="opt-hf" wire:model.live="hf">
+                        <label class="form-check-label" for="opt-hf">HF audiogram (to 20 kHz)</label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="opt-hide" wire:model.live="hideUnmasked">
+                        <label class="form-check-label" for="opt-hide">Hide unmasked where masked exist</label>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="opt-offset" wire:model.live="offsetBone">
+                        <label class="form-check-label" for="opt-offset">Offset bone symbols</label>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     {{-- Quick-entry table: type exact dB values ("120 NR" for no response, empty to delete) --}}
