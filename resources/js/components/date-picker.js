@@ -1,7 +1,7 @@
 /**
  * Herozi's Air Datepicker as an Alpine component bound to a Livewire property.
  *
- *   <div x-data="datePicker({ value: $wire.entangle('form.birth_date'), timepicker: false })" wire:ignore>
+ *   <div x-data="datePicker({ value: $wire.entangle('scheduled_at'), timepicker: true })" wire:ignore>
  *       <input x-ref="input" class="form-control">
  *   </div>
  *

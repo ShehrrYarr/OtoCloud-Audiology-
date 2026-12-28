@@ -463,7 +463,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                             <div class="row mb-3 align-items-center">
                                 <label for="birth_date" class="col-sm-4 col-form-label text-sm-end py-0">Birth date<span class="text-danger ms-1">*</span></label>
                                 <div class="col-sm-8">
-                                    <x-date-picker model="form.birth_date" id="birth_date" :max-date="now()->format('Y-m-d')" wire:key="dp-birth-{{ $selectedId ?? 'new' }}" />
+                                    <x-birth-date model="form.birth_date" id="birth_date" wire:key="dp-birth-{{ $selectedId ?? 'new' }}" />
                                     @error('form.birth_date') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                                 </div>
                             </div>

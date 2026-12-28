@@ -74,7 +74,7 @@ class PatientForm extends Form
                 'required', 'string', 'max:32', 'regex:/^[A-Za-z0-9\-]+$/',
                 Rule::unique('patients', 'person_id')->where('lab_id', $labId)->ignore($this->patient?->id),
             ],
-            'birth_date' => ['required', 'date', 'before_or_equal:today', 'after:1900-01-01'],
+            'birth_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:1900-01-01'],
             'gender' => ['required', new Enum(Gender::class)],
             'phone' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Identifiers::isValidPhone($v) ? $fail('Enter a Pakistani phone number, e.g. 062-2881234.') : null],
             'mobile' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Identifiers::isValidMobile($v) ? $fail('Enter a mobile number like 0300-1234567.') : null],
@@ -98,6 +98,15 @@ class PatientForm extends Form
                     && \App\Models\Doctor::whereKey($v)->whereNotNull('archived_at')->exists()
                     ? $fail('This doctor is archived. Restore them under Lab settings › Referring doctors first.') : null,
             ],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'birth_date.date_format' => 'Enter a real date as day/month/year, e.g. 20/12/2000.',
+            'birth_date.before_or_equal' => "The birth date can't be in the future.",
+            'birth_date.after_or_equal' => 'The birth date must be in 1900 or later.',
         ];
     }
 

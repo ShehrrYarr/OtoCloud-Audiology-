@@ -72,6 +72,32 @@ it('rejects malformed CNIC, mobile and future birth dates', function () {
         ->assertHasErrors(['form.cnic', 'form.mobile', 'form.birth_date']);
 });
 
+it('explains a birth date that is not a usable date', function (string $typed, string $message) {
+    fillClient(Volt::test('pages.lab.clients'), ['birth_date' => $typed])
+        ->call('save')
+        ->assertHasErrors('form.birth_date')
+        ->assertSee($message);
+
+    expect(Patient::count())->toBe(0);
+})->with([
+    'not a real day' => ['31/02/2000', 'Enter a real date as day/month/year, e.g. 20/12/2000.'],
+    'month and day swapped (never read as US order)' => ['05/13/2000', 'Enter a real date as day/month/year, e.g. 20/12/2000.'],
+    'half typed' => ['20/12/', 'Enter a real date as day/month/year, e.g. 20/12/2000.'],
+    'future' => [fn () => now()->addDay()->format('Y-m-d'), "The birth date can't be in the future."],
+    'before 1900' => ['1899-12-31', 'The birth date must be in 1900 or later.'],
+]);
+
+it('accepts a newborn and the birth date can be typed or picked', function () {
+    fillClient(Volt::test('pages.lab.clients'), ['birth_date' => now()->format('Y-m-d')])
+        ->assertSeeHtml('x-data="birthDate(')
+        ->assertSeeHtml('placeholder="dd/mm/yyyy"')
+        ->assertSee('Pick the birth date')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Patient::sole()->birth_date->isToday())->toBeTrue();
+});
+
 it('keeps Person IDs unique within a lab but not across labs', function () {
     $this->createPatient($this->lab, ['person_id' => '20122601']);
     $other = $this->createLab(['code' => 'LHC']);
