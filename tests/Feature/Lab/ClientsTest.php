@@ -16,7 +16,7 @@ function fillClient($component, array $overrides = [])
 {
     $values = [
         'first_name' => 'Safdar', 'last_name' => 'Ali', 'birth_date' => '2000-12-20', 'gender' => 'male',
-        'mobile' => '0300 1234567', 'cnic' => '31202 1234567 8', 'email' => 'Safdar@Example.PK', 'city' => 'Bahawalpur',
+        'mobile' => '0300 1234567', 'cnic' => '31202 1234567 8', 'email' => 'Safdar@Example.PK',
         ...$overrides,
     ];
 
@@ -33,13 +33,11 @@ it('suggests a DDMMYY + counter Person ID for a new client', function () {
     Volt::test('pages.lab.clients')->assertSet('form.person_id', '20122601');
 });
 
-it('creates a client with every OtoAccess field and normalised identifiers', function () {
+it('creates a client with every field and normalised identifiers', function () {
     Storage::fake('lab_files');
 
     $component = fillClient(Volt::test('pages.lab.clients'), [
-        'initials' => 'SA', 'phone' => '062-2881234', 'fax' => '062-2881235', 'address' => 'Circular Road',
-        'address2' => 'Block B', 'zipcode' => '63100', 'country' => 'Pakistan', 'state' => 'Punjab',
-        'county' => 'Bahawalpur', 'category_1' => 'Adult', 'category_2' => 'Tinnitus', 'with_schedule_today' => true,
+        'initials' => 'SA', 'address' => 'Circular Road', 'category_1' => 'Adult', 'category_2' => 'Tinnitus', 'with_schedule_today' => true,
     ])->set('picture', UploadedFile::fake()->image('safdar.jpg'));
 
     $component->call('save')->assertHasNoErrors();
@@ -49,7 +47,7 @@ it('creates a client with every OtoAccess field and normalised identifiers', fun
         ->and($patient->mobile)->toBe('+923001234567')
         ->and($patient->cnic)->toBe('3120212345678')
         ->and($patient->email)->toBe('safdar@example.pk')
-        ->and($patient->phone)->toBe('+92622881234')
+        ->and($patient->address)->toBe('Circular Road')
         ->and($patient->category_2)->toBe('Tinnitus')
         ->and($patient->with_schedule_today)->toBeTrue()
         ->and($patient->picture_path)->not->toBeNull();
@@ -112,11 +110,11 @@ it('loads, edits and deletes a selected client', function () {
 
     Volt::test('pages.lab.clients', ['selectedId' => $patient->id])
         ->assertSet('form.first_name', 'Aswad')
-        ->set('form.city', 'Lodhran')
+        ->set('form.address', 'Railway Road')
         ->call('save')
         ->assertHasNoErrors();
 
-    expect($patient->fresh()->city)->toBe('Lodhran');
+    expect($patient->fresh()->address)->toBe('Railway Road');
 
     Volt::test('pages.lab.clients')->call('select', $patient->id)->call('delete');
 
@@ -183,4 +181,27 @@ it('enforces the plan\'s client limit', function () {
     $this->createPatient($this->lab);
 
     fillClient(Volt::test('pages.lab.clients'))->call('save')->assertHasErrors('form.first_name');
+});
+
+it('no longer asks for phone, fax or the detailed address, and keeps what older clients had', function () {
+    $old = [
+        'phone' => '+92622881234', 'fax' => '+92622881235', 'address2' => 'Block B', 'zipcode' => '63100',
+        'city' => 'Bahawalpur', 'country' => 'Pakistan', 'state' => 'Punjab', 'county' => 'Saddar',
+    ];
+    $patient = $this->createPatient($this->lab, ['first_name' => 'Aswad', ...$old]);
+
+    $clients = Volt::test('pages.lab.clients', ['selectedId' => $patient->id]);
+    foreach (array_keys($old) as $field) {
+        $clients->assertDontSeeHtml('id="'.$field.'"')->assertDontSeeHtml("sortBy('{$field}')");
+    }
+    $clients->assertSeeHtml('id="address"')->assertSeeHtml('id="mobile"')->assertDontSee('Bahawalpur');
+
+    // Saving the shorter form leaves the older details alone.
+    $clients->set('form.first_name', 'Aswa')->call('save')->assertHasNoErrors();
+    expect($patient->fresh()->only(array_keys($old)))->toBe($old)
+        ->and($patient->fresh()->first_name)->toBe('Aswa');
+
+    // Hidden details don't produce unexplained search matches.
+    Volt::test('pages.lab.clients')->set('search', 'Bahawalpur')->assertSee('No clients match your search.')
+        ->call('sortBy', 'city')->assertStatus(400);
 });

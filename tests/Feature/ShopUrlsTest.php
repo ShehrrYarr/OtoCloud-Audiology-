@@ -125,7 +125,7 @@ it('keeps the shop in links built during Livewire actions', function () {
     \Illuminate\Support\Facades\URL::defaults(['lab' => 'stale-value']);
 
     $response = $this->postJson('/livewire/update', ['components' => [[
-        'snapshot' => html_entity_decode($m[1]), 'updates' => [], 'calls' => [['path' => '', 'method' => 'sortBy', 'params' => ['city']]],
+        'snapshot' => html_entity_decode($m[1]), 'updates' => [], 'calls' => [['path' => '', 'method' => 'sortBy', 'params' => ['last_name']]],
     ]]], ['X-Livewire' => '1'])->assertOk();
 
     expect($response->json('components.0.effects.html'))->toContain('/audiology-center-bahawalpur/dashboard')

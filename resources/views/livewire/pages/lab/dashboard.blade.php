@@ -73,7 +73,7 @@ new #[Layout('layouts.app')] #[Title('Dashboard')] class extends Component {
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="bg-body-tertiary">
-                            <tr><th>Person ID</th><th>Name</th><th>Mobile</th><th>City</th></tr>
+                            <tr><th>Person ID</th><th>Name</th><th>Mobile</th></tr>
                         </thead>
                         <tbody>
                             @forelse ($this->recentPatients as $patient)
@@ -81,10 +81,9 @@ new #[Layout('layouts.app')] #[Title('Dashboard')] class extends Component {
                                     <td class="fw-medium">{{ $patient->person_id }}</td>
                                     <td>{{ $patient->full_name }}</td>
                                     <td>{{ $patient->mobile_display ?? '—' }}</td>
-                                    <td>{{ $patient->city ?? '—' }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="text-center text-muted py-5">No clients yet.</td></tr>
+                                <tr><td colspan="3" class="text-center text-muted py-5">No clients yet.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

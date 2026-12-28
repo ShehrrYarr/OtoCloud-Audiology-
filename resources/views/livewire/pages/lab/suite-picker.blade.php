@@ -73,7 +73,7 @@ new #[Layout('layouts.app')] class extends Component {
                                 <span class="badge bg-warning-subtle text-warning ms-1">Today</span>
                             @endif
                         </span>
-                        <span class="d-block fs-12 text-muted">{{ $patient->person_id }} · {{ $patient->city ?? '—' }}</span>
+                        <span class="d-block fs-12 text-muted">{{ $patient->person_id }}</span>
                     </span>
                     <span class="fs-12 text-muted text-end">
                         @if ($patient->last_session_at)

@@ -12,11 +12,6 @@ final class ClientOptions
         'Cochlear implant', 'Referral', 'Follow-up',
     ];
 
-    public const COUNTRIES = [
-        'Pakistan', 'Afghanistan', 'Bangladesh', 'China', 'India', 'Iran', 'Saudi Arabia',
-        'United Arab Emirates', 'Qatar', 'Oman', 'Kuwait', 'United Kingdom', 'United States', 'Canada',
-    ];
-
     /** @return list<string> */
     public static function categories(?Lab $lab): array
     {

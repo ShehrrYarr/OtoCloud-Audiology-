@@ -85,15 +85,13 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                         $query->where(fn ($q) => $q->where('person_id', 'like', "%{$word}%")
                             ->orWhere('first_name', 'like', "%{$word}%")
                             ->orWhere('last_name', 'like', "%{$word}%")
-                            ->orWhere('city', 'like', "%{$word}%")
                             ->orWhere('email', 'like', "%{$word}%"));
                     }
                 });
 
-                // …and a number may also be a phone or CNIC typed with dashes or spaces.
+                // …and a number may also be a mobile or CNIC typed with dashes or spaces.
                 if ($searchDigits) {
                     $query->orWhere('mobile', 'like', "%{$phoneDigits}%")
-                        ->orWhere('phone', 'like', "%{$phoneDigits}%")
                         ->orWhere('cnic', 'like', "%{$digits}%");
                 }
             }))
@@ -183,7 +181,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
 
     public function sortBy(string $field): void
     {
-        abort_unless(in_array($field, ['person_id', 'first_name', 'last_name', 'phone', 'mobile', 'city'], true), 400);
+        abort_unless(in_array($field, ['person_id', 'first_name', 'last_name', 'mobile'], true), 400);
 
         $this->sortDirection = $this->sortField === $field && $this->sortDirection === 'asc' ? 'desc' : 'asc';
         $this->sortField = $field;
@@ -482,9 +480,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                             </div>
 
                             @foreach ([
-                                ['phone', 'Phone', '062-2881234'],
                                 ['mobile', 'Mobile', '0300-1234567'],
-                                ['fax', 'Fax', ''],
                                 ['email', 'Email', 'name@example.com'],
                                 ['cnic', 'CNIC', '31202-1234567-8'],
                             ] as [$field, $label, $placeholder])
@@ -528,36 +524,13 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                                 @error('picture') <div class="col-sm-8 offset-sm-4 text-danger fs-12 mt-1" role="alert">{{ $message }}</div> @enderror
                             </div>
 
-                            @foreach ([['address', 'Address'], ['address2', 'Address2'], ['zipcode', 'Zipcode'], ['city', 'City']] as [$field, $label])
-                                <div class="row mb-3 align-items-center" wire:key="field-{{ $field }}">
-                                    <label for="{{ $field }}" class="col-sm-4 col-form-label text-sm-end py-0">{{ $label }}</label>
-                                    <div class="col-sm-8">
-                                        <input type="text" id="{{ $field }}" wire:model="form.{{ $field }}" class="form-control @error('form.'.$field) is-invalid @enderror">
-                                        @error('form.'.$field) <div class="invalid-feedback">{{ $message }}</div> @enderror
-                                    </div>
-                                </div>
-                            @endforeach
-
                             <div class="row mb-3 align-items-center">
-                                <label for="country" class="col-sm-4 col-form-label text-sm-end py-0">Country</label>
+                                <label for="address" class="col-sm-4 col-form-label text-sm-end py-0">Address</label>
                                 <div class="col-sm-8">
-                                    <select id="country" wire:model="form.country" class="form-select @error('form.country') is-invalid @enderror">
-                                        <option value="">Select…</option>
-                                        @foreach (ClientOptions::COUNTRIES as $country)
-                                            <option value="{{ $country }}" wire:key="country-{{ $loop->index }}">{{ $country }}</option>
-                                        @endforeach
-                                    </select>
+                                    <input type="text" id="address" wire:model="form.address" class="form-control @error('form.address') is-invalid @enderror">
+                                    @error('form.address') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                 </div>
                             </div>
-
-                            @foreach ([['state', 'State'], ['county', 'County']] as [$field, $label])
-                                <div class="row mb-3 align-items-center" wire:key="field-{{ $field }}">
-                                    <label for="{{ $field }}" class="col-sm-4 col-form-label text-sm-end py-0">{{ $label }}</label>
-                                    <div class="col-sm-8">
-                                        <input type="text" id="{{ $field }}" wire:model="form.{{ $field }}" class="form-control">
-                                    </div>
-                                </div>
-                            @endforeach
 
                             <div class="row">
                                 <div class="col-sm-8 offset-sm-4">
@@ -635,7 +608,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
             <table class="table table-hover align-middle mb-0 oto-client-grid">
                 <thead class="bg-body-tertiary">
                     <tr>
-                        @foreach (['person_id' => 'Person ID', 'first_name' => 'First name', 'last_name' => 'Last name', 'phone' => 'Telephone', 'mobile' => 'Mobile', 'city' => 'City'] as $field => $label)
+                        @foreach (['person_id' => 'Person ID', 'first_name' => 'First name', 'last_name' => 'Last name', 'mobile' => 'Mobile'] as $field => $label)
                             <th scope="col" wire:key="th-{{ $field }}">
                                 <button type="button" class="btn btn-link p-0 text-body fw-semibold text-decoration-none" wire:click="sortBy('{{ $field }}')">
                                     {{ $label }} <i class="{{ $sortIcon($field) }}"></i>
@@ -651,12 +624,10 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                             <td class="fw-medium">{{ $patient->person_id }}</td>
                             <td>{{ $patient->first_name }}</td>
                             <td>{{ $patient->last_name }}</td>
-                            <td>{{ $patient->phone_display }}</td>
                             <td>{{ $patient->mobile_display }}</td>
-                            <td>{{ $patient->city }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="text-center text-muted py-5">{{ $search !== '' || $doctorFilter !== '' ? 'No clients match your search.' : 'No clients yet — click New client.' }}</td></tr>
+                        <tr><td colspan="4" class="text-center text-muted py-5">{{ $search !== '' || $doctorFilter !== '' ? 'No clients match your search.' : 'No clients yet — click New client.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

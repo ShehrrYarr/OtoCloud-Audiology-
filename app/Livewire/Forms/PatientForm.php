@@ -11,7 +11,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 use Livewire\Form;
 
-/** Every field of the OtoAccess "Clients" tab. */
+/**
+ * The client form. Phone, fax, address2, zipcode, city, country, state and county
+ * were removed from it (2026-12-28); their columns stay, so older values are kept.
+ */
 class PatientForm extends Form
 {
     public ?Patient $patient = null;
@@ -28,29 +31,13 @@ class PatientForm extends Form
 
     public string $gender = '';
 
-    public string $phone = '';
-
     public string $mobile = '';
-
-    public string $fax = '';
 
     public string $email = '';
 
     public string $cnic = '';
 
     public string $address = '';
-
-    public string $address2 = '';
-
-    public string $zipcode = '';
-
-    public string $city = '';
-
-    public string $country = 'Pakistan';
-
-    public string $state = '';
-
-    public string $county = '';
 
     public string $category_1 = '';
 
@@ -76,18 +63,10 @@ class PatientForm extends Form
             ],
             'birth_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:1900-01-01'],
             'gender' => ['required', new Enum(Gender::class)],
-            'phone' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Identifiers::isValidPhone($v) ? $fail('Enter a Pakistani phone number, e.g. 062-2881234.') : null],
             'mobile' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Identifiers::isValidMobile($v) ? $fail('Enter a mobile number like 0300-1234567.') : null],
-            'fax' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Identifiers::isValidPhone($v) ? $fail('Enter a valid fax number.') : null],
             'email' => ['nullable', 'email', 'max:255'],
             'cnic' => ['nullable', 'string', 'max:15', fn ($a, $v, $fail) => $v && ! Identifiers::isValidCnic($v) ? $fail('Enter a CNIC like 31202-1234567-8.') : null],
             'address' => ['nullable', 'string', 'max:255'],
-            'address2' => ['nullable', 'string', 'max:255'],
-            'zipcode' => ['nullable', 'string', 'max:20'],
-            'city' => ['nullable', 'string', 'max:100'],
-            'country' => ['nullable', Rule::in(ClientOptions::COUNTRIES)],
-            'state' => ['nullable', 'string', 'max:100'],
-            'county' => ['nullable', 'string', 'max:100'],
             'category_1' => ['nullable', Rule::in($categories)],
             'category_2' => ['nullable', Rule::in($categories)],
             'with_schedule_today' => ['boolean'],
@@ -129,14 +108,12 @@ class PatientForm extends Form
 
         $values = [
             ...$patient->only([
-                'first_name', 'last_name', 'initials', 'person_id', 'address', 'address2', 'zipcode', 'city',
-                'country', 'state', 'county', 'category_1', 'category_2', 'email',
+                'first_name', 'last_name', 'initials', 'person_id', 'address',
+                'category_1', 'category_2', 'email',
             ]),
             'birth_date' => $patient->birth_date?->format('Y-m-d'),
             'gender' => $patient->gender?->value,
-            'phone' => $patient->phone_display,
             'mobile' => $patient->mobile_display,
-            'fax' => Identifiers::formatPhone($patient->fax),
             'cnic' => $patient->cnic_display,
         ];
 
