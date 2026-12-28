@@ -93,7 +93,7 @@ it('prints one page for each test done, and tuning fork on page 1 only', functio
     storeModule($this->session, 'abris', ['results' => ['right' => ['result' => 'pass', 'level' => 35], 'left' => ['result' => 'refer']]]);
     storeModule($this->session, 'video_otoscopy', ['right_findings' => ['normal'], 'left_notes' => 'Wax']);
     storeModule($this->session, 'teoae', ['summary' => ['right' => ['result' => 'not_tested']]]);
-    expect(pageTitles($this->session))->toBe(['PURE TONE AUDIOGRAM', 'TYMPANOGRAM', 'TYMPANOGRAM', 'ABRIS']);
+    expect(pageTitles($this->session))->toBe(['PURE TONE AUDIOGRAM', 'TYMPANOGRAM', 'TYMPANOGRAM', 'ABR']);
 
     expect(reportLines($this->session))->toMatchArray([
         'otoscopy_right' => 'Normal canal and TM', 'otoscopy_left' => 'Wax',
@@ -173,7 +173,7 @@ it('fills the plan from the recommendations and can add the referring doctor', f
 
 it('has a Report tab, last in the suite', function () {
     $this->get(route('lab.suite', ['patient' => $this->patient, 'test' => 'report']))->assertOk()
-        ->assertSeeInOrder(['>VIDEO</a>', '>REPORT</a>'], false)->assertSee('History and complaint')->assertSee('Management Plan');
+        ->assertSeeInOrder(['>ABR</a>', '>VIDEO</a>', '>REPORT</a>'], false)->assertSee('History and complaint')->assertSee('Management Plan');
 });
 
 it('leaves the letterhead blank, prints it, or uses the whole page', function () {

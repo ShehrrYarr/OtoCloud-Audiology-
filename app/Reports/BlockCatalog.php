@@ -20,7 +20,7 @@ final class BlockCatalog
         'tf' => 'Tuning fork',
         'speech' => 'Speech',
         'oae' => 'OAE',
-        'abr' => 'ABRIS',
+        'abr' => 'ABR',
         'rem' => 'REM',
         'hit' => 'HIT',
         'vo' => 'Video otoscopy',

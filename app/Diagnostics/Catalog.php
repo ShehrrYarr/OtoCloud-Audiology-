@@ -27,7 +27,7 @@ final class Catalog
         'tf' => ['label' => 'Tuning fork', 'icon' => 'ri-music-2-line', 'modules' => ['tuning_fork']],
         'speech' => ['label' => 'Speech', 'icon' => 'ri-chat-voice-line', 'modules' => ['speech_table', 'speech_graph', 'wr_comments', 'mld', 'sisi', 'quicksin']],
         'oae' => ['label' => 'OAE', 'icon' => 'ri-sound-module-line', 'modules' => ['dpoae', 'teoae']],
-        'abr' => ['label' => 'ABRIS', 'icon' => 'ri-brain-line', 'modules' => ['abris']],
+        'abr' => ['label' => 'ABR', 'icon' => 'ri-brain-line', 'modules' => ['abris']],
         'rem' => ['label' => 'REM', 'icon' => 'ri-hearing-line', 'modules' => ['rem']],
         'hit' => ['label' => 'HIT', 'icon' => 'ri-cpu-line', 'modules' => ['hit']],
         'vo' => ['label' => 'Video', 'icon' => 'ri-camera-lens-line', 'modules' => ['video_otoscopy']],
@@ -230,7 +230,7 @@ final class Catalog
             ],
 
             'abris' => [
-                'label' => 'ABRIS',
+                'label' => 'ABR',
                 'group' => 'abr',
                 'intro' => 'Automated ABR screening result per ear.',
                 'sections' => [
