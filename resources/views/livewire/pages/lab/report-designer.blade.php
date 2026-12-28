@@ -37,8 +37,10 @@ new #[PageLayout('layouts.app')] class extends Component {
     {
         $lab = auth()->user()->lab;
 
-        if (! $templates->find($lab, $this->templateKey)) {
-            $this->templateKey = $templates->defaultKey($lab);
+        $keys = $templates->forDesigner($lab)->pluck('key');
+        if (! $keys->contains($this->templateKey)) {
+            $default = $templates->defaultKey($lab);
+            $this->templateKey = $keys->contains($default) ? $default : 'audiogram';
         }
 
         if (! $this->previewSessionId || ! AudiologySession::whereKey($this->previewSessionId)->exists()) {
@@ -58,7 +60,7 @@ new #[PageLayout('layouts.app')] class extends Component {
     #[Computed]
     public function templates()
     {
-        return app(TemplateRepository::class)->forLab(auth()->user()->lab);
+        return app(TemplateRepository::class)->forDesigner(auth()->user()->lab);
     }
 
     #[Computed]
@@ -156,7 +158,7 @@ new #[PageLayout('layouts.app')] class extends Component {
 
         $audit->log('report_template.deleted', $template, "Report template \"{$template->name}\" deleted");
         $template->delete();
-        $this->redirectRoute('lab.report-designer', ['template' => TemplateRepository::DEFAULT], navigate: true);
+        $this->redirectRoute('lab.report-designer', ['template' => 'audiogram'], navigate: true);
     }
 
     public function setDefault(string $key, TemplateRepository $templates): void

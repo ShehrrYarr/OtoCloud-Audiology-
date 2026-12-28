@@ -48,7 +48,7 @@ it('renders every block type with data and as an empty design placeholder', func
 })->with(fn () => array_keys(BlockCatalog::all()));
 
 it('prints every built-in template for a session', function (string $key) {
-    $this->get(route('lab.reports.preview', [$this->session, 'template' => $key]))
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => $key, 'paper' => 'full']))
         ->assertOk()
         ->assertSee('Audiology Center Bahawalpur')
         ->assertSee('04121701')
@@ -92,7 +92,7 @@ it('explains when the PDF service is down', function () {
 
     $this->get(route('lab.reports.pdf', [$this->session]))->assertStatus(503)->assertSee('print preview')
         // downloads.js opens this instead of asking the failing PDF service again
-        ->assertHeader('X-Report-Preview', route('lab.reports.preview', [$this->session, 'template' => 'audiogram']));
+        ->assertHeader('X-Report-Preview', route('lab.reports.preview', [$this->session, 'template' => 'clinical', 'paper' => 'letterhead']));
 });
 
 it('embeds images in the PDF instead of linking them', function () {
@@ -185,7 +185,7 @@ it('duplicates, favourites, defaults and deletes templates', function () {
 
     Volt::test('pages.lab.report-designer', ['templateKey' => (string) $copy->id])->call('deleteTemplate', (string) $copy->id);
     expect(ReportTemplate::count())->toBe(0)
-        ->and($this->lab->fresh()->setting('reports.default_template'))->toBe('audiogram');
+        ->and($this->lab->fresh()->setting('reports.default_template'))->toBe('clinical');
 });
 
 it('cannot open or delete another lab\'s template', function () {

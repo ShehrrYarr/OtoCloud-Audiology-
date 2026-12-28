@@ -36,6 +36,20 @@
     .oto-report .r-images { display: flex; gap: 3mm; flex-wrap: wrap; }
     .oto-report .r-images img { width: 30mm; height: 30mm; object-fit: cover; border-radius: 50%; background: #000; }
     .oto-report .r-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+    .oto-report .r-patient, .oto-report .r-flow { font-family: Cambria, "Noto Serif", Georgia, "Times New Roman", serif; }
+    .oto-report .r-patient { width: 100%; border-collapse: collapse; font-weight: 700; line-height: 1.2; }
+    .oto-report .r-patient td { padding: 0.9mm 1mm; }
+    .oto-report .r-patient tr:first-child td { border-bottom: 0.3mm solid #4b5563; }
+    .oto-report .r-patient .r-patient-right { width: 38%; border-left: 0.3mm solid #4b5563; padding-left: 4mm; }
+    .oto-report .r-patient .r-patient-ref { font-size: 0.86em; font-weight: 400; }
+    .oto-report .r-flow { height: 100%; overflow: hidden; line-height: 1.38; }
+    .oto-report .r-flow p { margin: 0 0 0.8mm; overflow-wrap: anywhere; }
+    .oto-report .r-flow .r-para { margin-bottom: 3mm; text-align: justify; }
+    .oto-report .r-flow .r-h { font-weight: 700; text-decoration: underline; text-underline-offset: 0.6mm; margin: 3mm 0 0.8mm; }
+    .oto-report .r-flow > .r-h:first-child { margin-top: 0; }
+    .oto-report .r-flow .r-bullet { padding-left: 9mm; position: relative; }
+    .oto-report .r-flow .r-bullet::before { content: "\2022"; position: absolute; left: 4.5mm; }
+    .oto-report .r-fork { display: flex; flex-wrap: wrap; gap: 1mm 12mm; }
     .oto-report .r-legend td, .oto-report .r-legend th { padding: 0.2mm 1mm; text-align: center; }
     .oto-report .r-legend svg { width: 4.5mm; height: 4.5mm; display: inline-block; vertical-align: middle; }
 </style>

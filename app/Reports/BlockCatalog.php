@@ -123,12 +123,19 @@ final class BlockCatalog
             'date' => ['label' => 'Date', 'group' => 'general', 'icon' => 'ri-calendar-line', 'w' => 60, 'h' => 7, 'options' => [
                 'source' => ['type' => 'select', 'label' => 'Date of', 'options' => ['session' => 'Session', 'print' => 'Printing'], 'default' => 'session'],
                 'label' => ['type' => 'text', 'label' => 'Label', 'default' => 'Date'],
+                'format' => ['type' => 'select', 'label' => 'Format', 'options' => ['short' => '17/12/2026', 'long' => 'Thursday, December 17, 2026'], 'default' => 'short'],
                 'align' => [...self::ALIGN, 'default' => 'right'],
                 ...$text(9),
             ]],
             'session' => ['label' => 'Session information', 'group' => 'general', 'icon' => 'ri-file-info-line', 'w' => 120, 'h' => 7, 'options' => [
                 'fields' => ['type' => 'checks', 'label' => 'Fields', 'options' => ['date' => 'Date & time', 'examiner' => 'Examiner', 'protocol' => 'Protocol'], 'default' => ['date', 'examiner', 'protocol']],
                 ...$text(8),
+            ]],
+            'patient_line' => ['label' => 'Patient line', 'group' => 'general', 'icon' => 'ri-profile-line', 'w' => 180, 'h' => 21, 'options' => [
+                ...$text(11),
+            ]],
+            'written_results' => ['label' => 'Written results', 'group' => 'general', 'icon' => 'ri-file-text-line', 'w' => 180, 'h' => 150, 'options' => [
+                ...$text(11),
             ]],
             'diagnosis' => ['label' => 'Diagnosis', 'group' => 'general', 'icon' => 'ri-stethoscope-line', 'w' => 190, 'h' => 24, 'options' => [
                 'title' => ['type' => 'text', 'label' => 'Heading', 'default' => 'Diagnosis / impression'],

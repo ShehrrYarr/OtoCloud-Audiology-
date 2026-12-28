@@ -13,10 +13,12 @@ final class ReportBuilder
         private PdfRenderer $pdf,
     ) {}
 
-    public function html(AudiologySession $session, array $template, bool $forPdf = false, array $toolbar = []): string
+    public function html(AudiologySession $session, array $template, bool $forPdf = false, array $toolbar = [], ?string $paper = null): string
     {
         $context = ReportContext::forSession($session, embedAssets: $forPdf);
-        $layout = $template['layout'];
+        $dynamic = $template['dynamic'] ?? false;
+        $paper = $dynamic ? ClinicalReport::paper($paper) : null;
+        $layout = $dynamic ? ClinicalReport::layout($context, $paper) : $template['layout'];
         $context->pageCount = count($layout['pages']);
 
         $pages = [];
@@ -36,12 +38,17 @@ final class ReportBuilder
             'templateKey' => $template['key'],
             'templates' => $toolbar['templates'] ?? [],
             'pdfUrl' => $toolbar['pdf_url'] ?? null,
+            // Paper choices exist only for the clinical report: value => [label, url].
+            'papers' => $dynamic ? ($toolbar['papers'] ?? []) : [],
+            'paper' => $paper,
+            'flow' => str_contains(implode('', $pages), 'class="r-flow"'),
+            'letterhead' => $paper === 'letterhead' ? ClinicalReport::margins($context->lab, $paper) : null,
         ])->render();
     }
 
-    public function pdf(AudiologySession $session, array $template): string
+    public function pdf(AudiologySession $session, array $template, ?string $paper = null): string
     {
-        return $this->pdf->render($this->html($session, $template, forPdf: true), $template['layout']['orientation']);
+        return $this->pdf->render($this->html($session, $template, forPdf: true, paper: $paper), $template['layout']['orientation']);
     }
 
     public function filename(AudiologySession $session, array $template): string

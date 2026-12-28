@@ -422,6 +422,15 @@ final class Catalog
         return array_diff(array_keys($data), self::get($key)['settings'] ?? []) === [] ? [] : $data;
     }
 
+    /** Does a payload hold a result, beyond settings and "not tested"? */
+    public static function hasResults(string $key, array $data): bool
+    {
+        $results = array_diff_key($data, array_flip(self::get($key)['settings'] ?? []));
+
+        return collect(\Illuminate\Support\Arr::dot($results))
+            ->contains(fn ($v) => $v !== null && $v !== '' && $v !== [] && $v !== 'not_tested');
+    }
+
     /** Values a new, empty form starts with. */
     public static function defaults(string $key): array
     {

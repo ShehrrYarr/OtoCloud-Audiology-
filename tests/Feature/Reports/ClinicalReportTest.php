@@ -1,0 +1,245 @@
+<?php
+
+use App\Models\AudiogramPoint;
+use App\Models\AudiologySession;
+use App\Models\DiagnosticModuleData;
+use App\Models\TympanometryRecord;
+use App\Reports\ClinicalReport;
+use App\Reports\ReportContext;
+use App\Reports\WrittenReport;
+use App\Support\Demo\SampleClinicData;
+use Livewire\Volt\Volt;
+
+beforeEach(function () {
+    $this->lab = $this->createLab(['code' => 'ACB', 'name' => 'Audiology Center Bahawalpur']);
+    $this->lab->update(['phone' => '062-2881234']);
+    $this->actingAs($this->adminOf($this->lab));
+    $this->patient = $this->createPatient($this->lab, ['first_name' => 'Sample', 'last_name' => 'Patient', 'person_id' => '01012601', 'gender' => 'male', 'birth_date' => '1997-03-01']);
+    $this->session = AudiologySession::create(['patient_id' => $this->patient->id, 'session_datetime' => '2026-12-17 16:30:00']);
+});
+
+function storeAir(AudiologySession $session, string $ear, array $levels, array $extra = []): void
+{
+    foreach ($levels as $hz => $db) {
+        AudiogramPoint::create(['audiology_session_id' => $session->id, 'ear' => $ear, 'conduction' => 'air', 'frequency_hz' => $hz, 'db_hl' => $db, ...$extra]);
+    }
+}
+
+function storeTymp(AudiologySession $session, string $ear, ?int $pressure, ?float $compliance, int $probe = 226): void
+{
+    TympanometryRecord::create(['audiology_session_id' => $session->id, 'patient_id' => $session->patient_id, 'ear' => $ear, 'probe_hz' => $probe,
+        'volume_ml' => 1.2, 'pressure_dapa' => $pressure, 'compliance_ml' => $compliance, 'recorded_at' => now()]);
+}
+
+function storeModule(AudiologySession $session, string $key, array $payload): void
+{
+    DiagnosticModuleData::create(['audiology_session_id' => $session->id, 'module_key' => $key, 'payload_json' => $payload]);
+}
+
+function reportContext(AudiologySession $session): ReportContext
+{
+    return ReportContext::forSession(AudiologySession::findOrFail($session->id));
+}
+
+function reportLines(AudiologySession $session): array
+{
+    return collect((new WrittenReport(reportContext($session)))->lines())->map(fn ($l) => $l['text'])->all();
+}
+
+/** Titles of the pages after page 1. */
+function pageTitles(AudiologySession $session, string $paper = 'letterhead'): array
+{
+    return collect(ClinicalReport::layout(reportContext($session), $paper)['pages'])->skip(1)
+        ->map(fn ($p) => collect($p['blocks'])->firstWhere('type', 'title')['options']['text'])->values()->all();
+}
+
+it('writes page 1 like the clinic\'s own sheet', function () {
+    storeAir($this->session, 'right', [250 => 10, 500 => 10, 1000 => 15, 2000 => 10, 4000 => 10, 8000 => 5]);
+    storeAir($this->session, 'left', [250 => 15, 500 => 10, 1000 => 10, 2000 => 10, 4000 => 10, 8000 => 5]);
+    storeTymp($this->session, 'right', -4, 0.66);
+    storeTymp($this->session, 'left', -4, 0.91);
+    storeModule($this->session, 'tuning_fork', ['frequency' => 512, 'weber' => 'central', 'results' => ['right' => ['rinne' => 'positive'], 'left' => ['rinne' => 'positive']]]);
+
+    Volt::test('suite.report', ['session' => $this->session])
+        ->call('saveLine', 'history', 'Reduced hearing in both ears for one year.')
+        ->call('saveLine', 'otoscopy_right', 'Clear Canal, intact TM')
+        ->call('saveLine', 'otoscopy_left', 'Clear Canal, intact TM')
+        ->call('saveLine', 'plan', 'Refer back to Dr. Example')
+        ->assertHasNoErrors();
+
+    $this->get(route('lab.reports.preview', $this->session))->assertOk()->assertSeeInOrder([
+        'Name:', 'Sample Patient', '17-December-2026', '29y/Male', 'ACB-01012601',
+        'Reduced hearing in both ears',
+        'Clinical Examinations, Pure Tone Audiometry, Tympanometry and Tuning Fork tests done for hearing and middle ear evaluation.',
+        'Otoscopic Examinations:', 'Clear Canal, intact TM',
+        'Tuning Fork Tests:', 'Rinne:', 'Positive', 'Weber:', 'Central',
+        'Tympanometry:', 'Normal Tympanogram.', 'Normal Tympanogram.',
+        'Pure Tone Audiometry:', 'Hearing threshold levels are within normal range.',
+        'Management Plan:', 'Refer back to Dr. Example',
+        'PURE TONE AUDIOGRAM', 'Thursday, December 17, 2026', 'TYMPANOGRAM', 'Normal Tympanometric Ranges',
+    ])->assertDontSee('Bing')->assertDontSee('Schwabach');
+});
+
+it('prints one page for each test done, and tuning fork on page 1 only', function () {
+    expect(pageTitles($this->session))->toBe([]);
+
+    storeModule($this->session, 'tuning_fork', ['frequency' => 512, 'weber' => 'left']);
+    storeModule($this->session, 'wr_comments', ['general' => 'Reliable.']);
+    expect(pageTitles($this->session))->toBe([]);
+
+    storeAir($this->session, 'right', [1000 => 40]);
+    storeTymp($this->session, 'right', 0, 0.8);
+    storeTymp($this->session, 'right', 0, 1.8, 1000);
+    storeModule($this->session, 'abris', ['results' => ['right' => ['result' => 'pass', 'level' => 35], 'left' => ['result' => 'refer']]]);
+    storeModule($this->session, 'video_otoscopy', ['right_findings' => ['normal'], 'left_notes' => 'Wax']);
+    storeModule($this->session, 'teoae', ['summary' => ['right' => ['result' => 'not_tested']]]);
+    expect(pageTitles($this->session))->toBe(['PURE TONE AUDIOGRAM', 'TYMPANOGRAM', 'TYMPANOGRAM', 'ABRIS']);
+
+    expect(reportLines($this->session))->toMatchArray([
+        'otoscopy_right' => 'Normal canal and TM', 'otoscopy_left' => 'Wax',
+        'imp_left' => 'Not tested.', 'aud_left' => 'Not tested.',
+        'abris_right' => 'Pass at 35 dB nHL.', 'abris_left' => 'Refer.', 'wr_comments_general' => 'Reliable.',
+    ])->not->toHaveKey('teoae_right');
+});
+
+it('describes hearing levels without overstating them', function (array $levels, string $expected, array $extra = []) {
+    storeAir($this->session, 'right', $levels, $extra);
+    expect(reportLines($this->session)['aud_right'])->toBe($expected);
+})->with([
+    'normal' => [[250 => 20, 500 => 20, 1000 => 15, 2000 => 20, 4000 => 20], 'Hearing threshold levels are within normal range.'],
+    'normal average, raised 8 kHz' => [[250 => 10, 500 => 10, 1000 => 10, 2000 => 10, 4000 => 10, 8000 => 60], 'Pure tone average is within normal range (10 dB HL), with raised thresholds at 8 kHz.'],
+    'moderate' => [[250 => 50, 500 => 50, 1000 => 50, 2000 => 50, 4000 => 50], 'Moderate hearing loss (PTA 50 dB HL, BSA).'],
+    'too few frequencies' => [[1000 => 60], 'Raised thresholds at 1 kHz. Not enough thresholds for a pure tone average.'],
+    'no response is never normal' => [[250 => 20, 500 => 20, 1000 => 20, 2000 => 20, 4000 => 20], 'Pure tone average is within normal range (20 dB HL), with raised thresholds at 250 Hz, 500 Hz, 1 kHz, 2 kHz and 4 kHz.', ['no_response' => true]],
+]);
+
+it('names the tympanogram type', function (?int $pressure, ?float $compliance, string $expected) {
+    storeTymp($this->session, 'left', $pressure, $compliance);
+    expect(reportLines($this->session)['imp_left'])->toBe($expected);
+})->with([
+    [-4, 0.9, 'Normal Tympanogram.'], [0, 0.25, 'Type As tympanogram (reduced compliance).'], [0, 2.4, 'Type Ad tympanogram (increased compliance).'],
+    [null, 0.1, 'Type B (flat) tympanogram.'], [-220, 0.6, 'Type C tympanogram (negative middle ear pressure).'],
+]);
+
+it('keeps edited wording and points out results that changed since', function () {
+    storeTymp($this->session, 'right', -4, 0.7);
+    $form = Volt::test('suite.report', ['session' => $this->session])->assertSee('Normal Tympanogram.');
+
+    $form->call('saveLine', 'imp_right', 'Normal middle ear function.')->assertSee('Back to automatic text');
+    expect(reportLines($this->session)['imp_right'])->toBe('Normal middle ear function.');
+
+    TympanometryRecord::query()->update(['pressure_dapa' => -250]);
+    Volt::test('suite.report', ['session' => $this->session->fresh()])
+        ->assertSee('Normal middle ear function.')
+        ->assertSee('The results changed after you edited this.')
+        ->call('useAutomatic', 'imp_right')
+        ->assertDontSee('The results changed after you edited this.');
+    expect($this->session->fresh()->report_json)->toBeNull();
+
+    // Emptying a box also goes back to the automatic text; unknown boxes are refused.
+    $form = Volt::test('suite.report', ['session' => $this->session->fresh()]);
+    $form->call('saveLine', 'imp_right', 'x')->call('saveLine', 'imp_right', '');
+    expect(reportLines($this->session)['imp_right'])->toBe('Type C tympanogram (negative middle ear pressure).');
+    $form->call('saveLine', 'imp_right', str_repeat('x', 3001))->assertHasErrors('line.imp_right');
+    expect($this->session->fresh()->report_json)->toBeNull();
+    $form->call('saveLine', 'made_up', 'x')->assertStatus(400);
+});
+
+it('fills the plan from the recommendations and can add the referring doctor', function () {
+    $doctor = App\Models\Doctor::create(['name' => 'Dr. Test Example']);
+    $this->patient->update(['referring_doctor_id' => $doctor->id]);
+    $this->session->update(['recommendations' => 'Re-test in 3 months']);
+
+    Volt::test('suite.report', ['session' => $this->session->fresh()])
+        ->assertSee('Re-test in 3 months')
+        ->call('addReferral')->call('addReferral');
+    expect(reportLines($this->session)['plan'])->toBe("Re-test in 3 months\nRefer back to Dr. Test Example");
+});
+
+it('has a Report tab, last in the suite', function () {
+    $this->get(route('lab.suite', ['patient' => $this->patient, 'test' => 'report']))->assertOk()
+        ->assertSeeInOrder(['>VIDEO</a>', '>REPORT</a>'], false)->assertSee('History and complaint')->assertSee('Management Plan');
+});
+
+it('leaves the letterhead blank, prints it, or uses the whole page', function () {
+    storeAir($this->session, 'right', [1000 => 40]);
+    $url = fn (?string $paper) => route('lab.reports.preview', [$this->session, 'paper' => $paper]);
+
+    // The lab's phone number only appears in the printed header.
+    $this->get(route('lab.reports.preview', $this->session))->assertSee('Left blank for your printed header')->assertDontSee('062-2881234')->assertDontSee('oto-rb-signature', false);
+    $this->get($url('full'))->assertSee('Tel: 062-2881234')->assertSee('oto-rb-signature', false)->assertSee('Page 1 of 2')->assertDontSee('Left blank for your printed header');
+    $this->get($url('plain'))->assertDontSee('062-2881234')->assertDontSee('oto-rb-signature', false)->assertDontSee('Left blank for your printed header');
+    $this->get($url('nonsense'))->assertOk()->assertSee('Left blank for your printed header');
+});
+
+it('keeps every page inside the margins, without overlaps', function (string $paper, array $settings) {
+    $this->lab->update(['settings_json' => ['reports' => $settings]]);
+    $session = app(SampleClinicData::class)->addSession($this->patient, 'aswad', now()->subDay(), 'ADM');
+    [$top, $bottom] = ClinicalReport::margins($this->lab->fresh(), $paper);
+    $frame = ['clinic', 'logo', 'line', 'signature', 'page_number'];
+
+    foreach (ClinicalReport::layout(reportContext($session), $paper)['pages'] as $n => $page) {
+        foreach ($page['blocks'] as $i => $a) {
+            expect($a['x'] + $a['w'])->toBeLessThanOrEqual(200)->and($a['y'] + $a['h'])->toBeLessThanOrEqual(297);
+            if (! in_array($a['type'], $frame, true)) {
+                expect($a['h'])->toBeGreaterThan(4)->and($a['y'])->toBeGreaterThanOrEqual($top)->and($a['y'] + $a['h'])->toBeLessThanOrEqual(297 - $bottom + 0.01, "page {$n}: {$a['type']}");
+            }
+            foreach (array_slice($page['blocks'], $i + 1) as $b) {
+                $overlap = $a['x'] < $b['x'] + $b['w'] && $b['x'] < $a['x'] + $a['w'] && $a['y'] < $b['y'] + $b['h'] - 0.01 && $b['y'] < $a['y'] + $a['h'] - 0.01;
+                expect($overlap)->toBeFalse("page {$n}: {$a['type']} overlaps {$b['type']}");
+            }
+        }
+    }
+})->with([
+    'clinic paper' => ['letterhead', []],
+    'largest letterhead' => ['letterhead', ['letterhead_top' => 70, 'letterhead_bottom' => 90]],
+    'printed header' => ['full', []],
+    'whole page' => ['plain', []],
+]);
+
+it('offers the paper choice in the print wizard, for this report only', function () {
+    Volt::test('pages.lab.reports', ['sessionId' => $this->session->id])
+        ->assertSet('templateKey', 'clinical')
+        ->assertSee('Letterhead paper (header and footer left blank)')
+        ->assertDontSee('Open in designer')
+        ->set('paper', 'plain')
+        ->assertSee(e(route('lab.reports.pdf', [$this->session, 'template' => 'clinical', 'paper' => 'plain'])), false)
+        ->set('paper', 'nonsense')->assertSet('paper', 'letterhead')
+        ->call('chooseTemplate', 'audiogram')
+        ->assertDontSee('Letterhead paper (header and footer left blank)')
+        ->assertSee('Open in designer');
+
+    // Its pages depend on the session, so the designer doesn't offer it.
+    Volt::test('pages.lab.report-designer', ['templateKey' => 'clinical'])->assertSet('templateKey', 'audiogram')->assertDontSee('Clinical report');
+});
+
+it('lets the lab measure its letterhead', function () {
+    Volt::test('pages.lab.settings')
+        ->assertSet('letterhead_top', '48')->assertSet('letterhead_bottom', '72')
+        ->set('letterhead_top', '95')->call('save')->assertHasErrors('letterhead_top')
+        ->set('letterhead_top', '55')->set('letterhead_bottom', '60')->call('save')->assertHasNoErrors();
+
+    expect(ClinicalReport::margins($this->lab->fresh(), 'letterhead'))->toBe([55.0, 60.0]);
+});
+
+it('gives patients the same report with the printed header', function () {
+    $customer = $this->createCustomer($this->lab);
+    $session = AudiologySession::create(['patient_id' => App\Models\Patient::where('user_id', $customer->id)->sole()->id, 'session_datetime' => now(), 'status' => 'final']);
+    storeAir($session, 'right', [1000 => 40]);
+    $this->lab->update(['settings_json' => ['reports' => ['default_template' => 'tympanogram']]]);
+    $this->actingAs($customer)->get(route('portal.reports.preview', $session))->assertOk()
+        ->assertSee('062-2881234')->assertSee('Pure Tone Audiometry:')->assertDontSee('Left blank for your printed header')->assertDontSee('paper-switch', false);
+});
+
+it('makes the report the default of labs that had chosen another, and remembers it', function () {
+    $this->lab->update(['settings_json' => ['reports' => ['default_template' => 'combined', 'signatory_name' => 'Dr. A'], 'client_categories' => ['Adult']]]);
+    $migration = require database_path('migrations/2026_12_28_000100_add_clinical_report.php');
+    $migration->down();
+    $migration->up();
+
+    $lab = $this->lab->fresh();
+    expect(app(App\Reports\TemplateRepository::class)->defaultKey($lab))->toBe('clinical')
+        ->and($lab->setting('reports.previous_default_template'))->toBe('combined')
+        ->and($lab->setting('reports.signatory_name'))->toBe('Dr. A')
+        ->and($lab->setting('client_categories'))->toBe(['Adult']);
+});

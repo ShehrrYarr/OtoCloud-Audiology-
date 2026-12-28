@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Models\AudiologySession;
 use App\Portal\PortalAccess;
+use App\Reports\ClinicalReport;
 use App\Reports\ReportBuilder;
 use App\Reports\TemplateRepository;
 use App\Services\AuditLogger;
@@ -13,7 +14,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Throwable;
 
-/** A customer's own reports, printed with the lab's default template. */
+/** A customer's own reports: the clinical report, with the lab's header and footer (they have no letterhead paper). */
 class ReportController extends Controller
 {
     public function __construct(
@@ -24,21 +25,21 @@ class ReportController extends Controller
     public function preview(Request $request, AudiologySession $session): Response
     {
         $session = $this->authorizeSession($session);
-        $template = $this->templates->findOrDefault($request->user()->lab, null);
+        $template = $this->templates->find($request->user()->lab, ClinicalReport::KEY);
 
         return response($this->builder->html($session, $template, toolbar: [
             'templates' => [],
             'pdf_url' => route('portal.reports.pdf', $session),
-        ]));
+        ], paper: 'full'));
     }
 
     public function pdf(Request $request, AudiologySession $session, AuditLogger $audit): Response
     {
         $session = $this->authorizeSession($session);
-        $template = $this->templates->findOrDefault($request->user()->lab, null);
+        $template = $this->templates->find($request->user()->lab, ClinicalReport::KEY);
 
         try {
-            $pdf = $this->builder->pdf($session, $template);
+            $pdf = $this->builder->pdf($session, $template, 'full');
         } catch (Throwable $e) {
             report($e);
 

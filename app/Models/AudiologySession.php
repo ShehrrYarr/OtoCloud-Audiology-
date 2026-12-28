@@ -18,7 +18,7 @@ class AudiologySession extends Model
 
     protected $fillable = [
         'lab_id', 'patient_id', 'examiner_name', 'protocol_name', 'session_datetime', 'comments',
-        'diagnosis', 'recommendations', 'counseling_overlays_json', 'status',
+        'diagnosis', 'recommendations', 'report_json', 'counseling_overlays_json', 'status',
     ];
 
     protected function casts(): array
@@ -26,6 +26,7 @@ class AudiologySession extends Model
         return [
             'session_datetime' => 'datetime',
             'counseling_overlays_json' => 'array',
+            'report_json' => 'array',
             'status' => SessionStatus::class,
         ];
     }

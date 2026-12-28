@@ -2,6 +2,7 @@
 
 use App\Enums\HearingScale;
 use App\Models\Lab;
+use App\Reports\ClinicalReport;
 use App\Reports\TemplateRepository;
 use App\Services\AuditLogger;
 use App\Support\ClientOptions;
@@ -32,6 +33,10 @@ new #[Layout('layouts.app')] class extends Component {
 
     public string $default_template = '';
 
+    public string $letterhead_top = '';
+
+    public string $letterhead_bottom = '';
+
     public string $categories = '';
 
     public string $hearing_scale = 'bsa';
@@ -54,6 +59,8 @@ new #[Layout('layouts.app')] class extends Component {
             'signatory_name' => (string) $lab->setting('reports.signatory_name'),
             'signatory_title' => (string) $lab->setting('reports.signatory_title'),
             'default_template' => $templates->defaultKey($lab),
+            'letterhead_top' => (string) $lab->setting('reports.letterhead_top', ClinicalReport::LETTERHEAD_TOP),
+            'letterhead_bottom' => (string) $lab->setting('reports.letterhead_bottom', ClinicalReport::LETTERHEAD_BOTTOM),
             'categories' => implode("\n", ClientOptions::categories($lab)),
             'hearing_scale' => HearingScale::forLab($lab)->value,
         ]);
@@ -87,9 +94,12 @@ new #[Layout('layouts.app')] class extends Component {
             'signatory_name' => ['nullable', 'string', 'max:80'],
             'signatory_title' => ['nullable', 'string', 'max:80'],
             'default_template' => ['required', 'string'],
+            // At least 137 mm stays free for the results.
+            'letterhead_top' => ['required', 'numeric', 'between:5,70'],
+            'letterhead_bottom' => ['required', 'numeric', 'between:5,90'],
             'categories' => ['nullable', 'string', 'max:2000'],
             'hearing_scale' => ['required', Rule::enum(HearingScale::class)],
-        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale']);
+        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale', 'letterhead_top' => 'header space', 'letterhead_bottom' => 'footer space']);
 
         if (! $this->templates->firstWhere('key', $data['default_template'])) {
             $this->addError('default_template', 'Choose one of your templates.');
@@ -105,6 +115,8 @@ new #[Layout('layouts.app')] class extends Component {
         data_set($settings, 'reports.signatory_name', $data['signatory_name'] ?: null);
         data_set($settings, 'reports.signatory_title', $data['signatory_title'] ?: null);
         data_set($settings, 'reports.default_template', $data['default_template']);
+        data_set($settings, 'reports.letterhead_top', (float) $data['letterhead_top']);
+        data_set($settings, 'reports.letterhead_bottom', (float) $data['letterhead_bottom']);
         $settings['client_categories'] = $categories;
         data_set($settings, 'audiogram.hearing_scale', $data['hearing_scale']);
 
@@ -251,6 +263,22 @@ new #[Layout('layouts.app')] class extends Component {
                                 @endforeach
                             </select>
                             @error('default_template') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="col-12">
+                            <div class="fw-medium mb-1">Letterhead paper</div>
+                            <p class="text-muted fs-13 mb-2">Space the clinical report leaves blank for your printed header and footer. Measure it on your paper with a ruler.</p>
+                            <div class="row g-3">
+                                @foreach (['letterhead_top' => 'Header space', 'letterhead_bottom' => 'Footer space'] as $field => $label)
+                                    <div class="col-md-4" wire:key="lh-{{ $field }}">
+                                        <label class="form-label" for="s-{{ $field }}">{{ $label }}</label>
+                                        <div class="input-group has-validation">
+                                            <input id="s-{{ $field }}" type="number" min="5" max="{{ $field === 'letterhead_top' ? 70 : 90 }}" step="1" wire:model="{{ $field }}" class="form-control @error($field) is-invalid @enderror">
+                                            <span class="input-group-text">mm</span>
+                                            @error($field) <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                     </div>
 

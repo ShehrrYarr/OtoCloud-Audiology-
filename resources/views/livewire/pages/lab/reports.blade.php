@@ -4,6 +4,7 @@ use App\Diagnostics\Catalog;
 use App\Models\AudiologySession;
 use App\Models\Patient;
 use App\Reports\BlockCatalog;
+use App\Reports\ClinicalReport;
 use App\Reports\TemplateRepository;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -20,6 +21,10 @@ new #[Layout('layouts.app')] class extends Component {
 
     #[Url(as: 'template')]
     public string $templateKey = '';
+
+    /** Clinical report only: letterhead paper, printed header and footer, or neither. */
+    #[Url(except: 'letterhead')]
+    public string $paper = 'letterhead';
 
     public string $search = '';
 
@@ -40,6 +45,7 @@ new #[Layout('layouts.app')] class extends Component {
         if (! $templates->find($lab, $this->templateKey)) {
             $this->templateKey = $templates->defaultKey($lab);
         }
+        $this->paper = ClinicalReport::paper($this->paper);
     }
 
     public function rendering($view): void
@@ -102,6 +108,19 @@ new #[Layout('layouts.app')] class extends Component {
     {
         abort_unless($this->templates->firstWhere('key', $key), 404);
         $this->templateKey = $key;
+    }
+
+    public function updatedPaper(): void
+    {
+        $this->paper = ClinicalReport::paper($this->paper);
+    }
+
+    /** Address parameters for the preview and the PDF. */
+    public function printQuery(): array
+    {
+        $dynamic = $this->templates->firstWhere('key', $this->templateKey)['dynamic'] ?? false;
+
+        return ['template' => $this->templateKey, ...($dynamic ? ['paper' => $this->paper] : [])];
     }
 
     /** Tests recorded in a session, as short badges. */
@@ -187,9 +206,22 @@ new #[Layout('layouts.app')] class extends Component {
         <div class="col-xl-6">
             <div class="card mb-0 h-100">
                 <div class="card-header py-3 d-flex align-items-center">
-                    <h6 class="mb-0 fw-semibold flex-grow-1"><span class="badge bg-primary rounded-pill me-2">3</span>Template</h6>
-                    <a href="{{ route('lab.report-designer', ['template' => $templateKey]) }}" wire:navigate class="btn btn-sm btn-light"><i class="ri-layout-masonry-line me-1"></i>Open in designer</a>
+                    <h6 class="mb-0 fw-semibold flex-grow-1"><span class="badge bg-primary rounded-pill me-2">3</span>Report</h6>
+                    @unless (isset($this->printQuery()['paper']))
+                        <a href="{{ route('lab.report-designer', ['template' => $templateKey]) }}" wire:navigate class="btn btn-sm btn-light"><i class="ri-layout-masonry-line me-1"></i>Open in designer</a>
+                    @endunless
                 </div>
+                @if (isset($this->printQuery()['paper']))
+                    <fieldset class="px-4 pt-3">
+                        <legend class="fs-13 fw-semibold mb-2">Paper</legend>
+                        @foreach (ClinicalReport::PAPERS as $value => $label)
+                            <div class="form-check mb-1" wire:key="paper-{{ $value }}">
+                                <input class="form-check-input" type="radio" name="paper" id="paper-{{ $value }}" value="{{ $value }}" wire:model.live="paper">
+                                <label class="form-check-label" for="paper-{{ $value }}">{{ $label }}</label>
+                            </div>
+                        @endforeach
+                    </fieldset>
+                @endif
                 <div class="card-body">
                     <div class="row g-3">
                         @foreach ($this->templates as $t)
@@ -217,7 +249,7 @@ new #[Layout('layouts.app')] class extends Component {
                                     <span class="d-flex flex-wrap gap-1 mt-1">
                                         @if ($t['default'])<span class="badge bg-success-subtle text-success">Default</span>@endif
                                         <span class="badge bg-light text-body">{{ $t['builtin'] ? 'Built-in' : 'Custom' }}</span>
-                                        <span class="badge bg-light text-body">{{ count($layout['pages']) }} {{ str('page')->plural(count($layout['pages'])) }}</span>
+                                        <span class="badge bg-light text-body">{{ $t['dynamic'] ? 'Page per test' : count($layout['pages']).' '.str('page')->plural(count($layout['pages'])) }}</span>
                                     </span>
                                 </button>
                             </div>
@@ -227,10 +259,10 @@ new #[Layout('layouts.app')] class extends Component {
                 <div class="card-footer d-flex flex-wrap align-items-center gap-2 py-3">
                     @if ($sessionId)
                         <span class="text-muted fs-13 me-auto">{{ $this->client?->full_name }} · {{ $this->sessions->firstWhere('id', $sessionId)?->session_datetime->format('d M Y') }}</span>
-                        <a class="btn btn-light" target="_blank" rel="noopener" href="{{ route('lab.reports.preview', [$sessionId, 'template' => $templateKey]) }}">
+                        <a class="btn btn-light" target="_blank" rel="noopener" href="{{ route('lab.reports.preview', [$sessionId, ...$this->printQuery()]) }}">
                             <i class="ri-eye-line me-1"></i>Print preview
                         </a>
-                        <a class="btn btn-primary" data-download href="{{ route('lab.reports.pdf', [$sessionId, 'template' => $templateKey]) }}">
+                        <a class="btn btn-primary" data-download href="{{ route('lab.reports.pdf', [$sessionId, ...$this->printQuery()]) }}">
                             <i class="ri-file-pdf-2-line me-1"></i>Download PDF
                         </a>
                     @else

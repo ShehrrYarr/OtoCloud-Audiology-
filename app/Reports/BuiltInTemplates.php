@@ -5,13 +5,20 @@ namespace App\Reports;
 /**
  * Templates every lab starts with (the Print Wizard's "Audiogram",
  * "Tympanogram" and "Combine PTA & Tymp", plus a multi-page full report).
- * Read-only: labs duplicate them in the designer to make their own.
+ * Read-only: labs duplicate them in the designer to make their own. A
+ * 'dynamic' template builds its pages per session and isn't in the designer.
  */
 final class BuiltInTemplates
 {
     public static function all(): array
     {
         return [
+            ClinicalReport::KEY => [
+                'name' => 'Clinical report',
+                'description' => 'Written results on page 1, then one page for each test done in the session.',
+                'layout' => ClinicalReport::sample(),
+                'dynamic' => true,
+            ],
             'audiogram' => [
                 'name' => 'Audiogram',
                 'description' => 'Pure tone audiogram, both ears, with legend and findings.',

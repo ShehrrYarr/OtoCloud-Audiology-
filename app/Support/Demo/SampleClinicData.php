@@ -195,6 +195,11 @@ class SampleClinicData
                 'moderate_snhl' => 'Bilateral moderate sensorineural hearing loss.',
                 default => 'Hearing within normal limits, both ears.',
             },
+            'report_json' => $profile === 'aswad' ? ['text' => [
+                'history' => ['text' => 'Parents report the child often asks for repetition and turns up the television. H/O repeated colds. No H/O ear discharge. No family H/O hearing loss.', 'auto' => ''],
+                'otoscopy_right' => ['text' => 'Clear canal, dull TM', 'auto' => ''],
+                'otoscopy_left' => ['text' => 'Clear canal, dull TM', 'auto' => ''],
+            ]] : null,
             'recommendations' => match ($profile) {
                 'aswad' => 'ENT referral for middle-ear assessment. Re-test after treatment.',
                 'presbycusis', 'moderate_snhl' => 'Hearing aid trial, both ears. Review in 3 months.',

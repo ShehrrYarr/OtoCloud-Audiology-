@@ -19,6 +19,12 @@ use Livewire\Volt\Component;
 new #[Layout('layouts.app')] class extends Component {
     public const PROTOCOLS = ['Diagnostic Suite', 'Tymp 226', 'Screening', 'Paediatric', 'Hearing aid fitting'];
 
+    /** @return list<string> */
+    public static function tabs(): array
+    {
+        return ['aud', 'imp', ...array_keys(\App\Diagnostics\Catalog::GROUPS), 'report'];
+    }
+
     #[Locked]
     public int $patientId;
 
@@ -45,7 +51,7 @@ new #[Layout('layouts.app')] class extends Component {
     public function mount(Patient $patient, string $test): void
     {
         $this->authorize('update', $patient);
-        abort_unless(in_array($test, ['aud', 'imp', ...array_keys(\App\Diagnostics\Catalog::GROUPS)], true), 404);
+        abort_unless(in_array($test, self::tabs(), true), 404);
 
         $this->patientId = $patient->id;
         $this->test = $test;
@@ -69,6 +75,7 @@ new #[Layout('layouts.app')] class extends Component {
         return match ($test) {
             'aud' => 'AUD',
             'imp' => 'IMP',
+            'report' => 'Report',
             default => \App\Diagnostics\Catalog::GROUPS[$test]['label'],
         };
     }
@@ -179,7 +186,7 @@ new #[Layout('layouts.app')] class extends Component {
             <ol class="breadcrumb breadcrumb-arrow mb-0 fs-13">
                 <li class="breadcrumb-item"><a href="{{ route('lab.clients', ['client' => $patient->id]) }}" wire:navigate>Clients</a></li>
                 <li class="breadcrumb-item"><a href="{{ route('lab.clients', ['client' => $patient->id]) }}" wire:navigate>{{ $patient->person_id }}</a></li>
-                <li class="breadcrumb-item active" aria-current="page">{{ match ($test) { 'aud' => 'Audiometry', 'imp' => 'Tympanometry', default => \App\Diagnostics\Catalog::GROUPS[$test]['label'] } }}</li>
+                <li class="breadcrumb-item active" aria-current="page">{{ match ($test) { 'aud' => 'Audiometry', 'imp' => 'Tympanometry', default => $this->tabLabel() } }}</li>
             </ol>
         </nav>
         <div class="d-flex align-items-center gap-2 ms-auto">
@@ -288,13 +295,15 @@ new #[Layout('layouts.app')] class extends Component {
                         <livewire:suite.audiometry :session="$this->session" :key="'aud-'.$sessionId" />
                     @elseif ($test === 'imp')
                         <livewire:suite.tympanometry :session="$this->session" :key="'imp-'.$sessionId" />
+                    @elseif ($test === 'report')
+                        <livewire:suite.report :session="$this->session" :key="'report-'.$sessionId" />
                     @else
                         <livewire:suite.modules :session="$this->session" :group="$test" :key="'grp-'.$test.'-'.$sessionId" />
                     @endif
                 </div>
 
                 <nav class="oto-suite-tabs nav flex-column nav-pills flex-shrink-0" aria-label="Diagnostic Suite tests">
-                    @foreach (['aud', 'imp', ...array_keys(\App\Diagnostics\Catalog::GROUPS)] as $tab)
+                    @foreach ($this::tabs() as $tab)
                         <a href="{{ route('lab.suite', ['patient' => $patient, 'test' => $tab, 'session' => $sessionId]) }}" wire:navigate wire:key="tab-{{ $tab }}"
                            @class(['nav-link', 'active' => $test === $tab])>{{ strtoupper($this->tabLabel($tab)) }}</a>
                     @endforeach

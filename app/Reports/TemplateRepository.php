@@ -12,9 +12,9 @@ use Illuminate\Support\Collection;
  */
 final class TemplateRepository
 {
-    public const DEFAULT = 'audiogram';
+    public const DEFAULT = ClinicalReport::KEY;
 
-    /** @return Collection<int, array{key: string, name: string, description: ?string, layout: array, builtin: bool, favourite: bool, default: bool}> */
+    /** @return Collection<int, array{key: string, name: string, description: ?string, layout: array, builtin: bool, dynamic: bool, favourite: bool, default: bool}> */
     public function forLab(Lab $lab): Collection
     {
         $favourites = (array) $lab->setting('reports.favourites', []);
@@ -22,15 +22,21 @@ final class TemplateRepository
 
         $builtIn = collect(BuiltInTemplates::all())->map(fn ($t, $key) => [
             'key' => $key, 'name' => $t['name'], 'description' => $t['description'], 'layout' => $t['layout'],
-            'builtin' => true, 'favourite' => in_array($key, $favourites, true), 'default' => $key === $default,
+            'builtin' => true, 'dynamic' => $t['dynamic'] ?? false, 'favourite' => in_array($key, $favourites, true), 'default' => $key === $default,
         ])->values();
 
         $own = ReportTemplate::query()->where('lab_id', $lab->id)->orderBy('name')->get()->map(fn (ReportTemplate $t) => [
             'key' => (string) $t->id, 'name' => $t->name, 'description' => $t->description, 'layout' => $t->layout_json,
-            'builtin' => false, 'favourite' => $t->is_favourite, 'default' => (string) $t->id === $default,
+            'builtin' => false, 'dynamic' => false, 'favourite' => $t->is_favourite, 'default' => (string) $t->id === $default,
         ]);
 
         return $builtIn->concat($own)->values();
+    }
+
+    /** Templates that can be opened in the designer. */
+    public function forDesigner(Lab $lab): Collection
+    {
+        return $this->forLab($lab)->reject(fn ($t) => $t['dynamic'])->values();
     }
 
     public function find(Lab $lab, ?string $key): ?array

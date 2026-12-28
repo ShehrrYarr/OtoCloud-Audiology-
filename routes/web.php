@@ -76,7 +76,7 @@ Route::prefix('{lab}')->where(['lab' => Lab::slugRoutePattern()])->middleware('s
         Volt::route('/tympanometry', 'pages.lab.suite-picker')->name('tympanometry');
         Volt::route('/extended-tests', 'pages.lab.suite-picker')->name('modules');
         Volt::route('/clients/{patient}/suite/{test}', 'pages.lab.suite')
-            ->whereIn('test', ['aud', 'imp', ...array_keys(\App\Diagnostics\Catalog::GROUPS)])
+            ->whereIn('test', ['aud', 'imp', ...array_keys(\App\Diagnostics\Catalog::GROUPS), 'report'])
             ->name('suite');
 
         // Reports
