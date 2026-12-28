@@ -73,7 +73,7 @@
     --adp-z-index: 1080;
 }
 
-/* Birth date: typed, or picked year → month → day. */
+/* Birth date, typed. */
 .oto-birth-date:has(+ .invalid-feedback) .form-control {
     border-color: var(--bs-form-invalid-border-color, var(--bs-danger));
 }
@@ -83,141 +83,8 @@
     display: none !important;
 }
 
-.oto-birth-panel {
-    position: absolute;
-    top: calc(100% + 0.25rem);
-    right: 0;
-    z-index: 1080;
-    width: 21.5rem;
-    max-width: calc(100vw - 2rem);
-    border: 1px solid var(--bs-border-color);
-    overflow: hidden;
-}
-
-.oto-birth-panel[hidden],
-.oto-birth-body:not([data-step="year"]) .oto-birth-decades,
-.oto-birth-body:not([data-step="day"]) .oto-birth-weekdays {
-    display: none;
-}
-
-.oto-birth-panel.is-above {
-    top: auto;
-    bottom: calc(100% + 0.25rem);
-}
-
-.oto-birth-panel button {
-    border: 0;
-    background: transparent;
-    color: var(--bs-body-color);
-}
-
-.oto-birth-panel button:disabled {
-    opacity: 0.35;
-}
-
-.oto-birth-panel button:focus-visible {
-    outline: 2px solid var(--bs-primary);
-    outline-offset: -2px;
-}
-
-.oto-birth-steps {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    border-bottom: 1px solid var(--bs-border-color);
-}
-
-.oto-birth-steps button {
-    padding: 0.35rem 0.5rem;
-    border-bottom: 2px solid transparent;
-    font-weight: 600;
-    line-height: 1.25;
-}
-
-.oto-birth-steps small {
-    display: block;
-    font-size: 0.6875rem;
-    font-weight: 400;
-    color: var(--bs-secondary-color);
-}
-
-.oto-birth-steps button[aria-current] {
-    border-bottom-color: var(--bs-primary);
-    color: var(--oto-primary-text);
-}
-
-.oto-birth-body {
-    display: flex;
-    gap: 0.25rem;
-    padding: 0.5rem;
-}
-
-.oto-birth-decades {
-    display: grid;
-    grid-auto-rows: 1.625rem;
-    align-items: center;
-    padding-right: 0.25rem;
-    font-size: 0.75rem;
-    color: var(--bs-secondary-color);
-}
-
-.oto-birth-grid,
-.oto-birth-weekdays {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    text-align: center;
-}
-
-.oto-birth-weekdays {
-    padding-bottom: 0.25rem;
-    font-size: 0.75rem;
-    color: var(--bs-secondary-color);
-}
-
-.oto-birth-grid button {
-    height: 2.125rem;
-    padding: 0;
-    border-radius: 0.375rem;
-    font-size: 0.8125rem;
-}
-
-.oto-birth-body[data-step="year"] .oto-birth-grid {
-    grid-template-columns: repeat(10, 1fr);
-}
-
-.oto-birth-body[data-step="year"] .oto-birth-grid button {
-    height: 1.625rem;
-}
-
-.oto-birth-body[data-step="month"] .oto-birth-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.25rem;
-}
-
-.oto-birth-body[data-step="month"] .oto-birth-grid button {
-    height: 2.75rem;
-}
-
-.oto-birth-grid button:not(:disabled):hover {
-    background: rgba(var(--bs-primary-rgb), 0.12);
-}
-
-.oto-birth-grid button.is-now {
-    font-weight: 700;
-    color: var(--oto-primary-text);
-}
-
-@media (max-width: 575.98px) {
-    .oto-birth-panel {
-        left: 0;
-        width: auto;
-        max-width: none;
-    }
-}
-
-.oto-birth-grid button[aria-pressed="true"],
-.oto-birth-grid button[aria-pressed="true"]:hover {
-    background: var(--bs-primary);
-    color: #fff;
+.oto-tymp-ranges {
+    max-width: 36rem;
 }
 
 /* ---- Diagnostic Suite ---- */

@@ -645,3 +645,14 @@ it('deletes a session with all its results', function () {
 
     expect(AudiologySession::count())->toBe(0)->and(AudiogramPoint::count())->toBe(0)->and(AcousticReflex::count())->toBe(0);
 });
+
+it('shows the normal tympanometric ranges at the bottom of the IMP screen', function () {
+    $imp = Volt::test('suite.tympanometry', ['session' => newSession($this->patient)]);
+
+    $imp->assertSeeInOrder(['Acoustic reflex thresholds', 'Normal Tympanometric Ranges', 'Children (0-7y)', 'Adults (7y+)',
+        'Pressure', '+50 to -150 daPa', '+50 to -50 daPa', 'Compliance', '0.2 to 1.6 ml', '0.3 to 1.6 ml', 'ECV', '0.4 to 1 ml', '0.6 to 2 ml',
+        'Reference: British Society of Audiology'])
+        ->assertDontSee('audiologycentrebwp')
+        ->assertDontSee('These ranges are for the 226 Hz probe tone.');
+    $imp->set('probe', 1000)->assertSee('These ranges are for the 226 Hz probe tone.');
+});

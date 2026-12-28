@@ -204,6 +204,10 @@ final class BlockCatalog
                 'probe' => self::PROBE,
                 ...$text(8),
             ]],
+            'tymp_ranges' => ['label' => 'Normal ranges', 'group' => 'imp', 'icon' => 'ri-list-check-2', 'w' => 125, 'h' => 27, 'options' => [
+                'layout' => ['type' => 'select', 'label' => 'Layout', 'options' => ['standard' => 'Standard', 'compact' => 'Compact'], 'default' => 'standard'],
+                ...$text(7.5),
+            ]],
             'reflexes' => ['label' => 'Reflex table', 'group' => 'imp', 'icon' => 'ri-flashlight-line', 'w' => 190, 'h' => 24, 'options' => [...$text(8)]],
         ];
 

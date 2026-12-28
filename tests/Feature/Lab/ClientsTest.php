@@ -87,11 +87,11 @@ it('explains a birth date that is not a usable date', function (string $typed, s
     'before 1900' => ['1899-12-31', 'The birth date must be in 1900 or later.'],
 ]);
 
-it('accepts a newborn and the birth date can be typed or picked', function () {
+it('accepts a newborn, and the birth date is a typed field without a picker', function () {
     fillClient(Volt::test('pages.lab.clients'), ['birth_date' => now()->format('Y-m-d')])
         ->assertSeeHtml('x-data="birthDate(')
         ->assertSeeHtml('placeholder="dd/mm/yyyy"')
-        ->assertSee('Pick the birth date')
+        ->assertDontSee('Pick the birth date')
         ->call('save')
         ->assertHasNoErrors();
 

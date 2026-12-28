@@ -2,6 +2,7 @@
 
 use App\Audiology\Jerger;
 use App\Audiology\TympCurve;
+use App\Audiology\TympRanges;
 use App\Charts\TympanogramChart;
 use App\Models\AcousticReflex;
 use App\Models\AudiologySession;
@@ -350,6 +351,39 @@ new class extends Component {
                     @endforeach
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    {{-- Reference table from the clinic's printed sheet. --}}
+    <div class="card mt-3 mb-0">
+        <div class="card-body p-3 text-center">
+            <h6 class="fw-semibold mb-2">{{ TympRanges::TITLE }}</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-2 mx-auto oto-tymp-ranges">
+                    <thead class="bg-body-tertiary">
+                        <tr>
+                            <td></td>
+                            @foreach (TympRanges::GROUPS as $group)
+                                <th scope="col" wire:key="nr-{{ $loop->index }}">{{ $group }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (TympRanges::ROWS as $measure => $values)
+                            <tr wire:key="nr-row-{{ $measure }}">
+                                <th scope="row" class="text-start">{{ $measure }}</th>
+                                @foreach ($values as $value)
+                                    <td class="text-nowrap" wire:key="nr-{{ $measure }}-{{ $loop->index }}">{{ $value }}</td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="fs-13">{{ TympRanges::REFERENCE }}</div>
+            @if ($probe !== 226)
+                <div class="fs-12 text-muted mt-1">These ranges are for the 226 Hz probe tone.</div>
+            @endif
         </div>
     </div>
 </div>

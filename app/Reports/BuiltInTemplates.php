@@ -35,7 +35,8 @@ final class BuiltInTemplates
                     self::b('reflex', 'reflexes', 10, 172, 190, 26),
                     self::b('diag', 'diagnosis', 10, 202, 190, 24),
                     self::b('rec', 'recommendations', 10, 229, 190, 20),
-                    ...self::footer(),
+                    self::b('ranges', 'tymp_ranges', 10, 251, 125, 27),
+                    ...self::footer(sessionY: 279),
                 ]),
             ],
             'combined' => [
@@ -43,14 +44,15 @@ final class BuiltInTemplates
                 'description' => 'Audiogram and tympanometry on one page.',
                 'layout' => self::page([
                     ...self::header('AUDIOLOGICAL EVALUATION'),
-                    self::b('aud-r', 'audiogram', 10, 69, 80, 79, ['ear' => 'right']),
-                    self::b('aud-l', 'audiogram', 120, 69, 80, 79, ['ear' => 'left']),
-                    self::b('pta', 'pta', 10, 149, 190, 7),
-                    self::b('legend', 'legend', 10, 157, 190, 15, ['rows' => ['HL'], 'font_size' => 7]),
-                    self::b('tymp-r', 'tympanogram', 10, 174, 80, 66, ['ear' => 'right', 'show_values' => false]),
-                    self::b('tymp-l', 'tympanogram', 120, 174, 80, 66, ['ear' => 'left', 'show_values' => false]),
-                    self::b('tymp-t', 'tymp_table', 10, 241, 190, 15),
-                    self::b('diag', 'diagnosis', 10, 258, 128, 24, ['font_size' => 8.5]),
+                    self::b('aud-r', 'audiogram', 10, 69, 80, 76, ['ear' => 'right']),
+                    self::b('aud-l', 'audiogram', 120, 69, 80, 76, ['ear' => 'left']),
+                    self::b('pta', 'pta', 10, 146, 190, 7),
+                    self::b('legend', 'legend', 10, 154, 190, 15, ['rows' => ['HL'], 'font_size' => 7]),
+                    self::b('tymp-r', 'tympanogram', 10, 170, 80, 57, ['ear' => 'right', 'show_values' => false]),
+                    self::b('tymp-l', 'tympanogram', 120, 170, 80, 57, ['ear' => 'left', 'show_values' => false]),
+                    self::b('tymp-t', 'tymp_table', 10, 228, 190, 15),
+                    self::b('ranges', 'tymp_ranges', 10, 244, 128, 17, ['layout' => 'compact', 'font_size' => 7]),
+                    self::b('diag', 'diagnosis', 10, 262, 128, 23, ['font_size' => 8.5]),
                     self::b('sig', 'signature', 142, 254, 58, 30),
                     self::b('page', 'page_number', 150, 287, 50, 5),
                 ]),
@@ -71,12 +73,13 @@ final class BuiltInTemplates
                     ]],
                     ['blocks' => [
                         self::b('client2', 'client', 10, 10, 190, 14, ['font_size' => 8]),
-                        self::b('tymp-r', 'tympanogram', 10, 28, 93, 98, ['ear' => 'right']),
-                        self::b('tymp-l', 'tympanogram', 107, 28, 93, 98, ['ear' => 'left']),
-                        self::b('reflex', 'reflexes', 10, 130, 190, 26),
-                        self::b('speech-t', 'speech_table', 10, 160, 190, 30),
-                        self::b('speech-g', 'speech_graph', 10, 193, 120, 75),
-                        self::b('wr', 'wr_comments', 134, 193, 66, 75),
+                        self::b('tymp-r', 'tympanogram', 10, 28, 93, 94, ['ear' => 'right']),
+                        self::b('tymp-l', 'tympanogram', 107, 28, 93, 94, ['ear' => 'left']),
+                        self::b('reflex', 'reflexes', 10, 123, 190, 26),
+                        self::b('ranges', 'tymp_ranges', 10, 150, 190, 27),
+                        self::b('speech-t', 'speech_table', 10, 179, 190, 30),
+                        self::b('speech-g', 'speech_graph', 10, 211, 120, 74),
+                        self::b('wr', 'wr_comments', 134, 211, 66, 74),
                         self::b('page2', 'page_number', 150, 287, 50, 5),
                     ]],
                     ['blocks' => [
@@ -119,10 +122,10 @@ final class BuiltInTemplates
         ];
     }
 
-    private static function footer(): array
+    private static function footer(float $sessionY = 262): array
     {
         return [
-            self::b('session', 'session', 10, 262, 120, 7),
+            self::b('session', 'session', 10, $sessionY, 120, 7),
             self::b('sig', 'signature', 140, 250, 60, 32),
             self::b('page', 'page_number', 150, 287, 50, 5),
         ];

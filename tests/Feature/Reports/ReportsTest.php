@@ -208,3 +208,31 @@ it('uploads pictures for image blocks into the lab\'s report assets', function (
         ->set('upload', Illuminate\Http\UploadedFile::fake()->image('banner.png'))
         ->assertDispatched('designer-image', fn ($event, $params) => str_starts_with($params['path'], 'labs/'.$this->lab->id.'/report-assets/'));
 });
+
+it('prints the normal tympanometric ranges on tympanometry reports only', function () {
+    $renderer = app(BlockRenderer::class);
+    $html = fn (string $key) => collect(BuiltInTemplates::all()[$key]['layout']['pages'])
+        ->map(fn ($page) => $renderer->page($page, ReportContext::forSession($this->session->fresh())))->implode('');
+
+    foreach (['tympanogram', 'combined', 'full'] as $key) {
+        expect($html($key))->toContain('Normal Tympanometric Ranges', 'Children (0-7y)', 'Adults (7y+)', '+50 to -150 daPa', '0.6 to 2 ml',
+            'Reference: British Society of Audiology')->not->toContain('audiologycentrebwp');
+    }
+    expect($html('audiogram'))->not->toContain('Normal Tympanometric Ranges');
+
+    // No 226 Hz tympanogram in the session: nothing to compare with, so no table.
+    $this->session->tympanometryRecords()->delete();
+    expect($html('full'))->not->toContain('Normal Tympanometric Ranges');
+});
+
+it('keeps blocks of the built-in templates on the page and off each other', function (string $key) {
+    foreach (BuiltInTemplates::all()[$key]['layout']['pages'] as $page) {
+        foreach ($page['blocks'] as $i => $a) {
+            expect($a['x'] + $a['w'])->toBeLessThanOrEqual(210)->and($a['y'] + $a['h'])->toBeLessThanOrEqual(297);
+            foreach (array_slice($page['blocks'], $i + 1) as $b) {
+                $overlap = $a['x'] < $b['x'] + $b['w'] && $b['x'] < $a['x'] + $a['w'] && $a['y'] < $b['y'] + $b['h'] && $b['y'] < $a['y'] + $a['h'];
+                expect($overlap)->toBeFalse("{$key}: {$a['id']} overlaps {$b['id']}");
+            }
+        }
+    }
+})->with(['tympanogram', 'combined', 'full']);
