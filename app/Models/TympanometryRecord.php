@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audiology\Jerger;
 use App\Tenancy\BelongsToLab;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,25 @@ class TympanometryRecord extends Model
             'curve_points_json' => 'array',
             'recorded_at' => 'datetime',
         ];
+    }
+
+    /** The type the clinician picked, else the suggested one. */
+    public function type(): ?string
+    {
+        return $this->jerger_type ?: $this->suggestedType();
+    }
+
+    public function suggestedType(): ?string
+    {
+        return Jerger::classify($this->pressure_dapa, $this->compliance_ml !== null ? (float) $this->compliance_ml : null, (int) $this->probe_hz);
+    }
+
+    /** The clinic's text for a type (this record's own by default). $ageYears: on the day of the test. */
+    public function typeText(?int $ageYears, ?string $type = null): ?string
+    {
+        $type ??= $this->type();
+
+        return $type ? Jerger::describe($type, $this->volume_ml !== null ? (float) $this->volume_ml : null, $ageYears, (int) $this->probe_hz) : null;
     }
 
     public function session(): BelongsTo

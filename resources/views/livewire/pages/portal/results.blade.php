@@ -2,7 +2,6 @@
 
 use App\Audiology\HearingLossGrade;
 use App\Enums\HearingScale;
-use App\Audiology\Jerger;
 use App\Charts\AudiogramChart;
 use App\Charts\TympanogramChart;
 use App\Diagnostics\Calculations;
@@ -10,6 +9,8 @@ use App\Diagnostics\Catalog;
 use App\Enums\Ear;
 use App\Models\AudiologySession;
 use App\Portal\PortalAccess;
+use App\Reports\ReportContext;
+use App\Reports\WrittenReport;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -66,6 +67,8 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
     $points = $s?->audiogramPoints ?? collect();
     $hf = $points->contains(fn ($p) => $p->frequency_hz > 8000);
     $tymps = ($s?->tympanometryRecords ?? collect())->where('probe_hz', 226)->keyBy('ear');
+    // The same sentences as on the patient's printed report, including the audiologist's own wording.
+    $written = $tymps->isNotEmpty() ? (new WrittenReport(ReportContext::forSession($s)))->lines() : [];
     $scale = HearingScale::forLab(auth()->user()->lab);
 @endphp
 
@@ -175,9 +178,9 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                                         @if ($rec)
                                             <div class="oto-portal-chart">{!! (new TympanogramChart($ear, $rec, ['id' => 'pt'.$ear.$s->id]))->render() !!}</div>
                                             <div class="text-center mt-2">
-                                                @if ($rec->jerger_type)
-                                                    <span class="badge bg-secondary-subtle text-secondary">Type {{ $rec->jerger_type }}</span>
-                                                    <div class="fs-13 text-muted mt-1">{{ Jerger::TYPES[$rec->jerger_type] ?? '' }}</div>
+                                                @if ($type = $rec->type())
+                                                    <span class="badge bg-secondary-subtle text-secondary">Type {{ $type }}</span>
+                                                    <div class="fs-13 text-muted mt-1">{{ $written["imp_{$ear}"]['text'] ?? '' }}</div>
                                                 @endif
                                             </div>
                                         @else

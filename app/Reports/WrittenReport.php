@@ -3,7 +3,6 @@
 namespace App\Reports;
 
 use App\Audiology\HearingLossGrade;
-use App\Audiology\Jerger;
 use App\Diagnostics\Calculations;
 use App\Diagnostics\Catalog;
 use App\Enums\Conduction;
@@ -205,17 +204,8 @@ final class WrittenReport
             return 'Not tested.';
         }
 
-        $type = $record->jerger_type ?: Jerger::classify($record->pressure_dapa, $record->compliance_ml !== null ? (float) $record->compliance_ml : null, (int) $record->probe_hz);
-
-        return match ($type) {
-            null, '' => "Tympanogram recorded at {$record->probe_hz} Hz, see the tympanogram page.",
-            'A' => 'Normal Tympanogram.',
-            'As' => 'Type As tympanogram (reduced compliance).',
-            'Ad' => 'Type Ad tympanogram (increased compliance).',
-            'B' => 'Type B (flat) tympanogram.',
-            'C' => 'Type C tympanogram (negative middle ear pressure).',
-            default => "Type {$type} tympanogram.",
-        };
+        return $record->typeText($this->ctx->session?->patientAge())
+            ?? "Tympanogram recorded at {$record->probe_hz} Hz, see the tympanogram page.";
     }
 
     private function reflexes(string $ear): string

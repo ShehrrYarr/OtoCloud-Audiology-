@@ -65,9 +65,7 @@ new class extends Component {
 
     public function suggestedType(string $ear): ?string
     {
-        $record = $this->records->get($ear);
-
-        return $record ? Jerger::classify($record->pressure_dapa, $record->compliance_ml !== null ? (float) $record->compliance_ml : null, $this->probe) : null;
+        return $this->records->get($ear)?->suggestedType();
     }
 
     public function updatedProbe(): void
@@ -223,6 +221,7 @@ new class extends Component {
 
 @php
     $geometry = TympanogramChart::geometry();
+    $age = $this->session->patientAge();
 @endphp
 <div class="oto-imp"
      x-data="{
@@ -283,12 +282,12 @@ new class extends Component {
 
                         <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
                             @if ($suggested)
-                                <span class="badge bg-info-subtle text-info" title="{{ Jerger::TYPES[$suggested] }}">Suggested: Type {{ $suggested }}</span>
+                                <span class="badge bg-info-subtle text-info" title="{{ $record->typeText($age, $suggested) }}">Suggested: Type {{ $suggested }}</span>
                             @endif
-                            <select wire:model.live="values.{{ $ear }}.jerger_type" class="form-select form-select-sm w-auto" aria-label="{{ ucfirst($ear) }} Jerger type">
+                            <select wire:model.live="values.{{ $ear }}.jerger_type" class="form-select form-select-sm oto-tymp-type" aria-label="{{ ucfirst($ear) }} Jerger type">
                                 <option value="">Type: {{ $suggested ? 'auto ('.$suggested.')' : 'auto' }}</option>
                                 @foreach (Jerger::TYPES as $type => $description)
-                                    <option value="{{ $type }}" wire:key="jt-{{ $ear }}-{{ $type }}">Type {{ $type }} — {{ $description }}</option>
+                                    <option value="{{ $type }}" wire:key="jt-{{ $ear }}-{{ $type }}">Type {{ $type }} — {{ $record?->typeText($age, $type) ?? $description }}</option>
                                 @endforeach
                             </select>
                             @if ($record)
@@ -302,6 +301,9 @@ new class extends Component {
                                 </div>
                             @endif
                         </div>
+                        @if ($text = $record?->typeText($age))
+                            <p class="fs-13 mt-2 mb-0"><span class="text-muted">Meaning:</span> {{ $text }}</p>
+                        @endif
                         @if ($editing)
                             <p class="fs-12 text-muted mt-2 mb-0">Click on the chart to pull the trace to that point.</p>
                         @endif

@@ -57,11 +57,29 @@ it('suggests a Jerger type from 226 Hz values', function (?int $pressure, ?float
 })->with([
     'normal' => [-28, 0.33, 'A'],
     'negative pressure' => [-160, 0.35, 'C'],
+    'negative pressure, low compliance' => [-160, 0.25, 'Cs'],
+    'negative pressure, just normal compliance' => [-160, 0.3, 'C'],
+    'negative pressure, high compliance' => [-160, 2.4, 'C'],
+    'negative pressure, flat' => [-160, 0.1, 'B'],
+    'at the pressure limit' => [-100, 0.25, 'As'],
     'flat' => [-50, 0.1, 'B'],
     'no peak' => [null, 0.4, 'B'],
     'stiff' => [0, 0.25, 'As'],
     'flaccid' => [10, 2.2, 'Ad'],
     'no data' => [null, null, null],
+]);
+
+it('describes a flat tympanogram by ear canal volume', function (?float $volume, ?int $age, string $text, int $probe = 226) {
+    expect(Jerger::describe('B', $volume, $age, $probe))->toBe($text);
+})->with([
+    'adult, upper limit' => [2.0, 30, 'Flat Tympanogram with Normal Ear Canal Volume Suggesting OME'],
+    'adult, large' => [2.01, 30, 'Flat Tympanogram with Large Ear Canal Volume Suggesting T.M Perforation'],
+    'adult, small' => [0.59, 7, 'Flat Tympanogram with Small Ear Canal Volume'],
+    'child, upper limit' => [1.0, 6, 'Flat Tympanogram with Normal Ear Canal Volume Suggesting OME'],
+    'child, large' => [1.01, 6, 'Flat Tympanogram with Large Ear Canal Volume Suggesting T.M Perforation'],
+    'child, small' => [0.39, 0, 'Flat Tympanogram with Small Ear Canal Volume'],
+    'no volume' => [null, 30, 'Flat Tympanogram'],
+    'other probe tone' => [1.0, 0, 'Flat Tympanogram', 1000],
 ]);
 
 it('only classifies the 226 Hz probe tone', function () {

@@ -8,12 +8,14 @@ namespace App\Audiology;
  */
 final class Jerger
 {
+    /** Worded by the clinic (2026-12-28). Type B also depends on the ear canal volume: see describe(). */
     public const TYPES = [
-        'A' => 'Normal middle-ear function',
-        'As' => 'Reduced compliance (stiff system)',
-        'Ad' => 'Hyper-compliant (flaccid) eardrum',
-        'B' => 'Flat — fluid, perforation or occluded canal',
-        'C' => 'Negative middle-ear pressure',
+        'A' => 'Normal Tympanogram',
+        'As' => 'Low Compliance',
+        'Ad' => 'High Compliance',
+        'B' => 'Flat Tympanogram',
+        'C' => 'Normal Compliance with Reduced Middle Ear Pressure Suggesting ETD',
+        'Cs' => 'Low Compliance with Reduced Middle Ear Pressure Suggesting ETD',
     ];
 
     public const NORMAL_PRESSURE = [-100, 50];
@@ -31,7 +33,7 @@ final class Jerger
         }
 
         if ($pressure < self::NORMAL_PRESSURE[0]) {
-            return 'C';
+            return $compliance < self::NORMAL_COMPLIANCE[0] ? 'Cs' : 'C';
         }
 
         if ($compliance < self::NORMAL_COMPLIANCE[0]) {
@@ -43,5 +45,27 @@ final class Jerger
         }
 
         return 'A';
+    }
+
+    /**
+     * The clinic's text for a type, as printed on reports. A flat tympanogram
+     * suggests a cause only when the ear canal volume supports it; the volume
+     * limits are for a 226 Hz probe.
+     */
+    public static function describe(string $type, ?float $volume = null, ?int $ageYears = null, int $probeHz = 226): string
+    {
+        $text = self::TYPES[$type] ?? "Type {$type}";
+
+        if ($type !== 'B' || $volume === null || $probeHz !== 226) {
+            return $text;
+        }
+
+        [$low, $high] = TympRanges::earCanalVolume($ageYears);
+
+        return $text.match (true) {
+            $volume > $high => ' with Large Ear Canal Volume Suggesting T.M Perforation',
+            $volume < $low => ' with Small Ear Canal Volume',
+            default => ' with Normal Ear Canal Volume Suggesting OME',
+        };
     }
 }

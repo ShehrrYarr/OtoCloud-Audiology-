@@ -301,6 +301,7 @@
 }
 
 /* Tymps a little smaller than full card width, so both values rows stay in view. */
+.oto-tymp-type { width: 13rem; max-width: 100%; }
 .oto-imp-chart {
     max-width: min(88%, 380px, calc((100vh - 20rem) * 460 / 430));
     margin-inline: auto;

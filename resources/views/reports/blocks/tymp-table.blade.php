@@ -1,5 +1,4 @@
 @php
-    use App\Audiology\Jerger;
     $probe = (int) $o['probe'];
     $records = ['right' => $ctx->tymp('right', $probe), 'left' => $ctx->tymp('left', $probe)];
 @endphp
@@ -13,7 +12,7 @@
                 <td>{{ $r?->pressure_dapa ?? '—' }}</td>
                 <td>{{ $r?->compliance_ml ?? '—' }}</td>
                 <td>{{ $r?->gradient_dapa ?? '—' }}</td>
-                <td><strong>{{ $r ? ($r->jerger_type ?: Jerger::classify($r->pressure_dapa, $r->compliance_ml !== null ? (float) $r->compliance_ml : null, $probe) ?? '—') : '—' }}</strong></td>
+                <td><strong>{{ $r?->type() ?? '—' }}</strong></td>
             </tr>
         @endforeach
     </table>

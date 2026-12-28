@@ -572,7 +572,9 @@ it('saves tympanometry values per probe tone and suggests the Jerger type', func
         ->set('values.left.compliance_ml', '0.35')
         ->set('values.left.gradient_dapa', '156')
         ->assertHasNoErrors()
-        ->assertSee('Suggested: Type C');
+        ->assertSee('Suggested: Type C')
+        ->assertSee('Normal Compliance with Reduced Middle Ear Pressure Suggesting ETD')
+        ->assertSee('Type Cs — Low Compliance with Reduced Middle Ear Pressure Suggesting ETD');
 
     $record = TympanometryRecord::sole();
     expect($record)->probe_hz->toBe(226)->ear->toBe('left')->pressure_dapa->toBe(-160)
@@ -600,8 +602,10 @@ it('lets the clinician override the Jerger type and hand-edit the trace', functi
         ->set('values.right.pressure_dapa', '-28')
         ->set('values.right.compliance_ml', '0.33')
         ->set('values.right.gradient_dapa', '96')
-        ->set('values.right.jerger_type', 'As');
+        ->set('values.right.jerger_type', 'Cs')->assertHasNoErrors();
+    expect(TympanometryRecord::sole()->jerger_type)->toBe('Cs');
 
+    $imp->set('values.right.jerger_type', 'As');
     expect(TympanometryRecord::sole()->jerger_type)->toBe('As');
 
     $imp->call('toggleTraceEdit', 'right')->call('editTrace', 'right', 0, 1.5);

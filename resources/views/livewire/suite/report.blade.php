@@ -152,7 +152,7 @@ new class extends Component {
                                 @error($path) <div class="invalid-feedback d-block" role="alert">{{ $message }}</div> @enderror
                                 @if ($line['stale'])
                                     <div class="alert alert-warning py-2 px-3 mt-2 mb-0 fs-13" role="status">
-                                        The results changed after you edited this. Now suggested: "{{ $line['auto'] }}"
+                                        The suggested text changed after you edited this. It is now: "{{ $line['auto'] }}"
                                         <button type="button" class="btn btn-sm btn-link p-0 align-baseline" x-on:click="useAutomatic('{{ $line['key'] }}')">Use this</button>
                                     </div>
                                 @elseif ($line['edited'] && $line['auto'] !== '')

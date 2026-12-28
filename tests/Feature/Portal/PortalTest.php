@@ -38,6 +38,13 @@ it('shows charts, tympanograms, other tests and the audiologist\'s notes', funct
         ->assertSee('Notes from your audiologist');
 });
 
+it('explains the tympanogram with the sentence printed on the report', function () {
+    $this->get(route('portal.results', $this->session))->assertSee('Normal Tympanogram');
+
+    $this->session->update(['report_json' => ['text' => ['imp_right' => ['text' => 'Middle ear works well.', 'auto' => 'Normal Tympanogram']]]]);
+    $this->get(route('portal.results', $this->session))->assertSee('Middle ear works well.');
+});
+
 it('toggles counselling overlays on the chart', function () {
     Volt::test('pages.portal.results', ['session' => $this->session])
         ->set('overlays', ['banana', 'evil'])

@@ -73,7 +73,7 @@ it('writes page 1 like the clinic\'s own sheet', function () {
         'Clinical Examinations, Pure Tone Audiometry, Tympanometry and Tuning Fork tests done for hearing and middle ear evaluation.',
         'Otoscopic Examinations:', 'Clear Canal, intact TM',
         'Tuning Fork Tests:', 'Rinne:', 'Positive', 'Weber:', 'Central',
-        'Tympanometry:', 'Normal Tympanogram.', 'Normal Tympanogram.',
+        'Tympanometry:', 'Normal Tympanogram', 'Normal Tympanogram',
         'Pure Tone Audiometry:', 'Hearing threshold levels are within normal range.',
         'Management Plan:', 'Refer back to Dr. Example',
         'PURE TONE AUDIOGRAM', 'Thursday, December 17, 2026', 'TYMPANOGRAM', 'Normal Tympanometric Ranges',
@@ -113,17 +113,32 @@ it('describes hearing levels without overstating them', function (array $levels,
     'no response is never normal' => [[250 => 20, 500 => 20, 1000 => 20, 2000 => 20, 4000 => 20], 'Pure tone average is within normal range (20 dB HL), with raised thresholds at 250 Hz, 500 Hz, 1 kHz, 2 kHz and 4 kHz.', ['no_response' => true]],
 ]);
 
-it('names the tympanogram type', function (?int $pressure, ?float $compliance, string $expected) {
+it('prints the clinic\'s text for each tympanogram type', function (?int $pressure, ?float $compliance, string $expected) {
     storeTymp($this->session, 'left', $pressure, $compliance);
     expect(reportLines($this->session)['imp_left'])->toBe($expected);
 })->with([
-    [-4, 0.9, 'Normal Tympanogram.'], [0, 0.25, 'Type As tympanogram (reduced compliance).'], [0, 2.4, 'Type Ad tympanogram (increased compliance).'],
-    [null, 0.1, 'Type B (flat) tympanogram.'], [-220, 0.6, 'Type C tympanogram (negative middle ear pressure).'],
+    [-4, 0.9, 'Normal Tympanogram'], [0, 0.25, 'Low Compliance'], [0, 2.4, 'High Compliance'],
+    [null, 0.1, 'Flat Tympanogram with Normal Ear Canal Volume Suggesting OME'],   // volume 1.2 ml, adult
+    [-220, 0.6, 'Normal Compliance with Reduced Middle Ear Pressure Suggesting ETD'],
+    [-220, 0.25, 'Low Compliance with Reduced Middle Ear Pressure Suggesting ETD'],
 ]);
+
+it('chooses the Type B text by ear canal volume and age on the test day', function () {
+    storeTymp($this->session, 'right', null, 0.1);
+    // Still 6 on the day of the test (17 December), 7 the day after.
+    $this->patient->update(['birth_date' => '2019-12-18']);
+    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram with Large Ear Canal Volume Suggesting T.M Perforation');
+
+    $this->patient->update(['birth_date' => '2019-12-17']);
+    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram with Normal Ear Canal Volume Suggesting OME');
+
+    TympanometryRecord::query()->update(['volume_ml' => null]);
+    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram');
+});
 
 it('keeps edited wording and points out results that changed since', function () {
     storeTymp($this->session, 'right', -4, 0.7);
-    $form = Volt::test('suite.report', ['session' => $this->session])->assertSee('Normal Tympanogram.');
+    $form = Volt::test('suite.report', ['session' => $this->session])->assertSee('Normal Tympanogram');
 
     $form->call('saveLine', 'imp_right', 'Normal middle ear function.')->assertSee('Back to automatic text');
     expect(reportLines($this->session)['imp_right'])->toBe('Normal middle ear function.');
@@ -131,15 +146,15 @@ it('keeps edited wording and points out results that changed since', function ()
     TympanometryRecord::query()->update(['pressure_dapa' => -250]);
     Volt::test('suite.report', ['session' => $this->session->fresh()])
         ->assertSee('Normal middle ear function.')
-        ->assertSee('The results changed after you edited this.')
+        ->assertSee('The suggested text changed after you edited this.')
         ->call('useAutomatic', 'imp_right')
-        ->assertDontSee('The results changed after you edited this.');
+        ->assertDontSee('The suggested text changed after you edited this.');
     expect($this->session->fresh()->report_json)->toBeNull();
 
     // Emptying a box also goes back to the automatic text; unknown boxes are refused.
     $form = Volt::test('suite.report', ['session' => $this->session->fresh()]);
     $form->call('saveLine', 'imp_right', 'x')->call('saveLine', 'imp_right', '');
-    expect(reportLines($this->session)['imp_right'])->toBe('Type C tympanogram (negative middle ear pressure).');
+    expect(reportLines($this->session)['imp_right'])->toBe('Normal Compliance with Reduced Middle Ear Pressure Suggesting ETD');
     $form->call('saveLine', 'imp_right', str_repeat('x', 3001))->assertHasErrors('line.imp_right');
     expect($this->session->fresh()->report_json)->toBeNull();
     $form->call('saveLine', 'made_up', 'x')->assertStatus(400);

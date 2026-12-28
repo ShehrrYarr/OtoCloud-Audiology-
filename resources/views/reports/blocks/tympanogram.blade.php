@@ -1,10 +1,9 @@
 @php
-    use App\Audiology\Jerger;
     use App\Charts\TympanogramChart;
 
     $probe = (int) $o['probe'];
     $record = $ctx->tymp($o['ear'], $probe);
-    $type = $record ? ($record->jerger_type ?: Jerger::classify($record->pressure_dapa, $record->compliance_ml !== null ? (float) $record->compliance_ml : null, $probe)) : null;
+    $type = $record?->type();
     $chart = new TympanogramChart($o['ear'], $record, [
         'normative_box' => $o['normative_box'] && $probe === 226,
         'tinted' => $o['tinted'],

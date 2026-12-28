@@ -42,6 +42,14 @@ class AudiologySession extends Model
         static::deleted(fn (AudiologySession $session) => Patient::refreshLastSessionAt($session->patient_id));
     }
 
+    /** Patient's age in whole years on the day of the test. */
+    public function patientAge(): ?int
+    {
+        $born = $this->patient?->birth_date;
+
+        return $born ? (int) $born->diffInYears($this->session_datetime ?? now()) : null;
+    }
+
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class);
