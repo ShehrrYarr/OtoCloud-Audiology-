@@ -13,13 +13,18 @@ namespace App\Diagnostics;
  *  - list:   rows the clinician adds  → data[list][i][column]
  *  - images: uploaded pictures by ear → data[images][ear][]
  *
+ * A field may have a 'default'. Keys listed in a module's 'settings' only describe how
+ * the test was done: without any result they aren't stored.
+ *
  * Input types: number, text, textarea, select, checks (multi-select), computed (read-only, see Calculations).
  */
 final class Catalog
 {
     public const EARS = ['right' => 'Right', 'left' => 'Left'];
 
+    /** Suite tabs, in order, after AUD and IMP. */
     public const GROUPS = [
+        'tf' => ['label' => 'Tuning fork', 'icon' => 'ri-music-2-line', 'modules' => ['tuning_fork']],
         'speech' => ['label' => 'Speech', 'icon' => 'ri-chat-voice-line', 'modules' => ['speech_table', 'speech_graph', 'wr_comments', 'mld', 'sisi', 'quicksin']],
         'oae' => ['label' => 'OAE', 'icon' => 'ri-sound-module-line', 'modules' => ['dpoae', 'teoae']],
         'abr' => ['label' => 'ABRIS', 'icon' => 'ri-brain-line', 'modules' => ['abris']],
@@ -50,6 +55,26 @@ final class Catalog
         static $modules;
 
         return $modules ??= [
+            'tuning_fork' => [
+                'label' => 'Tuning Fork Tests',
+                'group' => 'tf',
+                'intro' => 'Rinne and Weber, with Bing and Schwabach when done. Leave a test empty if it was not done.',
+                'settings' => ['frequency'],
+                'sections' => [
+                    ['type' => 'fields', 'fields' => [
+                        ['key' => 'frequency', 'label' => 'Fork frequency', 'type' => 'select', 'options' => ['256' => '256 Hz', '512' => '512 Hz', '1024' => '1024 Hz'], 'default' => 512],
+                        ['key' => 'weber', 'label' => 'Weber', 'type' => 'select', 'options' => [
+                            'central' => 'Central', 'right' => 'Lateralised to right', 'left' => 'Lateralised to left', 'not_heard' => 'Not heard', 'not_tested' => 'Not tested',
+                        ]],
+                    ]],
+                    ['type' => 'grid', 'key' => 'results', 'row_label' => 'Ear', 'rows' => self::EARS, 'columns' => [
+                        ['key' => 'rinne', 'label' => 'Rinne', 'type' => 'select', 'options' => ['positive' => 'Positive', 'negative' => 'Negative', 'false_negative' => 'False negative', 'not_tested' => 'Not tested']],
+                        ['key' => 'bing', 'label' => 'Bing', 'type' => 'select', 'options' => ['positive' => 'Positive', 'negative' => 'Negative', 'not_tested' => 'Not tested']],
+                        ['key' => 'schwabach', 'label' => 'Schwabach', 'type' => 'select', 'options' => ['normal' => 'Normal', 'prolonged' => 'Prolonged', 'shortened' => 'Shortened', 'not_tested' => 'Not tested']],
+                    ]],
+                ],
+            ],
+
             'speech_table' => [
                 'label' => 'Speech table',
                 'group' => 'speech',
@@ -394,7 +419,14 @@ final class Catalog
             }
         }
 
-        return $data;
+        return array_diff(array_keys($data), self::get($key)['settings'] ?? []) === [] ? [] : $data;
+    }
+
+    /** Values a new, empty form starts with. */
+    public static function defaults(string $key): array
+    {
+        return collect(self::get($key)['sections'])->where('type', 'fields')->flatMap(fn ($s) => $s['fields'])
+            ->filter(fn ($f) => isset($f['default']))->mapWithKeys(fn ($f) => [$f['key'] => $f['default']])->all();
     }
 
     private static function otoscopyFindings(): array

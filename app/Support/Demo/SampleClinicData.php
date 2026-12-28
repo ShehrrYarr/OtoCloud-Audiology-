@@ -296,6 +296,10 @@ class SampleClinicData
     private function addExtendedTests(AudiologySession $session): void
     {
         $modules = [
+            'tuning_fork' => [
+                'frequency' => 512, 'weber' => 'central',
+                'results' => ['right' => ['rinne' => 'negative'], 'left' => ['rinne' => 'negative']],
+            ],
             'speech_table' => [
                 'material' => 'PB-K word lists', 'presentation' => 'recorded', 'transducer' => 'phones',
                 'results' => [

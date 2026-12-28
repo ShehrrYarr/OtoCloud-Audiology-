@@ -123,7 +123,7 @@ new #[Layout('layouts.app')] class extends Component {
 }; ?>
 
 @php
-    $groupColors = ['general' => '#94a3b8', 'aud' => '#ef4444', 'imp' => '#3b82f6', 'speech' => '#8b5cf6', 'oae' => '#14b8a6', 'abr' => '#f59e0b', 'rem' => '#10b981', 'hit' => '#64748b', 'vo' => '#ec4899'];
+    $groupColors = ['general' => '#94a3b8', 'aud' => '#ef4444', 'imp' => '#3b82f6', 'tf' => '#0ea5e9', 'speech' => '#8b5cf6', 'oae' => '#14b8a6', 'abr' => '#f59e0b', 'rem' => '#10b981', 'hit' => '#64748b', 'vo' => '#ec4899'];
 @endphp
 
 <div>

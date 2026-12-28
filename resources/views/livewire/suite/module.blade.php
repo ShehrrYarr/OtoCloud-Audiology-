@@ -38,7 +38,7 @@ new class extends Component {
 
         $this->sessionId = $session->id;
         $this->moduleKey = $module;
-        $this->data = $this->record()?->payload_json ?? [];
+        $this->data = $this->record()?->payload_json ?? Catalog::defaults($module);
     }
 
     #[Computed]
@@ -129,7 +129,7 @@ new class extends Component {
             $record->delete();
         }
 
-        $this->data = [];
+        $this->data = Catalog::defaults($this->moduleKey);
         $this->resetValidation();
         $this->dispatch('module-saved', module: $this->moduleKey);
     }
@@ -193,7 +193,7 @@ new class extends Component {
             <p class="text-muted fs-12 mb-0">{{ $definition['intro'] }}</p>
         </div>
         <span class="oto-save-status" data-save-status wire:ignore data-save-ignore="addRow"></span>
-        @if ($data !== [])
+        @if ($data !== Catalog::defaults($moduleKey))
             <button type="button" class="btn btn-sm btn-light text-danger"
                     x-on:click="otoConfirm('Clear {{ $definition['label'] }}?', 'All values entered for this test in this session will be removed.', 'Clear').then(ok => ok && $wire.clear())">
                 <i class="ri-delete-bin-line me-1"></i>Clear

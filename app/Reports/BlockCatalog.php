@@ -17,6 +17,7 @@ final class BlockCatalog
         'general' => 'General',
         'aud' => 'AUD',
         'imp' => 'IMP',
+        'tf' => 'Tuning fork',
         'speech' => 'Speech',
         'oae' => 'OAE',
         'abr' => 'ABRIS',

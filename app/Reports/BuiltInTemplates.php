@@ -102,6 +102,7 @@ final class BuiltInTemplates
                     ['blocks' => [
                         self::b('client5', 'client', 10, 10, 190, 14, ['font_size' => 8]),
                         self::b('hit', 'hit', 10, 28, 190, 75),
+                        self::b('fork', 'tuning_fork', 10, 106, 190, 32),
                         self::b('page5', 'page_number', 150, 287, 50, 5),
                     ]],
                 ]],

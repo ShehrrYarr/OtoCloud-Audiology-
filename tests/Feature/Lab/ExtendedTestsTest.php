@@ -15,7 +15,7 @@ beforeEach(function () {
 
 it('opens every extended test tab in the Diagnostic Suite', function (string $group) {
     $this->get(route('lab.suite', ['patient' => $this->patient, 'test' => $group]))->assertOk();
-})->with(['speech', 'oae', 'abr', 'rem', 'hit', 'vo']);
+})->with(['tf', 'speech', 'oae', 'abr', 'rem', 'hit', 'vo']);
 
 it('saves values as they are entered and shows derived results', function () {
     Volt::test('suite.module', ['session' => $this->session, 'module' => 'sisi'])
@@ -102,4 +102,30 @@ it('keeps another lab\'s session out of reach', function () {
     $foreign = app(App\Tenancy\TenantContext::class)->run($other->id, fn () => AudiologySession::create(['patient_id' => $this->createPatient($other)->id, 'session_datetime' => now()]));
 
     Volt::test('suite.module', ['session' => $foreign, 'module' => 'sisi'])->assertForbidden();
+});
+
+it('places the tuning fork tab directly below IMP', function () {
+    $this->get(route('lab.suite', ['patient' => $this->patient, 'test' => 'tf']))->assertOk()
+        ->assertSeeInOrder(['>AUD</a>', '>IMP</a>', '>TUNING FORK</a>', '>SPEECH</a>'], false)
+        ->assertSee('Tuning Fork Tests')->assertSee('Rinne')->assertSee('Weber')->assertSee('Bing')->assertSee('Schwabach');
+});
+
+it('records tuning fork results at 512 Hz unless another fork is chosen', function () {
+    $form = Volt::test('suite.module', ['session' => $this->session, 'module' => 'tuning_fork'])->assertSet('data.frequency', 512);
+
+    // Choosing a fork alone is not a result.
+    $form->set('data.frequency', '256')->assertHasNoErrors();
+    expect(DiagnosticModuleData::count())->toBe(0);
+
+    $form->set('data.frequency', '512')->set('data.weber', 'central')
+        ->set('data.results.right.rinne', 'positive')->set('data.results.left.rinne', 'false_negative')->assertHasNoErrors();
+    expect(DiagnosticModuleData::sole()->payload_json)->toEqual([
+        'frequency' => 512, 'weber' => 'central',
+        'results' => ['right' => ['rinne' => 'positive'], 'left' => ['rinne' => 'false_negative']],
+    ]);
+
+    $form->set('data.weber', 'sideways')->assertHasErrors('data.weber');
+
+    $form->call('clear')->assertSet('data', ['frequency' => 512]);
+    expect(DiagnosticModuleData::count())->toBe(0);
 });
