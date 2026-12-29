@@ -141,13 +141,12 @@ final class ClinicalReport
     private function audiogramPage(): array
     {
         return $this->testPage('PURE TONE AUDIOGRAM', function (float $y) {
-            $charts = min(96, $this->bottom - $y - 8 - 22 - 2 * self::GAP);
+            $charts = min(96, $this->bottom - $y - 22 - self::GAP);
 
             return [
                 $this->block('audiogram', $this->left, $y, 93, $charts, ['ear' => 'right']),
                 $this->block('audiogram', $this->left + 97, $y, 93, $charts, ['ear' => 'left']),
-                $this->block('pta', $this->left, $y + $charts + self::GAP, self::TEST_WIDTH, 8),
-                $this->block('legend', $this->left, $y + $charts + 8 + 2 * self::GAP, self::TEST_WIDTH, 22),
+                $this->block('legend', $this->left, $y + $charts + self::GAP, self::TEST_WIDTH, 22),
             ];
         });
     }

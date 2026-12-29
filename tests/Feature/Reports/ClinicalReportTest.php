@@ -288,6 +288,9 @@ it('centres the test names on their pages, beside the date', function () {
     $layout = App\Reports\ClinicalReport::layout(App\Reports\ReportContext::forSession($this->session->fresh()), 'letterhead');
     [$pageWidth] = App\Reports\Layout::size('portrait', $layout['size']);
 
+    // The hearing level is on page 1 in words, so the audiogram page has no PTA row.
+    expect(collect($layout['pages'])->flatMap(fn ($p) => $p['blocks'])->pluck('type'))->not->toContain('pta')->toContain('legend');
+
     foreach (array_slice($layout['pages'], 1) as $page) {
         $blocks = collect($page['blocks'])->keyBy('type');
         expect($blocks['title']['options']['align'])->toBe('center')
