@@ -91,9 +91,9 @@
                     while (tooTall(flow) && flow.children.length > 1) rest.prepend(flow.lastElementChild);
                     // A heading stays with its first line.
                     while (flow.children.length > 1 && flow.lastElementChild.classList.contains('r-h')) rest.prepend(flow.lastElementChild);
-                    // A short section moves as a whole: Right and Left are not printed on different pages.
+                    // A short section moves as a whole: its lines are not printed on different pages.
                     var units = Array.from(flow.children), start = units.length - 1;
-                    var isPart = function (el) { return el && /r-line|r-fork/.test(el.className); };
+                    var isPart = function (el) { return el && !/r-h|r-para|r-bullet|r-otoscopy/.test(el.className); };
                     if (isPart(rest.firstElementChild)) {
                         while (start > 0 && units.length - start < 4 && isPart(units[start])) start--;
                         if (start > 0 && units[start].classList.contains('r-h')) units.slice(start).reverse().forEach(function (el) { rest.prepend(el); });

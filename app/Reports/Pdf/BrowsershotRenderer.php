@@ -24,6 +24,8 @@ class BrowsershotRenderer implements PdfRenderer
     public static function configure(Browsershot $browser): Browsershot
     {
         $browser->timeout((int) config('otocloud.pdf.timeout', 60));
+        // Without this, Linux rounds letters to whole pixels and small text gets uneven gaps.
+        $browser->addChromiumArguments(['font-render-hinting' => 'none']);
 
         if ($chrome = config('otocloud.pdf.chrome_path')) {
             $browser->setChromePath($chrome);
