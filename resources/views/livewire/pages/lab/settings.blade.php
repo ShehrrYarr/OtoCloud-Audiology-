@@ -33,6 +33,8 @@ new #[Layout('layouts.app')] class extends Component {
 
     public string $default_template = '';
 
+    public string $paper_size = 'letter';
+
     public string $letterhead_top = '';
 
     public string $letterhead_bottom = '';
@@ -59,6 +61,7 @@ new #[Layout('layouts.app')] class extends Component {
             'signatory_name' => (string) $lab->setting('reports.signatory_name'),
             'signatory_title' => (string) $lab->setting('reports.signatory_title'),
             'default_template' => $templates->defaultKey($lab),
+            'paper_size' => ClinicalReport::size($lab),
             'letterhead_top' => (string) $lab->setting('reports.letterhead_top', ClinicalReport::LETTERHEAD_TOP),
             'letterhead_bottom' => (string) $lab->setting('reports.letterhead_bottom', ClinicalReport::LETTERHEAD_BOTTOM),
             'categories' => implode("\n", ClientOptions::categories($lab)),
@@ -94,15 +97,22 @@ new #[Layout('layouts.app')] class extends Component {
             'signatory_name' => ['nullable', 'string', 'max:80'],
             'signatory_title' => ['nullable', 'string', 'max:80'],
             'default_template' => ['required', 'string'],
-            // At least 137 mm stays free for the results.
+            'paper_size' => ['required', Rule::in(array_keys(ClinicalReport::SIZES))],
             'letterhead_top' => ['required', 'numeric', 'between:5,70'],
             'letterhead_bottom' => ['required', 'numeric', 'between:5,90'],
             'categories' => ['nullable', 'string', 'max:2000'],
             'hearing_scale' => ['required', Rule::enum(HearingScale::class)],
-        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale', 'letterhead_top' => 'header space', 'letterhead_bottom' => 'footer space']);
+        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale', 'paper_size' => 'paper size', 'letterhead_top' => 'header space', 'letterhead_bottom' => 'footer space']);
 
         if (! $this->templates->firstWhere('key', $data['default_template'])) {
             $this->addError('default_template', 'Choose one of your templates.');
+
+            return;
+        }
+
+        $free = \App\Reports\Layout::size('portrait', $data['paper_size'])[1] - $data['letterhead_top'] - $data['letterhead_bottom'];
+        if ($free < ClinicalReport::MIN_CONTENT) {
+            $this->addError('letterhead_bottom', 'Header and footer space leave only '.floor($free).' mm for the results. At least '.ClinicalReport::MIN_CONTENT.' mm is needed.');
 
             return;
         }
@@ -115,6 +125,7 @@ new #[Layout('layouts.app')] class extends Component {
         data_set($settings, 'reports.signatory_name', $data['signatory_name'] ?: null);
         data_set($settings, 'reports.signatory_title', $data['signatory_title'] ?: null);
         data_set($settings, 'reports.default_template', $data['default_template']);
+        data_set($settings, 'reports.paper_size', $data['paper_size']);
         data_set($settings, 'reports.letterhead_top', (float) $data['letterhead_top']);
         data_set($settings, 'reports.letterhead_bottom', (float) $data['letterhead_bottom']);
         $settings['client_categories'] = $categories;
@@ -268,6 +279,15 @@ new #[Layout('layouts.app')] class extends Component {
                             <div class="fw-medium mb-1">Letterhead paper</div>
                             <p class="text-muted fs-13 mb-2">Space the clinical report leaves blank for your printed header and footer. Measure it on your paper with a ruler.</p>
                             <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label" for="s-paper-size">Paper size</label>
+                                    <select id="s-paper-size" wire:model="paper_size" class="form-select @error('paper_size') is-invalid @enderror">
+                                        @foreach (ClinicalReport::SIZES as $value => $label)
+                                            <option value="{{ $value }}" wire:key="ps-{{ $value }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('paper_size') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </div>
                                 @foreach (['letterhead_top' => 'Header space', 'letterhead_bottom' => 'Footer space'] as $field => $label)
                                     <div class="col-md-4" wire:key="lh-{{ $field }}">
                                         <label class="form-label" for="s-{{ $field }}">{{ $label }}</label>

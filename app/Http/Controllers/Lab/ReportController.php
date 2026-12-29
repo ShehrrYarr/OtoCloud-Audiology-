@@ -13,7 +13,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Throwable;
 
-/** Print preview (A4 HTML) and PDF download of a session report. */
+/** Print preview (HTML) and PDF download of a session report. */
 class ReportController extends Controller
 {
     public function __construct(

@@ -1,13 +1,14 @@
-{{-- A4 report: print preview in the browser, and the HTML Browsershot turns into a PDF. --}}
+{{-- A report: print preview in the browser, and the HTML Browsershot turns into a PDF. --}}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
+    @includeWhen($flow || $clinical, 'reports.partials.fonts', ['embed' => $forPdf])
     @include('reports.partials.styles')
     <style>
-        @page { size: A4 {{ $layout['orientation'] }}; margin: 0; }
+        @page { size: {{ $size === 'letter' ? 'letter' : 'A4' }} {{ $layout['orientation'] }}; margin: 0; }
         html, body { margin: 0; padding: 0; }
         body.is-screen { background: #e5e7eb; }
         body.is-screen .oto-page { margin: 12mm auto; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18); }
@@ -31,7 +32,7 @@
         }
     </style>
 </head>
-<body class="oto-report {{ $forPdf ? 'is-pdf' : 'is-screen' }}">
+<body class="oto-report {{ $forPdf ? 'is-pdf' : 'is-screen' }} {{ $clinical ? 'is-clinical' : '' }}">
     @unless ($forPdf)
         <div class="oto-toolbar">
             <strong>Print preview</strong>
@@ -62,7 +63,7 @@
     @endunless
 
     @foreach ($pages as $html)
-        <section class="oto-page {{ $layout['orientation'] === 'landscape' ? 'is-landscape' : '' }}">{!! $html !!}
+        <section class="oto-page {{ $layout['orientation'] === 'landscape' ? 'is-landscape' : '' }} {{ $size === 'letter' ? 'is-letter' : '' }}">{!! $html !!}
             @if ($letterhead && ! $forPdf)
                 <div class="oto-paper-gap" style="top:0;height:{{ $letterhead[0] - 2 }}mm">Left blank for your printed header</div>
                 <div class="oto-paper-gap" style="bottom:0;height:{{ $letterhead[1] - 2 }}mm">Left blank for your printed footer</div>
@@ -70,13 +71,19 @@
         </section>
     @endforeach
 
-    @if ($flow)
-        <script>
+    <script>
+        // Measured only once the fonts are in; the PDF maker waits for otoReady.
+        (function () {
+            @if ($flow)
+            var tooTall = function (box) { return box.scrollHeight > box.clientHeight + 4; };
             // Written results that don't fit continue on a copy of their page, so nothing is cut off.
-            (function () {
-                var tooTall = function (box) { return box.scrollHeight > box.clientHeight + 1; };
+            var paginate = function () {
                 var flow = document.querySelector('.r-flow');
                 var page = flow && flow.closest('.oto-page');
+                @if ($clinical)
+                // First the text shrinks a little, never below 10 pt.
+                for (var size = 12; flow && tooTall(flow) && size > 10;) flow.style.setProperty('--r-size', size -= 0.5);
+                @endif
                 for (var guard = 0; flow && tooTall(flow) && guard < 12; guard++) {
                     var next = page.cloneNode(true);
                     var rest = next.querySelector('.r-flow');
@@ -84,6 +91,13 @@
                     while (tooTall(flow) && flow.children.length > 1) rest.prepend(flow.lastElementChild);
                     // A heading stays with its first line.
                     while (flow.children.length > 1 && flow.lastElementChild.classList.contains('r-h')) rest.prepend(flow.lastElementChild);
+                    // A short section moves as a whole: Right and Left are not printed on different pages.
+                    var units = Array.from(flow.children), start = units.length - 1;
+                    var isPart = function (el) { return el && /r-line|r-fork/.test(el.className); };
+                    if (isPart(rest.firstElementChild)) {
+                        while (start > 0 && units.length - start < 4 && isPart(units[start])) start--;
+                        if (start > 0 && units[start].classList.contains('r-h')) units.slice(start).reverse().forEach(function (el) { rest.prepend(el); });
+                    }
                     if (tooTall(flow)) {
                         // One paragraph taller than the page: split it between words.
                         var whole = flow.lastElementChild, words = whole.textContent.split(' '), low = 1, high = words.length;
@@ -106,8 +120,14 @@
                 pages.forEach(function (p, i) {
                     p.querySelectorAll('.oto-rb-page_number > *').forEach(function (el) { el.textContent = 'Page ' + (i + 1) + ' of ' + pages.length; });
                 });
-            })();
-        </script>
-    @endif
+            };
+            @else
+            var paginate = function () {};
+            @endif
+            var run = function () { try { paginate(); } finally { window.otoReady = true; } };
+            document.body.offsetHeight; // lays the page out, which starts loading the fonts it needs
+            document.fonts && document.fonts.ready ? document.fonts.ready.then(run) : run();
+        })();
+    </script>
 </body>
 </html>

@@ -4,6 +4,7 @@
     .oto-report *, .oto-report *::before, .oto-report *::after { box-sizing: border-box; }
     .oto-report .oto-page { position: relative; width: 210mm; height: 297mm; background: #fff; overflow: hidden; }
     .oto-report .oto-page.is-landscape { width: 297mm; height: 210mm; }
+    .oto-report .oto-page.is-letter { width: 215.9mm; height: 279.4mm; }
     .oto-report .oto-rb { position: absolute; overflow: hidden; }
     .oto-report .oto-rb.has-border { border: 0.25mm solid var(--r-line); border-radius: 1.5mm; }
     .oto-report .oto-rb.has-border > * { padding: 1mm 1.5mm; }
@@ -36,20 +37,37 @@
     .oto-report .r-images { display: flex; gap: 3mm; flex-wrap: wrap; }
     .oto-report .r-images img { width: 30mm; height: 30mm; object-fit: cover; border-radius: 50%; background: #000; }
     .oto-report .r-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
-    .oto-report .r-patient, .oto-report .r-flow { font-family: Cambria, "Noto Serif", Georgia, "Times New Roman", serif; }
-    .oto-report .r-patient { width: 100%; border-collapse: collapse; font-weight: 700; line-height: 1.2; }
-    .oto-report .r-patient td { padding: 0.9mm 1mm; }
-    .oto-report .r-patient tr:first-child td { border-bottom: 0.3mm solid #4b5563; }
-    .oto-report .r-patient .r-patient-right { width: 38%; border-left: 0.3mm solid #4b5563; padding-left: 4mm; }
-    .oto-report .r-patient .r-patient-ref { font-size: 0.86em; font-weight: 400; }
-    .oto-report .r-flow { height: 100%; overflow: hidden; line-height: 1.38; }
-    .oto-report .r-flow p { margin: 0 0 0.8mm; overflow-wrap: anywhere; }
-    .oto-report .r-flow .r-para { margin-bottom: 3mm; text-align: justify; }
-    .oto-report .r-flow .r-h { font-weight: 700; text-decoration: underline; text-underline-offset: 0.6mm; margin: 3mm 0 0.8mm; }
+    /* Page 1 follows the clinic's Word page. Sizes are in em so that shrinking the text shrinks the gaps too: 3em = Word's 12.7 mm tab at 12 pt. */
+    .oto-report .r-patient, .oto-report .r-flow { font-family: Cambria, Caladea, Georgia, "Times New Roman", serif; font-kerning: none; font-variant-ligatures: none; /* as in Word */ }
+    .oto-report.is-clinical, .oto-report.is-clinical svg, .oto-report.is-clinical svg text { font-family: Cambria, Caladea, Georgia, "Times New Roman", serif; }
+    .oto-report.is-clinical .r-patient, .oto-report.is-clinical .r-flow { color: #000; }
+    .oto-report .r-patient { width: 100%; border-collapse: collapse; font-weight: 700; line-height: 1.172; }
+    .oto-report .r-patient td { height: 5.66mm; padding: 0 1.9mm 0 0.3mm; vertical-align: top; }
+    .oto-report .r-patient tr:first-child td { border-bottom: 0.26mm solid #808080; }
+    .oto-report .r-patient .r-patient-right { width: 33.2%; border-left: 0.26mm solid #808080; text-align: right; }
+    .oto-report .r-patient .r-patient-ref td { padding-top: 0.8mm; font-size: 0.833em; font-weight: 400; }
+    /* Laid out four times larger and scaled down: Windows rounds Cambria's letter widths at text sizes, which would break lines at other words than Word and the PDF. */
+    .oto-report .r-flow { width: 400%; height: 400%; transform: scale(0.25); transform-origin: 0 0; font-size: calc(var(--r-size, 12) * 4pt); overflow: hidden; line-height: 1.172; }
+    .oto-report .r-flow p { margin: 0; overflow-wrap: anywhere; }
+    .oto-report .r-flow .r-para { margin-bottom: 1.17em; text-align: justify; }
+    .oto-report .r-flow .r-h { font-weight: 700; text-decoration: underline; margin: 1.2em 0 0; }
+    .oto-report .r-flow .r-h-tuning_fork { font-size: 0.917em; margin-top: 0.2em; }
+    .oto-report .r-flow .r-h-aud { margin-top: 1.37em; }
+    .oto-report .r-flow .r-h-plan { margin-top: 2.05em; }
     .oto-report .r-flow > .r-h:first-child { margin-top: 0; }
-    .oto-report .r-flow .r-bullet { padding-left: 9mm; position: relative; }
-    .oto-report .r-flow .r-bullet::before { content: "\2022"; position: absolute; left: 4.5mm; }
-    .oto-report .r-fork { display: flex; flex-wrap: wrap; gap: 1mm 12mm; }
+    .oto-report .r-flow .r-line { padding-left: 3em; text-indent: -3em; }
+    .oto-report .r-flow .r-line > b { display: inline-block; min-width: 3em; padding-right: 0.3em; text-indent: 0; }
+    .oto-report .r-flow .r-more { text-indent: 0; }
+    .oto-report .r-flow .r-bullet { padding-left: 3em; position: relative; }
+    .oto-report .r-flow .r-bullet::before { content: "\2022"; position: absolute; left: 1.5em; font-family: Arial, sans-serif; }
+    .oto-report .r-otoscopy { display: grid; grid-template-columns: 47.9fr 15.9fr 44.4fr 12.7fr 44.2fr; align-items: baseline; min-height: 1.25em; overflow-wrap: anywhere; }
+    .oto-report .r-otoscopy > * { font-size: 0.833em; }
+    .oto-report .r-flow .r-otoscopy > .r-h { margin: 0; font-size: 0.917em; white-space: nowrap; }
+    .oto-report .r-otoscopy > span:not(.r-h) { padding-right: 1em; }
+    .oto-report .r-fork { display: grid; grid-template-columns: 78.4fr 86.7fr; font-size: 0.917em; }
+    .oto-report .r-fork u { font-weight: 700; text-decoration: underline dotted; }
+    .oto-report .r-fork-row { padding-left: 4.25em; }
+    .oto-report .r-fork-row > u { display: inline-block; min-width: 4.02em; }
     .oto-report .r-legend td, .oto-report .r-legend th { padding: 0.2mm 1mm; text-align: center; }
     .oto-report .r-legend svg { width: 4.5mm; height: 4.5mm; display: inline-block; vertical-align: middle; }
 </style>

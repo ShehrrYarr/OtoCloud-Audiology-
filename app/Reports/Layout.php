@@ -20,9 +20,12 @@ final class Layout
 
     public const MIN_SIZE = 2;
 
-    public static function size(string $orientation): array
+    /** Page width and height in mm. Templates are A4; the clinical report can be on Letter paper. */
+    public static function size(string $orientation, string $paper = 'a4'): array
     {
-        return $orientation === 'landscape' ? [297, 210] : [210, 297];
+        [$short, $long] = $paper === 'letter' ? [215.9, 279.4] : [210, 297];
+
+        return $orientation === 'landscape' ? [$long, $short] : [$short, $long];
     }
 
     public static function blank(): array

@@ -24,7 +24,7 @@ function fakePdf(?Throwable $fail = null): void
     {
         public function __construct(private ?Throwable $fail) {}
 
-        public function render(string $html, string $orientation = 'portrait'): string
+        public function render(string $html, string $orientation = 'portrait', string $size = 'a4'): string
         {
             if ($this->fail) {
                 throw $this->fail;

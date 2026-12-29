@@ -85,7 +85,7 @@ it('prints the report with the lab\'s default template and no template switcher'
 it('downloads the PDF report', function () {
     app()->bind(PdfRenderer::class, fn () => new class implements PdfRenderer
     {
-        public function render(string $html, string $orientation = 'portrait'): string
+        public function render(string $html, string $orientation = 'portrait', string $size = 'a4'): string
         {
             return '%PDF-fake';
         }

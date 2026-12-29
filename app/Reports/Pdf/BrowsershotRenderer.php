@@ -7,10 +7,12 @@ use Spatie\Browsershot\Browsershot;
 /** Headless Chrome via Browsershot: the PDF matches the print preview exactly. */
 class BrowsershotRenderer implements PdfRenderer
 {
-    public function render(string $html, string $orientation = 'portrait'): string
+    public function render(string $html, string $orientation = 'portrait', string $size = 'a4'): string
     {
         return self::configure(Browsershot::html($html))
-            ->format('A4')
+            // The page has its fonts and has split long results over its pages.
+            ->waitForFunction('window.otoReady === true', timeout: 20000)
+            ->format($size === 'letter' ? 'Letter' : 'A4')
             ->landscape($orientation === 'landscape')
             ->margins(0, 0, 0, 0)
             ->showBackground()

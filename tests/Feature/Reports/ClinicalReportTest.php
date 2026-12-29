@@ -68,16 +68,16 @@ it('writes page 1 like the clinic\'s own sheet', function () {
         ->assertHasNoErrors();
 
     $this->get(route('lab.reports.preview', $this->session))->assertOk()->assertSeeInOrder([
-        'Name:', 'Sample Patient', '17-December-2026', '29y/Male', 'ACB-01012601',
+        'Name:', 'Mr. Sample Patient', '17-December-2026', '29y/Male', 'ACB-01012601',
         'Reduced hearing in both ears',
         'Clinical Examinations, Pure Tone Audiometry, Tympanometry and Tuning Fork tests done for hearing and middle ear evaluation.',
         'Otoscopic Examinations:', 'Clear Canal, intact TM',
         'Tuning Fork Tests:', 'Rinne:', 'Positive', 'Weber:', 'Central',
-        'Tympanometry:', 'Normal Tympanogram', 'Normal Tympanogram',
-        'Pure Tone Audiometry:', 'Bilateral:', 'Hearing sensitivity is within normal limits.',
+        'Tympanometry:', 'Right:', 'Normal Tympanogram.', 'Left:', 'Normal Tympanogram.',
+        'Pure Tone Audiometry:', 'Right:', 'Hearing threshold levels are within normal range.', 'Left:', 'Hearing threshold levels are within normal range.',
         'Management Plan:', 'Refer back to Dr. Example',
         'PURE TONE AUDIOGRAM', 'Thursday, December 17, 2026', 'TYMPANOGRAM', 'Normal Tympanometric Ranges',
-    ])->assertDontSee('Bing')->assertDontSee('Schwabach');
+    ])->assertDontSee('Bing')->assertDontSee('Schwabach')->assertDontSee('512 Hz')->assertDontSee('Bilateral');
 });
 
 it('prints one page for each test done, and tuning fork on page 1 only', function () {
@@ -106,14 +106,14 @@ it('describes hearing levels without overstating them', function (array $levels,
     storeAir($this->session, 'right', $levels, $extra);
     expect(reportLines($this->session)['aud_right'])->toBe($expected);
 })->with([
-    'normal' => [[250 => 20, 500 => 20, 1000 => 15, 2000 => 20, 4000 => 20], 'Hearing sensitivity is within normal limits.'],
+    'normal' => [[250 => 20, 500 => 20, 1000 => 15, 2000 => 20, 4000 => 20], 'Hearing threshold levels are within normal range.'],
     'normal average, raised 8 kHz' => [[250 => 10, 500 => 10, 1000 => 10, 2000 => 10, 4000 => 10, 8000 => 60], 'Pure tone average is within normal limits, with raised thresholds at 8 kHz.'],
     'moderate' => [[250 => 50, 500 => 50, 1000 => 50, 2000 => 50, 4000 => 50], 'Moderate hearing loss. Bone conduction not tested.'],
     'too few frequencies' => [[1000 => 60], 'Raised thresholds at 1 kHz. Not enough thresholds for a pure tone average.'],
     'no response is never normal' => [[250 => 20, 500 => 20, 1000 => 20, 2000 => 20, 4000 => 20], 'Profound hearing loss. Bone conduction not tested.', ['no_response' => true]],
 ]);
 
-it('names the type of loss, and one Bilateral line when both ears agree', function () {
+it('names the type of loss on a line for each ear', function () {
     $all = fn (int $db) => array_fill_keys([250, 500, 1000, 2000, 4000], $db);
     $print = fn () => preg_replace('/\s+/', ' ', strip_tags($this->get(route('lab.reports.preview', $this->session))->assertOk()->getContent()));
     foreach (['right', 'left'] as $ear) {
@@ -121,16 +121,15 @@ it('names the type of loss, and one Bilateral line when both ears agree', functi
         storeAir($this->session, $ear, $all(45), ['conduction' => 'bone']);
     }
 
-    expect($print())->toContain('Bilateral: Moderate sensorineural hearing loss.')->not->toContain('Right: Moderate');
+    expect($print())->toContain('Right: Moderate sensorineural hearing loss.')->toContain('Left: Moderate sensorineural hearing loss.')->not->toContain('Bilateral');
     $form = Volt::test('suite.report', ['session' => $this->session])
-        ->assertSee('prints as one "Bilateral" line', false)
         ->assertSee('AC 50 dB HL (average of 0.25–4 kHz, BSA) · BC 45 dB HL · gap 5 dB')
         ->assertDontSee('Needs your review');
 
-    // Rewording one ear splits them again; the values are never printed.
-    $form->call('saveLine', 'aud_left', 'Moderate loss, see comments.')->assertDontSee('prints as one "Bilateral" line', false);
+    // Edited wording is printed as typed; the values are never printed.
+    $form->call('saveLine', 'aud_left', 'Moderate loss, see comments.');
     expect($print())->toContain('Right: Moderate sensorineural hearing loss.')->toContain('Left: Moderate loss, see comments.')
-        ->not->toContain('Bilateral:')->not->toContain('gap 5 dB');
+        ->not->toContain('gap 5 dB');
 });
 
 it('asks for a review when the averages fit no type, until the sentence is edited', function () {
@@ -157,7 +156,7 @@ it('uses the scale the lab has chosen', function () {
 
 it('prints the clinic\'s text for each tympanogram type', function (?int $pressure, ?float $compliance, string $expected) {
     storeTymp($this->session, 'left', $pressure, $compliance);
-    expect(reportLines($this->session)['imp_left'])->toBe($expected);
+    expect(reportLines($this->session)['imp_left'])->toBe($expected.'.');
 })->with([
     [-4, 0.9, 'Normal Tympanogram'], [0, 0.25, 'Low Compliance'], [0, 2.4, 'High Compliance'],
     [null, 0.1, 'Flat Tympanogram with Normal Ear Canal Volume Suggesting OME'],   // volume 1.2 ml, adult
@@ -169,13 +168,13 @@ it('chooses the Type B text by ear canal volume and age on the test day', functi
     storeTymp($this->session, 'right', null, 0.1);
     // Still 6 on the day of the test (17 December), 7 the day after.
     $this->patient->update(['birth_date' => '2019-12-18']);
-    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram with Large Ear Canal Volume Suggesting T.M Perforation');
+    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram with Large Ear Canal Volume Suggesting T.M Perforation.');
 
     $this->patient->update(['birth_date' => '2019-12-17']);
-    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram with Normal Ear Canal Volume Suggesting OME');
+    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram with Normal Ear Canal Volume Suggesting OME.');
 
     TympanometryRecord::query()->update(['volume_ml' => null]);
-    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram');
+    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram.');
 });
 
 it('keeps edited wording and points out results that changed since', function () {
@@ -196,7 +195,7 @@ it('keeps edited wording and points out results that changed since', function ()
     // Emptying a box also goes back to the automatic text; unknown boxes are refused.
     $form = Volt::test('suite.report', ['session' => $this->session->fresh()]);
     $form->call('saveLine', 'imp_right', 'x')->call('saveLine', 'imp_right', '');
-    expect(reportLines($this->session)['imp_right'])->toBe('Normal Compliance with Reduced Middle Ear Pressure Suggesting ETD');
+    expect(reportLines($this->session)['imp_right'])->toBe('Normal Compliance with Reduced Middle Ear Pressure Suggesting ETD.');
     $form->call('saveLine', 'imp_right', str_repeat('x', 3001))->assertHasErrors('line.imp_right');
     expect($this->session->fresh()->report_json)->toBeNull();
     $form->call('saveLine', 'made_up', 'x')->assertStatus(400);
@@ -233,13 +232,14 @@ it('keeps every page inside the margins, without overlaps', function (string $pa
     $this->lab->update(['settings_json' => ['reports' => $settings]]);
     $session = app(SampleClinicData::class)->addSession($this->patient, 'aswad', now()->subDay(), 'ADM');
     [$top, $bottom] = ClinicalReport::margins($this->lab->fresh(), $paper);
+    [$width, $height] = App\Reports\Layout::size('portrait', ClinicalReport::size($this->lab->fresh()));
     $frame = ['clinic', 'logo', 'line', 'signature', 'page_number'];
 
     foreach (ClinicalReport::layout(reportContext($session), $paper)['pages'] as $n => $page) {
         foreach ($page['blocks'] as $i => $a) {
-            expect($a['x'] + $a['w'])->toBeLessThanOrEqual(200)->and($a['y'] + $a['h'])->toBeLessThanOrEqual(297);
+            expect($a['x'] + $a['w'])->toBeLessThanOrEqual($width - 9.9)->and($a['y'] + $a['h'])->toBeLessThanOrEqual($height);
             if (! in_array($a['type'], $frame, true)) {
-                expect($a['h'])->toBeGreaterThan(4)->and($a['y'])->toBeGreaterThanOrEqual($top)->and($a['y'] + $a['h'])->toBeLessThanOrEqual(297 - $bottom + 0.01, "page {$n}: {$a['type']}");
+                expect($a['h'])->toBeGreaterThan(4)->and($a['y'])->toBeGreaterThanOrEqual($top)->and($a['y'] + $a['h'])->toBeLessThanOrEqual($height - $bottom + 0.01, "page {$n}: {$a['type']}");
             }
             foreach (array_slice($page['blocks'], $i + 1) as $b) {
                 $overlap = $a['x'] < $b['x'] + $b['w'] && $b['x'] < $a['x'] + $a['w'] && $a['y'] < $b['y'] + $b['h'] - 0.01 && $b['y'] < $a['y'] + $a['h'] - 0.01;
@@ -249,7 +249,9 @@ it('keeps every page inside the margins, without overlaps', function (string $pa
     }
 })->with([
     'clinic paper' => ['letterhead', []],
-    'largest letterhead' => ['letterhead', ['letterhead_top' => 70, 'letterhead_bottom' => 90]],
+    'largest letterhead' => ['letterhead', ['letterhead_top' => 70, 'letterhead_bottom' => 79]],
+    'A4 letterhead' => ['letterhead', ['paper_size' => 'a4']],
+    'A4 printed header' => ['full', ['paper_size' => 'a4']],
     'printed header' => ['full', []],
     'whole page' => ['plain', []],
 ]);
@@ -272,11 +274,14 @@ it('offers the paper choice in the print wizard, for this report only', function
 
 it('lets the lab measure its letterhead', function () {
     Volt::test('pages.lab.settings')
-        ->assertSet('letterhead_top', '48')->assertSet('letterhead_bottom', '72')
+        ->assertSet('letterhead_top', '45')->assertSet('letterhead_bottom', '72')->assertSet('paper_size', 'letter')
         ->set('letterhead_top', '95')->call('save')->assertHasErrors('letterhead_top')
-        ->set('letterhead_top', '55')->set('letterhead_bottom', '60')->call('save')->assertHasNoErrors();
+        ->set('letterhead_top', '70')->set('letterhead_bottom', '80')->call('save')->assertHasErrors('letterhead_bottom')->assertSee('only 129 mm')
+        ->set('paper_size', 'a3')->call('save')->assertHasErrors('paper_size')
+        ->set('paper_size', 'a4')->set('letterhead_top', '55')->set('letterhead_bottom', '60')->call('save')->assertHasNoErrors();
 
-    expect(ClinicalReport::margins($this->lab->fresh(), 'letterhead'))->toBe([55.0, 60.0]);
+    expect(ClinicalReport::margins($this->lab->fresh(), 'letterhead'))->toBe([55.0, 60.0])
+        ->and(ClinicalReport::size($this->lab->fresh()))->toBe('a4');
 });
 
 it('gives patients the same report with the printed header', function () {
@@ -299,4 +304,61 @@ it('makes the report the default of labs that had chosen another, and remembers 
         ->and($lab->setting('reports.previous_default_template'))->toBe('combined')
         ->and($lab->setting('reports.signatory_name'))->toBe('Dr. A')
         ->and($lab->setting('client_categories'))->toBe(['Adult']);
+});
+
+it('prints on Letter paper, or on A4 for labs that use it', function () {
+    $url = route('lab.reports.preview', $this->session);
+    $this->get($url)->assertSee('size: letter portrait', false)->assertSee('oto-page  is-letter', false);
+
+    $sent = null;
+    app()->bind(App\Reports\Pdf\PdfRenderer::class, function () use (&$sent) {
+        return new class($sent) implements App\Reports\Pdf\PdfRenderer
+        {
+            public function __construct(private &$sent) {}
+
+            public function render(string $html, string $orientation = 'portrait', string $size = 'a4'): string
+            {
+                $this->sent = [$size, str_contains($html, 'data:font/ttf;base64,')];
+
+                return '%PDF-fake';
+            }
+        };
+    });
+    $this->get(route('lab.reports.pdf', $this->session))->assertOk();
+    expect($sent)->toBe(['letter', true]);
+
+    // Other templates stay on A4, in their own font.
+    $this->get(route('lab.reports.pdf', [$this->session, 'template' => 'audiogram']))->assertOk();
+    expect($sent)->toBe(['a4', false]);
+
+    $this->lab->update(['settings_json' => ['reports' => ['paper_size' => 'a4']]]);
+    $this->get($url)->assertSee('size: A4 portrait', false)->assertDontSee('oto-page  is-letter', false);
+    $this->get(route('lab.reports.pdf', $this->session))->assertOk();
+    expect($sent)->toBe(['a4', true]);
+});
+
+it('adds a title for adults only', function (array $patient, string $expected) {
+    $this->patient->update($patient);
+    $this->get(route('lab.reports.preview', $this->session))->assertSee('<span>Name:</span> '.$expected.'</td>', false);
+})->with([
+    'man' => [[], 'Mr. Sample Patient'],
+    'woman' => [['gender' => 'female'], 'Ms. Sample Patient'],
+    'other' => [['gender' => 'other'], 'Sample Patient'],
+    '18 on the test day' => [['birth_date' => '2008-12-17'], 'Mr. Sample Patient'],
+    '18 the day after' => [['birth_date' => '2008-12-18'], 'Sample Patient'],
+    'title typed in the name' => [['first_name' => 'Dr. Sample'], 'Dr. Sample Patient'],
+]);
+
+it('prints otoscopy on one line, long findings on lines of their own, and the doctor in bold', function () {
+    $doctor = App\Models\Doctor::create(['name' => 'Dr. Test <Example>']);
+    $this->patient->update(['referring_doctor_id' => $doctor->id]);
+    $form = Volt::test('suite.report', ['session' => $this->session->fresh()])
+        ->call('saveLine', 'otoscopy_right', 'Clear canal')->call('saveLine', 'otoscopy_left', 'Wax')
+        ->call('saveLine', 'plan', 'Refer back to Dr. Test <Example>');
+
+    $page = fn () => $this->get(route('lab.reports.preview', $this->session))->assertOk();
+    $page()->assertSee('class="r-otoscopy"', false)->assertSee('Refer back to <b>Dr. Test &lt;Example&gt;</b>', false)->assertSeeInOrder(['Referred by:', 'Dr. Test <Example>']);
+
+    $form->call('saveLine', 'otoscopy_left', str_repeat('Long finding. ', 12));
+    $page()->assertDontSee('class="r-otoscopy"', false)->assertSee('<b>Left: </b>Long finding.', false);
 });

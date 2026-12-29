@@ -171,9 +171,6 @@ new class extends Component {
                             </div>
                         @endforeach
                     </div>
-                    @if (WrittenReport::isBilateral($section))
-                        <p class="fs-12 text-muted mt-2 mb-0">Both ears have the same result, so this prints as one "Bilateral" line.</p>
-                    @endif
                 @endif
             </div>
         @endforeach

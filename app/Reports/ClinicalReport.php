@@ -4,6 +4,7 @@ namespace App\Reports;
 
 use App\Diagnostics\Catalog;
 use App\Models\Lab;
+use App\Models\Patient;
 
 /**
  * The clinical report: page 1 with the written results, then one page for each
@@ -25,16 +26,51 @@ final class ClinicalReport
         'plain' => 'Without header and footer (use the whole page)',
     ];
 
+    public const SIZES = [
+        'letter' => 'Letter (8.5 × 11 in)',
+        'a4' => 'A4 (210 × 297 mm)',
+    ];
+
     /** Blank space on the clinic's own printed paper, in mm. */
-    public const LETTERHEAD_TOP = 48;
+    public const LETTERHEAD_TOP = 45;
 
     public const LETTERHEAD_BOTTOM = 72;
+
+    /** What the results need at least, between the header and footer space. */
+    public const MIN_CONTENT = 130;
+
+    /** Width of page 1's text and of the test pages, both centred on the paper. */
+    private const TEXT_WIDTH = 165.1;
+
+    private const TEST_WIDTH = 190;
 
     private const GAP = 2;
 
     private int $ids = 0;
 
-    private function __construct(private float $top, private float $bottom, private string $paper) {}
+    private float $width;
+
+    private float $height;
+
+    private float $bottom;
+
+    /** Left edge of the test pages. */
+    private float $left;
+
+    private function __construct(private string $size, private float $top, float $bottomMargin, private string $paper)
+    {
+        [$this->width, $this->height] = Layout::size('portrait', $size);
+        $this->bottom = $this->height - $bottomMargin;
+        $this->left = round(($this->width - self::TEST_WIDTH) / 2, 2);
+    }
+
+    /** Paper size of the lab: 'letter' or 'a4'. */
+    public static function size(Lab $lab): string
+    {
+        $size = $lab->setting('reports.paper_size');
+
+        return isset(self::SIZES[$size]) ? $size : 'letter';
+    }
 
     public static function paper(?string $paper): string
     {
@@ -45,7 +81,7 @@ final class ClinicalReport
     public static function margins(Lab $lab, string $paper): array
     {
         return match ($paper) {
-            'full' => [37, 49],
+            'full' => [40, 49],
             'plain' => [12, 12],
             default => [
                 (float) $lab->setting('reports.letterhead_top', self::LETTERHEAD_TOP),
@@ -57,10 +93,10 @@ final class ClinicalReport
     public static function layout(ReportContext $ctx, string $paper): array
     {
         [$top, $bottom] = self::margins($ctx->lab, $paper);
-        $report = new self($top, 297 - $bottom, $paper);
+        $report = new self(self::size($ctx->lab), $top, $bottom, $paper);
         $written = new WrittenReport($ctx);
 
-        $pages = [$report->firstPage()];
+        $pages = [$report->firstPage($ctx->patient)];
 
         if ($ctx->points->isNotEmpty()) {
             $pages[] = $report->audiogramPage();
@@ -71,7 +107,7 @@ final class ClinicalReport
             $pages[] = $report->tympanogramPage($probe, reflexes: $i === 0 && $ctx->reflexes->isNotEmpty());
         }
         if ($probes->isEmpty() && $ctx->reflexes->isNotEmpty()) {
-            $pages[] = $report->testPage('ACOUSTIC REFLEXES', fn ($y) => [$report->block('reflexes', 10, $y, 190, 28)]);
+            $pages[] = $report->testPage('ACOUSTIC REFLEXES', fn ($y) => [$report->block('reflexes', $report->left, $y, self::TEST_WIDTH, 28)]);
         }
 
         foreach (Catalog::keys() as $key) {
@@ -84,22 +120,25 @@ final class ClinicalReport
             }
         }
 
-        return ['orientation' => 'portrait', 'pages' => $pages];
+        return ['orientation' => 'portrait', 'size' => $report->size, 'pages' => $pages];
     }
 
     /** Page 1 as shown on the template card. */
     public static function sample(): array
     {
-        return ['orientation' => 'portrait', 'pages' => [(new self(self::LETTERHEAD_TOP, 297 - self::LETTERHEAD_BOTTOM, 'letterhead'))->firstPage()]];
+        return ['orientation' => 'portrait', 'size' => 'letter', 'pages' => [(new self('letter', self::LETTERHEAD_TOP, self::LETTERHEAD_BOTTOM, 'letterhead'))->firstPage()]];
     }
 
-    private function firstPage(): array
+    /** Laid out like the clinic's own Word page. */
+    private function firstPage(?Patient $patient = null): array
     {
-        $y = $this->top;
+        $x = round(($this->width - self::TEXT_WIDTH) / 2, 2);
+        $name = 12 + ($patient?->referringDoctor ? 5 : 0) + (mb_strlen((string) $patient?->full_name) > 40 ? 5 : 0);
+        $results = $this->top + $name + 3.4;
 
         return $this->page([
-            $this->block('patient_line', 15, $y, 180, 21),
-            $this->block('written_results', 15, $y + 21 + self::GAP, 180, $this->bottom - $y - 21 - self::GAP),
+            $this->block('patient_line', $x, $this->top, self::TEXT_WIDTH, $name, ['font_size' => 12]),
+            $this->block('written_results', $x, $results, self::TEXT_WIDTH, $this->bottom - $results, ['font_size' => 12]),
         ]);
     }
 
@@ -109,10 +148,10 @@ final class ClinicalReport
             $charts = min(96, $this->bottom - $y - 8 - 22 - 2 * self::GAP);
 
             return [
-                $this->block('audiogram', 10, $y, 93, $charts, ['ear' => 'right']),
-                $this->block('audiogram', 107, $y, 93, $charts, ['ear' => 'left']),
-                $this->block('pta', 10, $y + $charts + self::GAP, 190, 8),
-                $this->block('legend', 10, $y + $charts + 8 + 2 * self::GAP, 190, 22),
+                $this->block('audiogram', $this->left, $y, 93, $charts, ['ear' => 'right']),
+                $this->block('audiogram', $this->left + 97, $y, 93, $charts, ['ear' => 'left']),
+                $this->block('pta', $this->left, $y + $charts + self::GAP, self::TEST_WIDTH, 8),
+                $this->block('legend', $this->left, $y + $charts + 8 + 2 * self::GAP, self::TEST_WIDTH, 22),
             ];
         });
     }
@@ -123,17 +162,17 @@ final class ClinicalReport
             $ranges = $probe === 226;   // the reference ranges are for this probe tone
             $charts = min(100, $this->bottom - $y - ($reflexes ? 28 + self::GAP : 0) - ($ranges ? 31 + self::GAP : 0));
             $blocks = [
-                $this->block('tympanogram', 10, $y, 93, $charts, ['ear' => 'right', 'probe' => (string) $probe]),
-                $this->block('tympanogram', 107, $y, 93, $charts, ['ear' => 'left', 'probe' => (string) $probe]),
+                $this->block('tympanogram', $this->left, $y, 93, $charts, ['ear' => 'right', 'probe' => (string) $probe]),
+                $this->block('tympanogram', $this->left + 97, $y, 93, $charts, ['ear' => 'left', 'probe' => (string) $probe]),
             ];
             $y += $charts + self::GAP;
 
             if ($reflexes) {
-                $blocks[] = $this->block('reflexes', 10, $y, 190, 28);
+                $blocks[] = $this->block('reflexes', $this->left, $y, self::TEST_WIDTH, 28);
                 $y += 28 + self::GAP;
             }
             if ($ranges) {
-                $blocks[] = $this->block('tymp_ranges', 42.5, $y, 125, 31);
+                $blocks[] = $this->block('tymp_ranges', $this->left + 32.5, $y, 125, 31);
             }
 
             return $blocks;
@@ -147,7 +186,7 @@ final class ClinicalReport
         return $this->testPage(mb_strtoupper($module['label']), function (float $y) use ($key, $module) {
             $space = $this->bottom - $y;
 
-            return [$this->block($key, 10, $y, 190, isset($module['chart']) ? min(150, $space) : $space, ['show_title' => false, 'font_size' => 9])];
+            return [$this->block($key, $this->left, $y, self::TEST_WIDTH, isset($module['chart']) ? min(150, $space) : $space, ['show_title' => false, 'font_size' => 9])];
         });
     }
 
@@ -157,9 +196,9 @@ final class ClinicalReport
         $y = $this->top;
 
         return $this->page([
-            $this->block('client', 10, $y, 190, 15),
-            $this->block('title', 10, $y + 17, 110, 8, ['text' => $title]),
-            $this->block('date', 120, $y + 18, 80, 6, ['label' => '', 'format' => 'long']),
+            $this->block('client', $this->left, $y, self::TEST_WIDTH, 15),
+            $this->block('title', $this->left, $y + 17, 110, 8, ['text' => $title]),
+            $this->block('date', $this->left + 110, $y + 18, 80, 6, ['label' => '', 'format' => 'long']),
             ...$content($y + 27),
         ]);
     }
@@ -167,11 +206,11 @@ final class ClinicalReport
     private function page(array $blocks): array
     {
         $frame = $this->paper !== 'full' ? [] : [
-            $this->block('clinic', 10, 10, 130, 22),
-            $this->block('logo', 150, 8, 50, 25),
-            $this->block('line', 10, 34, 190, 2),
-            $this->block('signature', 140, 251, 60, 32),
-            $this->block('page_number', 150, 287, 50, 5),
+            $this->block('clinic', $this->left, 10, 130, 22),
+            $this->block('logo', $this->left + 140, 8, 50, 25),
+            $this->block('line', $this->left, 34, self::TEST_WIDTH, 2),
+            $this->block('signature', $this->left + 130, $this->height - 46, 60, 32),
+            $this->block('page_number', $this->left + 140, $this->height - 10, 50, 5),
         ];
 
         return ['blocks' => [...$frame, ...$blocks]];
@@ -179,6 +218,6 @@ final class ClinicalReport
 
     private function block(string $type, float $x, float $y, float $w, float $h, array $options = []): array
     {
-        return ['id' => 'c'.(++$this->ids), 'type' => $type, 'x' => $x, 'y' => $y, 'w' => $w, 'h' => $h, 'options' => $options];
+        return ['id' => 'c'.(++$this->ids), 'type' => $type, 'x' => round($x, 2), 'y' => round($y, 2), 'w' => round($w, 2), 'h' => round($h, 2), 'options' => $options];
     }
 }

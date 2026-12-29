@@ -227,7 +227,7 @@ new #[Layout('layouts.app')] class extends Component {
                         @foreach ($this->templates as $t)
                             @php
                                 $layout = $t['layout'];
-                                [$pw, $ph] = \App\Reports\Layout::size($layout['orientation'] ?? 'portrait');
+                                [$pw, $ph] = \App\Reports\Layout::size($layout['orientation'] ?? 'portrait', $layout['size'] ?? 'a4');
                             @endphp
                             <div class="col-sm-6 col-xxl-4" wire:key="tp-{{ $t['key'] }}">
                                 <button type="button" wire:click="chooseTemplate('{{ $t['key'] }}')"

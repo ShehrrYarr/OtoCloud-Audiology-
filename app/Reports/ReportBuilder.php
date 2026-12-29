@@ -3,9 +3,10 @@
 namespace App\Reports;
 
 use App\Models\AudiologySession;
+use App\Models\Lab;
 use App\Reports\Pdf\PdfRenderer;
 
-/** Renders a session with a template to the A4 HTML document or a PDF. */
+/** Renders a session with a template to the HTML document or a PDF. */
 final class ReportBuilder
 {
     public function __construct(
@@ -33,6 +34,8 @@ final class ReportBuilder
             'title' => "{$patient->full_name} — {$template['name']}",
             'subtitle' => "{$patient->full_name} · {$patient->person_id} · ".$session->session_datetime->format('d/m/Y H:i')." · {$template['name']}",
             'layout' => $layout,
+            'size' => $layout['size'] ?? 'a4',
+            'clinical' => $dynamic,
             'pages' => $pages,
             'forPdf' => $forPdf,
             'templateKey' => $template['key'],
@@ -48,7 +51,7 @@ final class ReportBuilder
 
     public function pdf(AudiologySession $session, array $template, ?string $paper = null): string
     {
-        return $this->pdf->render($this->html($session, $template, forPdf: true, paper: $paper), $template['layout']['orientation']);
+        return $this->pdf->render($this->html($session, $template, forPdf: true, paper: $paper), $template['layout']['orientation'], ($template['dynamic'] ?? false) ? ClinicalReport::size(Lab::findOrFail($session->lab_id)) : 'a4');
     }
 
     public function filename(AudiologySession $session, array $template): string

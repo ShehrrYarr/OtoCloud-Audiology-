@@ -42,14 +42,15 @@ it('limits pages and keeps blocks on the page', function () {
         ->and($layout['pages'][0]['blocks'][0]['x'])->toBe(247.0);
 });
 
-it('ships built-in templates that are already valid and fit on A4', function (string $key) {
+it('ships built-in templates that are already valid and fit on their paper', function (string $key) {
     $layout = BuiltInTemplates::all()[$key]['layout'];
+    [$width, $height] = Layout::size('portrait', $layout['size'] ?? 'a4');
 
     foreach ($layout['pages'] as $page) {
         foreach ($page['blocks'] as $b) {
             expect(BlockCatalog::exists($b['type']))->toBeTrue()
-                ->and($b['x'] + $b['w'])->toBeLessThanOrEqual(210)
-                ->and($b['y'] + $b['h'])->toBeLessThanOrEqual(297);
+                ->and($b['x'] + $b['w'])->toBeLessThanOrEqual($width)
+                ->and($b['y'] + $b['h'])->toBeLessThanOrEqual($height);
         }
     }
 

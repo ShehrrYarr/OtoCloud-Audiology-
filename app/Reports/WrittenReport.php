@@ -87,24 +87,6 @@ final class WrittenReport
             ->flatMap(fn ($s) => $s['lines'])->keyBy('key')->all();
     }
 
-    /** A section's lines as printed: equal results for both ears become one "Bilateral" line. */
-    public static function printedLines(array $section): array
-    {
-        $lines = $section['lines'];
-
-        return self::isBilateral($section)
-            ? [[...$lines[0], 'label' => 'Bilateral'], ...array_slice($lines, 2)]
-            : $lines;
-    }
-
-    public static function isBilateral(array $section): bool
-    {
-        [$right, $left] = [$section['lines'][0] ?? null, $section['lines'][1] ?? null];
-
-        return $section['key'] === 'aud' && $right && $left && $right['key'] === 'aud_right' && $left['key'] === 'aud_left'
-            && trim($right['text']) === trim($left['text']) && ! in_array(trim($right['text']), ['', 'Not tested.'], true);
-    }
-
     /** report_json after saving one line. An empty or unchanged text goes back to the automatic one. */
     public function withText(string $key, string $text): ?array
     {
@@ -225,8 +207,9 @@ final class WrittenReport
             return 'Not tested.';
         }
 
-        return $record->typeText($this->ctx->session?->patientAge())
-            ?? "Tympanogram recorded at {$record->probe_hz} Hz, see the tympanogram page.";
+        $text = $record->typeText($this->ctx->session?->patientAge());
+
+        return $text !== null ? "{$text}." : "Tympanogram recorded at {$record->probe_hz} Hz, see the tympanogram page.";
     }
 
     private function reflexes(string $ear): string
@@ -286,7 +269,7 @@ final class WrittenReport
         }
 
         $text = match (true) {
-            $raised === [] => 'Hearing sensitivity is within normal limits.',
+            $raised === [] => 'Hearing threshold levels are within normal range.',
             $loss['normal'] => 'Pure tone average is within normal limits, with raised thresholds at '.$this->frequencies($raised).'.',
             default => $scale->grade($loss['ac'])[0].($loss['type'] ? " {$loss['type']}" : '').' hearing loss.'.($loss['bone_tested'] ? '' : ' Bone conduction not tested.'),
         };
