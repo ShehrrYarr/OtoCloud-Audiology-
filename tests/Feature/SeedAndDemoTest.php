@@ -75,7 +75,7 @@ it('gives the demo lab a recent caseload that its own forms would accept', funct
         $written = $sessions->flatMap(fn ($s) => array_values((new WrittenReport(ReportContext::forSession($s)))->lines()));
         $texts = $written->pluck('text')->unique()->implode("\n");
         foreach (['within normal range.', 'conductive hearing loss.', 'sensorineural hearing loss.', 'mixed hearing loss.', 'Bone conduction not tested.', 'Profound', 'Severe',
-            'Suggesting OME', 'Suggesting T.M Perforation', 'Small Ear Canal Volume', 'Low Compliance with Reduced', 'High Compliance', 'Refer', 'Pass'] as $example) {
+            'Suggesting OME', 'Suggesting T.M Perforation', 'Reduced ECV Suggesting Wax', 'Low Compliance with Reduced', 'High Compliance', 'Refer', 'Pass'] as $example) {
             expect($texts)->toContain($example);
         }
         expect($written->pluck('review')->filter()->count())->toBeGreaterThan(0)

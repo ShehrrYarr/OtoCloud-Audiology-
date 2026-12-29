@@ -173,6 +173,11 @@ it('chooses the Type B text by ear canal volume and age on the test day', functi
     $this->patient->update(['birth_date' => '2019-12-17']);
     expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram with Normal Ear Canal Volume Suggesting OME.');
 
+    // Below the normal volume: the same words on the report and the IMP screen.
+    TympanometryRecord::query()->update(['volume_ml' => 0.3]);
+    expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram with Reduced ECV Suggesting Wax.');
+    Volt::test('suite.tympanometry', ['session' => $this->session->fresh()])->assertSee('Flat Tympanogram with Reduced ECV Suggesting Wax');
+
     TympanometryRecord::query()->update(['volume_ml' => null]);
     expect(reportLines($this->session)['imp_right'])->toBe('Flat Tympanogram.');
 });

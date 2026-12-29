@@ -125,10 +125,10 @@ it('describes a flat tympanogram by ear canal volume', function (?float $volume,
 })->with([
     'adult, upper limit' => [2.0, 30, 'Flat Tympanogram with Normal Ear Canal Volume Suggesting OME'],
     'adult, large' => [2.01, 30, 'Flat Tympanogram with Large Ear Canal Volume Suggesting T.M Perforation'],
-    'adult, small' => [0.59, 7, 'Flat Tympanogram with Small Ear Canal Volume'],
+    'adult, small' => [0.59, 7, 'Flat Tympanogram with Reduced ECV Suggesting Wax'],
     'child, upper limit' => [1.0, 6, 'Flat Tympanogram with Normal Ear Canal Volume Suggesting OME'],
     'child, large' => [1.01, 6, 'Flat Tympanogram with Large Ear Canal Volume Suggesting T.M Perforation'],
-    'child, small' => [0.39, 0, 'Flat Tympanogram with Small Ear Canal Volume'],
+    'child, small' => [0.39, 0, 'Flat Tympanogram with Reduced ECV Suggesting Wax'],
     'no volume' => [null, 30, 'Flat Tympanogram'],
     'other probe tone' => [1.0, 0, 'Flat Tympanogram', 1000],
 ]);

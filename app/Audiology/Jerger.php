@@ -64,7 +64,7 @@ final class Jerger
 
         return $text.match (true) {
             $volume > $high => ' with Large Ear Canal Volume Suggesting T.M Perforation',
-            $volume < $low => ' with Small Ear Canal Volume',
+            $volume < $low => ' with Reduced ECV Suggesting Wax',
             default => ' with Normal Ear Canal Volume Suggesting OME',
         };
     }
