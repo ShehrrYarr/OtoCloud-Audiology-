@@ -262,17 +262,22 @@ it('shows patients who referred them, without the doctor’s contact details', f
         ->assertDontSee('0301-7810022');
 });
 
-it('prints the referring doctor under the patient card, and nothing when there is none', function () {
+it('prints the referring doctor where a template has the Referred by block', function () {
     $doctor = doctorIn($this->lab, ['name' => 'Dr. Sadia Malik', 'specialty' => 'Paediatrician', 'hospital' => 'Children Hospital']);
     $patient = $this->createPatient($this->lab, ['first_name' => 'Aswad', 'referring_doctor_id' => $doctor->id]);
     $session = app(SampleClinicData::class)->addSession($patient, 'aswad', now()->subDay(), 'ADM');
 
-    $this->get(route('lab.reports.preview', [$session, 'template' => 'audiogram']))
-        ->assertOk()
-        ->assertSeeInOrder(['Referred by:', 'Dr. Sadia Malik', 'Paediatrician, Children Hospital']);
+    // The built-in reports no longer have it.
+    foreach (['audiogram', 'tympanogram', 'combined', 'full'] as $template) {
+        $this->get(route('lab.reports.preview', [$session, 'template' => $template]))->assertOk()->assertDontSee('Referred by:');
+    }
+
+    $block = ['id' => 'r', 'type' => 'referral', 'x' => 0, 'y' => 0, 'w' => 190, 'h' => 5, 'options' => []];
+    $print = fn ($session) => app(App\Reports\BlockRenderer::class)->render($block, ReportContext::forSession($session->fresh()));
+    expect($print($session))->toContain('Referred by:')->toContain('Dr. Sadia Malik')->toContain('Paediatrician, Children Hospital');
 
     $walkIn = app(SampleClinicData::class)->addSession($this->createPatient($this->lab), 'normal', now()->subDay(), 'ADM');
-    $this->get(route('lab.reports.preview', [$walkIn, 'template' => 'audiogram']))->assertOk()->assertDontSee('Referred by:');
+    expect($print($walkIn))->not->toContain('Referred by:');
 
     expect(app(App\Reports\BlockRenderer::class)->render(
         ['id' => 'r', 'type' => 'referral', 'x' => 0, 'y' => 0, 'w' => 190, 'h' => 5, 'options' => []],

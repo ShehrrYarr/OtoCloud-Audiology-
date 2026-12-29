@@ -133,7 +133,7 @@ final class ClinicalReport
     private function firstPage(?Patient $patient = null): array
     {
         $x = round(($this->width - self::TEXT_WIDTH) / 2, 2);
-        $name = 12 + ($patient?->referringDoctor ? 5 : 0) + (mb_strlen((string) $patient?->full_name) > 40 ? 5 : 0);
+        $name = 12 + (mb_strlen((string) $patient?->full_name) > 40 ? 5 : 0);
         $results = $this->top + $name + 3.4;
 
         return $this->page([
@@ -197,8 +197,9 @@ final class ClinicalReport
 
         return $this->page([
             $this->block('client', $this->left, $y, self::TEST_WIDTH, 15),
-            $this->block('title', $this->left, $y + 17, 110, 8, ['text' => $title]),
-            $this->block('date', $this->left + 110, $y + 18, 80, 6, ['label' => '', 'format' => 'long']),
+            // Centred on the page, with the date to its right.
+            $this->block('title', $this->left + 55, $y + 17, 80, 8, ['text' => $title, 'align' => 'center']),
+            $this->block('date', $this->left + 135, $y + 18, 55, 6, ['label' => '', 'format' => 'long']),
             ...$content($y + 27),
         ]);
     }

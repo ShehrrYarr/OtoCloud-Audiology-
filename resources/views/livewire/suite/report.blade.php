@@ -54,19 +54,18 @@ new class extends Component {
         abort_unless(isset($this->written->lines()[$key]), 400);
         $this->resetErrorBag("line.{$key}");
 
-        return $this->store($key, '');
+        return $this->store($key, null);
     }
 
-    /** "Refer back to Dr. …" as a line of the management plan. */
+    /** Puts "Refer back to Dr. …" back in a management plan that was edited without it. */
     public function addReferral(): array
     {
-        $doctor = $this->session->patient->referringDoctor;
-        abort_unless($doctor, 404);
+        $line = $this->written->referral();
+        abort_unless($line !== null, 404);
 
-        $line = "Refer back to {$doctor->name}";
         $plan = trim($this->written->lines()['plan']['text']);
 
-        return str_contains($plan, $line) ? $this->texts() : $this->store('plan', trim("{$plan}\n{$line}"));
+        return $this->written->mentionsReferral($plan) ? $this->texts() : $this->store('plan', trim("{$line}\n{$plan}"));
     }
 
     /** Diagnosis or recommendations changed in the left panel. */
@@ -77,7 +76,7 @@ new class extends Component {
         $this->dispatch('report-lines', lines: $this->texts());
     }
 
-    private function store(string $key, string $text): array
+    private function store(string $key, ?string $text): array
     {
         $this->session->update(['report_json' => $this->written->withText($key, $text)]);
         unset($this->session, $this->written);
@@ -94,7 +93,7 @@ new class extends Component {
 
 @php
     $sections = $this->written->sections();
-    $doctor = $this->session->patient->referringDoctor;
+    $referral = $this->written->referral();
     $headings = ['history' => 'History and complaint', 'tests_done' => 'Tests done'];
     $hints = [
         'history' => 'e.g. Reduced hearing in both ears for one year. No H/O ear discharge…',
@@ -120,8 +119,8 @@ new class extends Component {
             <div class="mb-4" wire:key="rs-{{ $section['key'] }}">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     <h6 class="fw-semibold mb-0">{{ $headings[$section['key']] ?? $section['title'] }}</h6>
-                    @if ($section['key'] === 'plan' && $doctor)
-                        <button type="button" class="btn btn-sm btn-light py-0" x-on:click="addReferral()"><i class="ri-add-line me-1"></i>Refer back to {{ $doctor->name }}</button>
+                    @if ($section['key'] === 'plan' && $referral && ! $this->written->mentionsReferral($section['lines'][0]['text']))
+                        <button type="button" class="btn btn-sm btn-light py-0" x-on:click="addReferral()"><i class="ri-add-line me-1"></i>{{ $referral }}</button>
                     @endif
                 </div>
 

@@ -45,7 +45,6 @@
     .oto-report .r-patient td { height: 5.66mm; padding: 0 1.9mm 0 0.3mm; vertical-align: top; }
     .oto-report .r-patient tr:first-child td { border-bottom: 0.26mm solid #808080; }
     .oto-report .r-patient .r-patient-right { width: 33.2%; border-left: 0.26mm solid #808080; text-align: right; }
-    .oto-report .r-patient .r-patient-ref td { padding-top: 0.8mm; font-size: 0.833em; font-weight: 400; }
     /* Laid out four times larger and scaled down: Windows rounds Cambria's letter widths at text sizes, which would break lines at other words than Word and the PDF. */
     .oto-report .r-flow { width: 400%; height: 400%; transform: scale(0.25); transform-origin: 0 0; font-size: calc(var(--r-size, 12) * 4pt); overflow: hidden; line-height: 1.172; }
     .oto-report .r-flow p { margin: 0; overflow-wrap: anywhere; }

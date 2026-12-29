@@ -75,7 +75,7 @@ final class WrittenReport
                 'lines' => [['key' => 'diagnosis', 'label' => '', 'auto' => $diagnosis, 'text' => $diagnosis, 'edited' => false, 'stale' => false, 'values' => null, 'review' => null]]];
         }
 
-        $sections[] = [...$this->section('plan', 'Management Plan', ['' => ['', trim((string) $this->ctx->session?->recommendations)]]), 'bullets' => true];
+        $sections[] = [...$this->section('plan', 'Management Plan', ['' => ['', $this->plan()]]), 'bullets' => true];
 
         return $sections;
     }
@@ -87,20 +87,47 @@ final class WrittenReport
             ->flatMap(fn ($s) => $s['lines'])->keyBy('key')->all();
     }
 
-    /** report_json after saving one line. An empty or unchanged text goes back to the automatic one. */
-    public function withText(string $key, string $text): ?array
+    /**
+     * report_json after saving one line. Null or an unchanged text goes back to the automatic
+     * one, and so does an empty text, except in the plan: what was deleted there stays deleted.
+     */
+    public function withText(string $key, ?string $text): ?array
     {
         $line = $this->lines()[$key] ?? throw new \InvalidArgumentException("Unknown report line [{$key}].");
         $saved = $this->saved;
-        $text = trim($text);
+        $reset = $text === null || (trim($text) === '' && $key !== 'plan');
+        $text = trim((string) $text);
 
-        if ($text === '' || $text === $line['auto']) {
+        if ($reset || $text === $line['auto']) {
             unset($saved[$key]);
         } else {
             $saved[$key] = ['text' => $text, 'auto' => $line['auto']];
         }
 
         return $saved === [] ? null : ['text' => $saved];
+    }
+
+    /** "Refer back to Dr. …", or null for a client without a referring doctor. */
+    public function referral(): ?string
+    {
+        $doctor = $this->ctx->patient?->referringDoctor;
+
+        return $doctor ? "Refer back to {$doctor->name}" : null;
+    }
+
+    /** Does this plan already send the client back to their doctor? */
+    public function mentionsReferral(string $plan): bool
+    {
+        return $this->referral() !== null
+            && preg_match('/'.preg_quote($this->referral(), '/').'(?!\pL)/iu', $plan) === 1;
+    }
+
+    /** The referral first, then the recommendations. */
+    private function plan(): string
+    {
+        $recommendations = trim((string) $this->ctx->session?->recommendations);
+
+        return $this->mentionsReferral($recommendations) ? $recommendations : trim("{$this->referral()}\n{$recommendations}");
     }
 
     /** Has the test been done in this session (and not just opened)? */
@@ -121,11 +148,19 @@ final class WrittenReport
                 'key' => $lineKey, 'label' => $label, 'auto' => $auto,
                 'text' => (string) ($saved['text'] ?? $auto),
                 'edited' => $saved !== null,
-                'stale' => $saved !== null && $auto !== '' && ($saved['auto'] ?? '') !== $auto,
+                'stale' => $saved !== null && $auto !== '' && ($saved['auto'] ?? '') !== $auto && ! $this->sameItems($saved['text'], $auto),
                 'values' => $line[2] ?? null,
                 'review' => $saved === null ? ($line[3] ?? null) : null, // edited: already looked at
             ];
         })->values()->all()];
+    }
+
+    /** The same lines, in any order. */
+    private function sameItems(string $a, string $b): bool
+    {
+        $items = fn (string $text) => collect(preg_split('/\R/', $text))->map(fn ($row) => trim($row))->filter()->sort()->values()->all();
+
+        return $items($a) === $items($b);
     }
 
     private function testsDone(): string

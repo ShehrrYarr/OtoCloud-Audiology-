@@ -124,7 +124,6 @@ final class BuiltInTemplates
             self::b('logo', 'logo', 150, 8, 50, 25),
             self::b('rule', 'line', 10, 34, 190, 2),
             self::b('client', 'client', 10, 38, 190, 16),
-            self::b('referral', 'referral', 10, 55, 190, 5),
             self::b('title', 'title', 10, 61, 130, 8, ['text' => $title]),
             self::b('date', 'date', 140, 62, 60, 6),
         ];

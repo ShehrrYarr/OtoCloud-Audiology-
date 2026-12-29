@@ -206,15 +206,69 @@ it('keeps edited wording and points out results that changed since', function ()
     $form->call('saveLine', 'made_up', 'x')->assertStatus(400);
 });
 
-it('fills the plan from the recommendations and can add the referring doctor', function () {
+it('starts the plan with the referring doctor, then the recommendations', function () {
+    $this->session->update(['recommendations' => 'Re-test in 3 months']);
+    expect(reportLines($this->session)['plan'])->toBe('Re-test in 3 months'); // no referring doctor
+
     $doctor = App\Models\Doctor::create(['name' => 'Dr. Test Example']);
     $this->patient->update(['referring_doctor_id' => $doctor->id]);
-    $this->session->update(['recommendations' => 'Re-test in 3 months']);
+    expect(reportLines($this->session->fresh())['plan'])->toBe("Refer back to Dr. Test Example\nRe-test in 3 months");
+    $this->get(route('lab.reports.preview', $this->session))
+        ->assertSeeInOrder(['Management Plan:', 'Refer back to <b>Dr. Test Example</b>', 'Re-test in 3 months'], false)
+        ->assertDontSee('Referred by');
 
-    Volt::test('suite.report', ['session' => $this->session->fresh()])
-        ->assertSee('Re-test in 3 months')
-        ->call('addReferral')->call('addReferral');
-    expect(reportLines($this->session)['plan'])->toBe("Re-test in 3 months\nRefer back to Dr. Test Example");
+    // Already typed in the recommendations: not repeated, and left where it was typed.
+    $this->session->update(['recommendations' => "Re-test in 3 months\nrefer back to Dr. Test Example."]);
+    expect(reportLines($this->session->fresh())['plan'])->toBe("Re-test in 3 months\nrefer back to Dr. Test Example.");
+
+    // Another doctor whose name only starts the same doesn't count.
+    $this->session->update(['recommendations' => 'Refer back to Dr. Test Examples']);
+    expect(reportLines($this->session->fresh())['plan'])->toBe("Refer back to Dr. Test Example\nRefer back to Dr. Test Examples");
+});
+
+it('keeps a deleted referral deleted, and can put it back', function () {
+    $doctor = App\Models\Doctor::create(['name' => 'Dr. Test Example']);
+    $this->patient->update(['referring_doctor_id' => $doctor->id]);
+    $form = Volt::test('suite.report', ['session' => $this->session->fresh()])->assertDontSeeHtml('addReferral()');
+
+    $form->call('saveLine', 'plan', '')->assertSeeHtml('addReferral()');
+    expect(reportLines($this->session->fresh())['plan'])->toBe('');
+    $this->get(route('lab.reports.preview', $this->session))->assertDontSee('Refer back to')->assertDontSee('Management Plan:');
+
+    $form->call('useAutomatic', 'plan');
+    expect(reportLines($this->session->fresh())['plan'])->toBe('Refer back to Dr. Test Example')
+        ->and($this->session->fresh()->report_json)->toBeNull();
+
+    $form->call('saveLine', 'plan', 'Hearing aid trial')->call('addReferral')->call('addReferral')->assertDontSeeHtml('addReferral()');
+    expect(reportLines($this->session->fresh())['plan'])->toBe("Refer back to Dr. Test Example\nHearing aid trial");
+});
+
+it('keeps plans edited before the referral was automatic', function () {
+    $doctor = App\Models\Doctor::create(['name' => 'Dr. Test Example']);
+    $this->patient->update(['referring_doctor_id' => $doctor->id]);
+    $saved = fn (string $text) => $this->session->update(['recommendations' => 'Re-test', 'report_json' => ['text' => ['plan' => ['text' => $text, 'auto' => 'Re-test']]]]);
+
+    $saved('My own plan');
+    Volt::test('suite.report', ['session' => $this->session->fresh()])->assertSee('The suggested text changed')->assertSeeHtml('addReferral()');
+    expect(reportLines($this->session->fresh())['plan'])->toBe('My own plan');
+
+    // Added with the button, below the recommendations: the same items, so nothing to point out.
+    $saved("Re-test\nRefer back to Dr. Test Example");
+    Volt::test('suite.report', ['session' => $this->session->fresh()])->assertDontSee('The suggested text changed');
+});
+
+it('centres the test names on their pages, beside the date', function () {
+    storeAir($this->session, 'right', [500 => 10, 1000 => 10, 2000 => 10]);
+    storeTymp($this->session, 'right', -4, 0.7);
+    $layout = App\Reports\ClinicalReport::layout(App\Reports\ReportContext::forSession($this->session->fresh()), 'letterhead');
+    [$pageWidth] = App\Reports\Layout::size('portrait', $layout['size']);
+
+    foreach (array_slice($layout['pages'], 1) as $page) {
+        $blocks = collect($page['blocks'])->keyBy('type');
+        expect($blocks['title']['options']['align'])->toBe('center')
+            ->and($blocks['title']['x'] + $blocks['title']['w'] / 2)->toEqualWithDelta($pageWidth / 2, 0.02)
+            ->and($blocks['title']['x'] + $blocks['title']['w'])->toBeLessThanOrEqual($blocks['date']['x'] + 0.01);
+    }
 });
 
 it('has a Report tab, last in the suite', function () {
@@ -362,7 +416,7 @@ it('prints otoscopy on one line, long findings on lines of their own, and the do
         ->call('saveLine', 'plan', 'Refer back to Dr. Test <Example>');
 
     $page = fn () => $this->get(route('lab.reports.preview', $this->session))->assertOk();
-    $page()->assertSee('class="r-otoscopy"', false)->assertSee('Refer back to <b>Dr. Test &lt;Example&gt;</b>', false)->assertSeeInOrder(['Referred by:', 'Dr. Test <Example>']);
+    $page()->assertSee('class="r-otoscopy"', false)->assertSee('Refer back to <b>Dr. Test &lt;Example&gt;</b>', false)->assertDontSee('Referred by:');
 
     $form->call('saveLine', 'otoscopy_left', str_repeat('Long finding. ', 12));
     $page()->assertDontSee('class="r-otoscopy"', false)->assertSee('<b>Left: </b>Long finding.', false);
