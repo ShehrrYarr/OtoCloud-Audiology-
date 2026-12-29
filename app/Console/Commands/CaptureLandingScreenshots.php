@@ -47,16 +47,16 @@ class CaptureLandingScreenshots extends Command
 
         [$patient, $session] = app(TenantContext::class)->run($admin->lab_id, function () {
             $patient = Patient::where('person_id', 'like', '04121701%')->first() ?? Patient::first();
-            $session = AudiologySession::where('patient_id', $patient->id)->latest('session_datetime')->first();
+            $session = AudiologySession::where('patient_id', $patient->id)->oldest('session_datetime')->first();
 
             return [$patient, $session];
         });
 
         $shots = [
             'clients' => [$admin, "/lab/clients?client={$patient->id}", 1440, 900],
-            'audiometry' => [$admin, "/lab/clients/{$patient->id}/suite/aud", 1680, 1000],
-            'tympanometry' => [$admin, "/lab/clients/{$patient->id}/suite/imp", 1680, 1000],
-            'extended' => [$admin, "/lab/clients/{$patient->id}/suite/oae", 1680, 1000],
+            'audiometry' => [$admin, "/lab/clients/{$patient->id}/suite/aud?session={$session->id}", 1680, 1000],
+            'tympanometry' => [$admin, "/lab/clients/{$patient->id}/suite/imp?session={$session->id}", 1680, 1000],
+            'extended' => [$admin, "/lab/clients/{$patient->id}/suite/oae?session={$session->id}", 1680, 1000],
             'designer' => [$admin, "/lab/report-designer?template=combined&preview={$session->id}", 1680, 1000],
             'report' => [$admin, "/lab/reports/{$session->id}/preview?template=combined", 1100, 1300],
             'portal' => [$customer, '/portal/results', 1440, 1000],

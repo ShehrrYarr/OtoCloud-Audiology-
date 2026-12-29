@@ -16,6 +16,7 @@ class DemoLab
     public function __construct(
         private ProvisionLab $provision,
         private SampleClinicData $sample,
+        private DemoCaseload $caseload,
     ) {}
 
     public function rebuild(): Lab
@@ -42,6 +43,7 @@ class DemoLab
             ], demo: true);
 
             $this->sample->populate($lab->fresh(), $password, demo: true);
+            $this->caseload->populate($lab->fresh());
 
             return $lab;
         });

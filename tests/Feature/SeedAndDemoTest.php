@@ -1,13 +1,22 @@
 <?php
 
 use App\Enums\Conduction;
+use App\Diagnostics\Catalog;
 use App\Enums\Ear;
+use App\Models\Appointment;
+use App\Models\AudiologySession;
+use App\Models\DiagnosticModuleData;
 use App\Models\Lab;
 use App\Models\Patient;
 use App\Models\TympanometryRecord;
 use App\Models\User;
+use App\Reports\ReportContext;
+use App\Reports\WrittenReport;
 use App\Services\PersonIdGenerator;
+use App\Support\Demo\DemoLab;
+use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
 
 it('seeds Aswad Fatima with the audiogram and tympanogram from the clinic screenshots', function () {
     $this->seed();
@@ -44,8 +53,35 @@ it('rebuilds the shared demo lab with demo:reset', function () {
 
     $after = Lab::where('is_demo', true)->sole();
     expect($after->id)->not->toBe($before->id)
-        ->and(Patient::withoutGlobalScopes()->where('lab_id', $after->id)->count())->toBe(9)
+        ->and(Patient::withoutGlobalScopes()->where('lab_id', $after->id)->count())->toBe(30)
         ->and(Lab::count())->toBe(3);
+});
+
+it('gives the demo lab a recent caseload that its own forms would accept', function () {
+    $lab = app(DemoLab::class)->rebuild();
+
+    app(TenantContext::class)->run($lab->id, function () {
+        $sessions = AudiologySession::with('audiogramPoints', 'tympanometryRecords', 'patient')->get();
+        expect($sessions->count())->toBeGreaterThan(45)
+            ->and($sessions->where('session_datetime', '>=', now()->subYear())->count())->toBeGreaterThan(30)
+            ->and($sessions->every(fn ($s) => $s->session_datetime->gte($s->patient->birth_date)))->toBeTrue();
+
+        foreach (DiagnosticModuleData::all() as $module) {
+            expect(Validator::make($module->payload_json, Catalog::rules($module->module_key))->errors()->all())->toBe([], $module->module_key)
+                ->and(Catalog::hasResults($module->module_key, $module->payload_json))->toBeTrue($module->module_key);
+        }
+
+        // Every kind of result has an example.
+        $written = $sessions->flatMap(fn ($s) => array_values((new WrittenReport(ReportContext::forSession($s)))->lines()));
+        $texts = $written->pluck('text')->unique()->implode("\n");
+        foreach (['within normal limits.', 'conductive hearing loss.', 'sensorineural hearing loss.', 'mixed hearing loss.', 'Bone conduction not tested.', 'Profound', 'Severe',
+            'Suggesting OME', 'Suggesting T.M Perforation', 'Small Ear Canal Volume', 'Low Compliance with Reduced', 'High Compliance', 'Refer', 'Pass'] as $example) {
+            expect($texts)->toContain($example);
+        }
+        expect($written->pluck('review')->filter()->count())->toBeGreaterThan(0)
+            ->and(Patient::latest()->first()->full_name)->toBe('Usman Ghani')
+            ->and(Appointment::whereDate('scheduled_at', today())->count())->toBe(Patient::where('with_schedule_today', true)->count());
+    });
 });
 
 it('signs visitors into the demo lab with one click', function (string $role, string $home) {
