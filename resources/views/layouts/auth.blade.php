@@ -11,7 +11,7 @@
             <div class="justify-content-center row gy-0">
                 <div class="col-lg-6 auth-banners">
                     <div class="bg-login card card-body m-0 h-100 border-0">
-                        <img src="{{ asset('assets/images/auth/bg-img-2.png') }}" class="img-fluid auth-banner" alt="">
+                        <img src="{{ asset('assets/images/auth/bg-img-2.webp') }}" class="img-fluid auth-banner" alt="">
                         <div class="auth-contain">
                             @isset($shop)
                                 {{-- A shop's own sign-in page carries its branding. --}}
