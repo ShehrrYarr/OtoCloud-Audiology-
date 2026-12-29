@@ -62,7 +62,7 @@ new #[Layout('layouts.app')] class extends Component {
     #[Computed]
     public function activity()
     {
-        return AuditLog::with('user', 'impersonator')->where('lab_id', $this->lab->id)->latest('id')->limit(15)->get();
+        return AuditLog::with('user', 'impersonator')->where('lab_id', $this->lab->id)->latest('created_at')->latest('id')->limit(15)->get();
     }
 }; ?>
 

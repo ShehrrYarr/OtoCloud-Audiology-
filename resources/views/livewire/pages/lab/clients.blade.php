@@ -96,8 +96,11 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                 }
             }))
             ->when($this->doctorFilter !== '', fn ($query) => $query->where('referring_doctor_id', (int) $this->doctorFilter))
+            // Ties follow the index of the sorted column, in the same direction, so MySQL reads 12 rows instead of sorting them all.
             ->orderBy($this->sortField, $this->sortDirection)
-            ->orderBy('id', 'desc')
+            ->when($this->sortField === 'last_name', fn ($query) => $query->orderBy('first_name', $this->sortDirection))
+            ->when($this->sortField === 'first_name', fn ($query) => $query->orderBy('last_name', $this->sortDirection))
+            ->orderBy('id', $this->sortDirection)
             ->paginate(12);
     }
 

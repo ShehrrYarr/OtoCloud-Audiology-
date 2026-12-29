@@ -66,7 +66,7 @@ new #[Layout('layouts.app')] #[Title('Audit log')] class extends Component {
             ->when($this->from !== '', fn ($q) => $q->whereDate('created_at', '>=', $this->from))
             ->when($this->to !== '', fn ($q) => $q->whereDate('created_at', '<=', $this->to))
             ->when($this->supportOnly, fn ($q) => $q->whereNotNull('impersonator_id'))
-            ->latest('id')
+            ->latest('created_at')->latest('id') // both, to use the (lab_id|action, created_at) indexes
             ->paginate(25);
     }
 

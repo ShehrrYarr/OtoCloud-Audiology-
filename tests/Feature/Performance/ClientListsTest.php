@@ -5,6 +5,7 @@ use App\Models\AudiologySession;
 use App\Models\Patient;
 use App\Support\Demo\SampleClinicData;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Volt\Volt;
 
 beforeEach(function () {
@@ -56,4 +57,21 @@ it('backfills the stored date for existing data', function () {
     Patient::refreshLastSessionAt();
 
     expect($patient->fresh()->last_session_at->toDateTimeString())->toBe('2022-02-02 12:00:00');
+});
+
+it('sorts clients with the same last name by first name, in both directions', function () {
+    foreach (['Bilal', 'Ahmed', 'Careem'] as $name) {
+        $this->createPatient($this->lab, ['first_name' => $name, 'last_name' => 'Khan']);
+    }
+    $names = fn ($page) => $page->instance()->patients()->pluck('first_name')->all();
+
+    $page = Volt::test('pages.lab.clients')->call('sortBy', 'last_name');
+    expect($names($page))->toBe(['Ahmed', 'Bilal', 'Careem']);
+    expect($names($page->call('sortBy', 'last_name')))->toBe(['Careem', 'Bilal', 'Ahmed']);
+});
+
+it('has the indexes that keep the busy lists fast', function () {
+    expect(Schema::hasIndex('patients', ['lab_id', 'first_name', 'last_name']))->toBeTrue()
+        ->and(Schema::hasIndex('patients', ['lab_id', 'referring_doctor_id', 'referred_at']))->toBeTrue()
+        ->and(Schema::hasIndex('audit_logs', ['action', 'created_at']))->toBeTrue();
 });
