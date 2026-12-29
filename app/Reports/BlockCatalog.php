@@ -17,6 +17,7 @@ final class BlockCatalog
         'general' => 'General',
         'aud' => 'AUD',
         'imp' => 'IMP',
+        'oto' => 'Otoscopic',
         'tf' => 'Tuning fork',
         'speech' => 'Speech',
         'oae' => 'OAE',
@@ -234,7 +235,7 @@ final class BlockCatalog
                 'group' => $module['group'],
                 'icon' => Catalog::GROUPS[$module['group']]['icon'],
                 'w' => 190,
-                'h' => match ($key) { 'speech_graph' => 70, 'dpoae', 'rem' => 80, 'hit' => 60, 'video_otoscopy' => 62, 'wr_comments', 'mld' => 22, default => 32 },
+                'h' => match ($key) { 'speech_graph' => 70, 'dpoae', 'rem' => 80, 'hit' => 60, 'video_otoscopy' => 62, 'wr_comments', 'mld' => 22, 'otoscopy' => 14, default => 32 },
                 'options' => $options,
                 'module' => true,
             ];

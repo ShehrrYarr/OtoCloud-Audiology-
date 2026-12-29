@@ -6,6 +6,9 @@
     $key = $block['type'];
     $module = Catalog::get($key);
     $data = $ctx->module($key);
+    // The video block prints the Otoscopic tab's findings with the pictures.
+    $findings = $key === 'video_otoscopy' ? array_filter(array_map(fn ($ear) => Catalog::otoscopyText($ctx->module('otoscopy'), $ear), ['right' => 'right', 'left' => 'left'])) : [];
+    $title = $findings !== [] && empty($data['images']) ? Catalog::get('otoscopy')['label'] : $module['label'];
     $chartType = $module['chart'] ?? null;
     $view = $o['view'] ?? 'table';
     $ears = ($o['ear'] ?? 'both') === 'both' ? Catalog::EARS : [$o['ear'] => Catalog::EARS[$o['ear']]];
@@ -19,7 +22,7 @@
 
         return match ($input['type']) {
             'select' => $input['options'][(string) $value] ?? $value,
-            'checks' => collect((array) $value)->map(fn ($v) => $input['options'][$v] ?? $v)->implode(', '),
+            'checks' => implode(', ', array_intersect_key($input['options'], array_flip((array) $value))),
             default => is_float($value) ? rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.') : $value,
         };
     };
@@ -28,9 +31,9 @@
     $resultClass = fn ($v) => in_array($v, ['Pass', 'Yes', 'Positive'], true) ? 'r-pass' : (in_array($v, ['Refer', 'No'], true) ? 'r-refer' : '');
 @endphp
 
-@if ($data === [] && ! $ctx->design && $o['hide_if_empty'])
+@if ($data === [] && $findings === [] && ! $ctx->design && $o['hide_if_empty'])
     {{-- not tested: nothing printed --}}
-@elseif ($data === [] && ($ctx->design || ! $o['hide_if_empty']))
+@elseif ($data === [] && $findings === [])
     @if ($ctx->design)
         <div class="r-placeholder">{{ $module['label'] }} — {{ $o['hide_if_empty'] ? 'hidden when not tested' : 'Not tested' }}</div>
     @else
@@ -41,7 +44,7 @@
     @endif
 @else
     <div class="r-col" style="font-size:{{ $o['font_size'] }}pt">
-        @if ($o['show_title'])<div class="r-heading">{{ $module['label'] }}</div>@endif
+        @if ($o['show_title'])<div class="r-heading">{{ $title }}</div>@endif
 
         {{-- Scalar fields as a compact line --}}
         @php($scalars = collect($module['sections'])->where('type', 'fields')->flatMap(fn ($s) => $s['fields']))
@@ -121,12 +124,11 @@
                                 @forelse ($data['images'][$ear] ?? [] as $path)
                                     @if ($src = $ctx->asset($path))<img src="{{ $src }}" alt="{{ $earLabel }} ear">@endif
                                 @empty
-                                    <span class="r-muted">No pictures.</span>
+                                    @if (! empty($data['images']))<span class="r-muted">No pictures.</span>@endif
                                 @endforelse
                             </div>
                             @if ($key === 'video_otoscopy')
-                                @php($findings = $format(collect($module['sections'])->firstWhere('type', 'fields')['fields'][$ear === 'right' ? 0 : 2], $data[$ear.'_findings'] ?? null))
-                                @if ($findings)<div style="margin-top:0.6mm"><span class="r-muted">Findings:</span> {{ $findings }}</div>@endif
+                                @isset($findings[$ear])<div style="margin-top:0.6mm"><span class="r-muted">Findings:</span> {{ $findings[$ear] }}</div>@endisset
                                 @if (! empty($data[$ear.'_notes']))<div>{!! nl2br(e($data[$ear.'_notes'])) !!}</div>@endif
                             @endif
                         </div>

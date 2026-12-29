@@ -29,7 +29,10 @@ final class WrittenReport
     public const MAX_LENGTH = 3000;
 
     /** Modules without a page of their own: page 1 already says everything. */
-    public const TEXT_ONLY = ['tuning_fork', 'wr_comments'];
+    public const TEXT_ONLY = ['otoscopy', 'tuning_fork', 'wr_comments'];
+
+    /** Modules without a results section of their own under the usual tests. */
+    private const PRINTED_FIRST = ['otoscopy', 'tuning_fork', 'video_otoscopy'];
 
     private array $saved;
 
@@ -48,7 +51,7 @@ final class WrittenReport
         $sections = [
             $this->section('history', '', ['' => ['', '']]),
             $this->section('tests_done', '', ['' => ['', $this->testsDone()]]),
-            $this->section('otoscopy', 'Otoscopic Examinations', ['right' => ['Right', $this->otoscopy('right')], 'left' => ['Left', $this->otoscopy('left')]]),
+            $this->section('otoscopy', 'Otoscopic Examinations', array_map(fn ($ear) => [ucfirst($ear), Catalog::otoscopyText($this->ctx->module('otoscopy'), $ear)], ['right' => 'right', 'left' => 'left'])),
         ];
 
         if ($this->isDone('tuning_fork')) {
@@ -65,7 +68,7 @@ final class WrittenReport
         }
 
         foreach (Catalog::keys() as $key) {
-            if (! in_array($key, ['tuning_fork', 'video_otoscopy'], true) && $this->isDone($key)) {
+            if (! in_array($key, self::PRINTED_FIRST, true) && $this->isDone($key)) {
                 $sections[] = $this->section($key, Catalog::get($key)['label'], $this->module($key));
             }
         }
@@ -166,7 +169,7 @@ final class WrittenReport
     private function testsDone(): string
     {
         $tests = [];
-        if ($this->isDone('video_otoscopy') || isset($this->saved['otoscopy_right']) || isset($this->saved['otoscopy_left'])) {
+        if ($this->isDone('otoscopy') || $this->isDone('video_otoscopy') || isset($this->saved['otoscopy_right']) || isset($this->saved['otoscopy_left'])) {
             $tests[] = 'Clinical Examinations';
         }
         $hearing = $this->ctx->points->isNotEmpty();
@@ -186,7 +189,7 @@ final class WrittenReport
         }
         foreach (Catalog::keys() as $key) {
             // The speech table, graph and comments are one test to the reader.
-            if (! in_array($key, ['tuning_fork', 'video_otoscopy'], true) && $this->isDone($key)) {
+            if (! in_array($key, self::PRINTED_FIRST, true) && $this->isDone($key)) {
                 $hearing = true;
                 $tests[] = in_array($key, ['speech_table', 'speech_graph', 'wr_comments'], true) ? 'Speech Audiometry' : Catalog::get($key)['label'];
             }
@@ -200,15 +203,6 @@ final class WrittenReport
         $purpose = collect([$hearing ? 'hearing' : null, $middleEar ? 'middle ear' : null])->filter()->implode(' and ');
 
         return collect($tests)->join(', ', ' and ').' done'.($purpose !== '' ? " for {$purpose} evaluation" : '').'.';
-    }
-
-    private function otoscopy(string $ear): string
-    {
-        $data = $this->ctx->module('video_otoscopy');
-        $field = collect(Catalog::get('video_otoscopy')['sections'])->flatMap(fn ($s) => $s['fields'] ?? [])->firstWhere('key', "{$ear}_findings");
-
-        return collect((array) ($data["{$ear}_findings"] ?? []))->map(fn ($f) => $field['options'][$f] ?? $f)
-            ->push(trim((string) ($data["{$ear}_notes"] ?? '')))->filter()->implode(', ');
     }
 
     /** @return array{frequency: ?string, weber: ?string, ears: array<string, array<string, string>>} */

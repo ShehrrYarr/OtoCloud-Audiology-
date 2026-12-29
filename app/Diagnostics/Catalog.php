@@ -8,13 +8,14 @@ namespace App\Diagnostics;
  * and the report block, so the three can never drift apart.
  *
  * Section types:
- *  - fields: scalar inputs            → data[field]
+ *  - fields: scalar inputs            → data[field]            ('ears': one column per ear, by each field's 'ear')
  *  - grid:   fixed rows × columns     → data[grid][row][column]   (ears: data[grid][ear][row][column])
  *  - list:   rows the clinician adds  → data[list][i][column]
  *  - images: uploaded pictures by ear → data[images][ear][]
  *
  * A field may have a 'default'. Keys listed in a module's 'settings' only describe how
- * the test was done: without any result they aren't stored.
+ * the test was done: without any result they aren't stored. 'quick' is a button that
+ * fills in several fields at once.
  *
  * Input types: number, text, textarea, select, checks (multi-select), computed (read-only, see Calculations).
  */
@@ -24,6 +25,7 @@ final class Catalog
 
     /** Suite tabs, in order, after AUD and IMP. */
     public const GROUPS = [
+        'oto' => ['label' => 'Otoscopic', 'icon' => 'ri-search-eye-line', 'modules' => ['otoscopy']],
         'tf' => ['label' => 'Tuning fork', 'icon' => 'ri-music-2-line', 'modules' => ['tuning_fork']],
         'speech' => ['label' => 'Speech', 'icon' => 'ri-chat-voice-line', 'modules' => ['speech_table', 'speech_graph', 'wr_comments', 'mld', 'sisi', 'quicksin']],
         'oae' => ['label' => 'OAE', 'icon' => 'ri-sound-module-line', 'modules' => ['dpoae', 'teoae']],
@@ -42,6 +44,14 @@ final class Catalog
         'ff_unaided' => 'Free field unaided', 'ff_aided' => 'Free field aided',
     ];
 
+    /** Findings per ear, in the order they are printed. */
+    public const OTOSCOPY = [
+        'clear_canal' => 'Clear Canal', 'wax_partial' => 'Wax (partial)', 'wax_occluding' => 'Wax (blocking)',
+        'otitis_externa' => 'Canal infection', 'foreign_body' => 'Foreign body',
+        'intact_tm' => 'Intact T.M', 'dull_tm' => 'Dull T.M', 'retraction' => 'Retracted T.M', 'effusion' => 'Fluid behind T.M',
+        'perforation' => 'T.M perforation', 'grommet' => 'Grommet', 'scarring' => 'Scarring', 'not_visible' => 'T.M not visible',
+    ];
+
     private const REM_CURVES = [
         'reug' => 'REUG (open ear gain)', 'rear_50' => 'REAR 50 dB', 'rear_65' => 'REAR 65 dB', 'rear_80' => 'REAR 80 dB',
         'target_65' => 'Target 65 dB', 'reig_65' => 'REIG 65 dB', 'mpo' => 'MPO / RESR 90',
@@ -55,6 +65,23 @@ final class Catalog
         static $modules;
 
         return $modules ??= [
+            'otoscopy' => [
+                'label' => 'Otoscopic Examinations',
+                'group' => 'oto',
+                'intro' => 'Tick what you see in each ear, or type it in your own words. Leave an ear empty if it was not examined.',
+                'quick' => ['label' => 'Both ears normal', 'values' => [
+                    'right_findings' => ['clear_canal', 'intact_tm'], 'left_findings' => ['clear_canal', 'intact_tm'],
+                ]],
+                'sections' => [
+                    ['type' => 'fields', 'ears' => true, 'fields' => [
+                        ['key' => 'right_findings', 'ear' => 'right', 'label' => 'Right ear', 'type' => 'checks', 'options' => self::OTOSCOPY],
+                        ['key' => 'right_notes', 'ear' => 'right', 'label' => 'Right ear, other', 'type' => 'textarea'],
+                        ['key' => 'left_findings', 'ear' => 'left', 'label' => 'Left ear', 'type' => 'checks', 'options' => self::OTOSCOPY],
+                        ['key' => 'left_notes', 'ear' => 'left', 'label' => 'Left ear, other', 'type' => 'textarea'],
+                    ]],
+                ],
+            ],
+
             'tuning_fork' => [
                 'label' => 'Tuning Fork Tests',
                 'group' => 'tf',
@@ -296,14 +323,12 @@ final class Catalog
             'video_otoscopy' => [
                 'label' => 'Video Otoscopy',
                 'group' => 'vo',
-                'intro' => 'Upload otoscope captures and record the findings for each ear.',
+                'intro' => 'Upload otoscope captures for each ear. Findings are entered on the Otoscopic tab and printed with the pictures.',
                 'sections' => [
                     ['type' => 'images', 'key' => 'images', 'max' => 4],
-                    ['type' => 'fields', 'fields' => [
-                        ['key' => 'right_findings', 'label' => 'Right ear findings', 'type' => 'checks', 'options' => self::otoscopyFindings()],
-                        ['key' => 'right_notes', 'label' => 'Right ear notes', 'type' => 'textarea'],
-                        ['key' => 'left_findings', 'label' => 'Left ear findings', 'type' => 'checks', 'options' => self::otoscopyFindings()],
-                        ['key' => 'left_notes', 'label' => 'Left ear notes', 'type' => 'textarea'],
+                    ['type' => 'fields', 'ears' => true, 'fields' => [
+                        ['key' => 'right_notes', 'ear' => 'right', 'label' => 'Right ear notes', 'type' => 'textarea'],
+                        ['key' => 'left_notes', 'ear' => 'left', 'label' => 'Left ear notes', 'type' => 'textarea'],
                     ]],
                 ],
             ],
@@ -435,16 +460,18 @@ final class Catalog
     public static function defaults(string $key): array
     {
         return collect(self::get($key)['sections'])->where('type', 'fields')->flatMap(fn ($s) => $s['fields'])
+            // Tick boxes need a list to add to, also when nothing is ticked.
+            ->map(fn ($f) => $f['type'] === 'checks' ? [...$f, 'default' => []] : $f)
             ->filter(fn ($f) => isset($f['default']))->mapWithKeys(fn ($f) => [$f['key'] => $f['default']])->all();
     }
 
-    private static function otoscopyFindings(): array
+    /** One ear's otoscopy as printed: "Clear Canal, intact T.M", then what was typed. */
+    public static function otoscopyText(array $data, string $ear): string
     {
-        return [
-            'normal' => 'Normal canal and TM', 'wax_partial' => 'Cerumen (partial)', 'wax_occluding' => 'Cerumen (occluding)',
-            'perforation' => 'TM perforation', 'retraction' => 'TM retraction', 'effusion' => 'Middle-ear effusion',
-            'grommet' => 'Grommet / PE tube', 'otitis_externa' => 'Otitis externa', 'foreign_body' => 'Foreign body',
-            'scarring' => 'Tympanosclerosis / scarring', 'not_visible' => 'TM not visible',
-        ];
+        $ticked = array_values(array_intersect_key(self::OTOSCOPY, array_flip((array) ($data["{$ear}_findings"] ?? []))));
+
+        return collect($ticked)
+            ->map(fn (string $text, int $i) => $i > 0 && preg_match('/^[A-Z][a-z]/', $text) ? lcfirst($text) : $text)
+            ->push(trim((string) ($data["{$ear}_notes"] ?? '')))->filter()->implode(', ');
     }
 }

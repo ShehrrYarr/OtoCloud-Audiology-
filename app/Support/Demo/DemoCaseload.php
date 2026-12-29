@@ -106,8 +106,6 @@ class DemoCaseload
         $at = $this->at($visit, $slot);
         $text = array_filter([
             'history' => $history,
-            'otoscopy_right' => $visit['otoscopy'][0] ?? '',
-            'otoscopy_left' => $visit['otoscopy'][1] ?? '',
         ]);
 
         $session = AudiologySession::create([
@@ -153,7 +151,11 @@ class DemoCaseload
             }
         }
 
-        foreach ($visit['modules'] ?? [] as $key => $payload) {
+        $modules = $visit['modules'] ?? [];
+        if (isset($visit['otoscopy'])) {
+            $modules = ['otoscopy' => self::otoscopy(...$visit['otoscopy']), ...$modules];
+        }
+        foreach ($modules as $key => $payload) {
             DiagnosticModuleData::create(['audiology_session_id' => $session->id, 'module_key' => $key, 'payload_json' => $payload]);
         }
 
@@ -276,9 +278,18 @@ class DemoCaseload
         ]];
     }
 
+    /** Each ear: findings (Catalog::OTOSCOPY), and own words as a last item starting with '+'. */
     private static function otoscopy(array $right, array $left): array
     {
-        return ['right_findings' => $right, 'left_findings' => $left];
+        $payload = [];
+        foreach (['right' => $right, 'left' => $left] as $ear => $items) {
+            $payload["{$ear}_findings"] = array_values(array_filter($items, fn ($i) => $i[0] !== '+'));
+            if ($items !== [] && end($items)[0] === '+') {
+                $payload["{$ear}_notes"] = substr(end($items), 1);
+            }
+        }
+
+        return $payload;
     }
 
     /** Recent visits of the sample roster, by Person ID. */
@@ -290,10 +301,10 @@ class DemoCaseload
             '04121701' => [ // Aswad Fatima: treated, back to normal
                 ['ago' => 240, 'right' => ['ac' => [25, 25, 25, 20, 20, 25], 'bc' => [10, 10, 10, 10, 10]], 'left' => ['ac' => [25, 30, 25, 20, 25, 25], 'bc' => [10, 10, 10, 15, 10]],
                     'tymp' => ['right' => [0.8, -90, 0.4, 100], 'left' => [0.8, -140, 0.4, 120]], 'reflexes' => ['right' => 100, 'left' => null],
-                    'otoscopy' => ['Clear canal, slightly dull TM', 'Clear canal, dull TM'], 'diagnosis' => 'Improving middle-ear function, both ears.', 'plan' => "Continue ENT follow-up\nRe-test in 6 months"],
+                    'otoscopy' => [['clear_canal', '+slightly dull T.M'], ['clear_canal', 'dull_tm']], 'diagnosis' => 'Improving middle-ear function, both ears.', 'plan' => "Continue ENT follow-up\nRe-test in 6 months"],
                 ['ago' => 35, 'right' => ['ac' => [10, 10, 10, 5, 10, 15], 'bc' => [5, 5, 5, 5, 5]], 'left' => ['ac' => [15, 10, 10, 10, 10, 10], 'bc' => [5, 5, 5, 5, 10]],
                     'tymp' => ['right' => [0.9, -20, 0.6, 85], 'left' => [0.9, -35, 0.5, 90]], 'reflexes' => ['right' => 85, 'left' => 85],
-                    'otoscopy' => ['Clear canal, intact TM', 'Clear canal, intact TM'], 'diagnosis' => 'Hearing within normal limits, both ears.', 'plan' => "No further treatment needed\nReview in 1 year, or sooner if colds return",
+                    'otoscopy' => [['clear_canal', 'intact_tm'], ['clear_canal', 'intact_tm']], 'diagnosis' => 'Hearing within normal limits, both ears.', 'plan' => "No further treatment needed\nReview in 1 year, or sooner if colds return",
                     'modules' => ['tuning_fork' => self::fork('central', 'positive', 'positive'), 'speech_table' => self::speech([10, 100, 50], [10, 100, 50]),
                         'teoae' => self::teoae(['pass', [9, 12, 14, 11, 8], 92], ['pass', [8, 11, 12, 10, 7], 90])],
                     'journal' => [$counselled]],
@@ -328,7 +339,7 @@ class DemoCaseload
         $counselling = JournalEntryType::Counseling;
         $followUp = JournalEntryType::FollowUp;
         $referral = JournalEntryType::Referral;
-        $clear = ['Clear canal, intact TM', 'Clear canal, intact TM'];
+        $clear = [['clear_canal', 'intact_tm'], ['clear_canal', 'intact_tm']];
         $normalTymps = ['right' => [1.1, -10, 0.8, 80], 'left' => [1.1, -5, 0.7, 85]];
 
         return [
@@ -353,12 +364,12 @@ class DemoCaseload
             ['name' => ['Zohaib', 'Anwar'], 'gender' => 'male', 'months' => 76, 'city' => 'Bahawalpur', 'doctor' => 'raza', 'history' => 'Teacher reports poor attention. Snoring and frequent colds. Sits close to the television.',
                 'visits' => [
                     ['ago' => 205, 'right' => ['ac' => [45, 45, 40, 35, 40, 45], 'bc' => [10, 10, 10, 10, 15]], 'left' => ['ac' => [45, 50, 45, 40, 45, 45], 'bc' => [10, 10, 10, 15, 15]],
-                        'tymp' => ['right' => [0.8, null, 0.1, null], 'left' => [0.7, null, 0.1, null]], 'reflexes' => ['right' => null, 'left' => null], 'otoscopy' => ['Dull TM, fluid level', 'Dull TM, no light reflex'],
+                        'tymp' => ['right' => [0.8, null, 0.1, null], 'left' => [0.7, null, 0.1, null]], 'reflexes' => ['right' => null, 'left' => null], 'otoscopy' => [['dull_tm', 'effusion'], ['dull_tm', '+no light reflex']],
                         'diagnosis' => 'Bilateral conductive hearing loss with otitis media with effusion.', 'plan' => "ENT referral\nSit at the front of the class\nRe-test in 3 months",
-                        'modules' => ['tuning_fork' => self::fork('central', 'negative', 'negative'), 'video_otoscopy' => self::otoscopy(['effusion'], ['effusion'])],
+                        'modules' => ['tuning_fork' => self::fork('central', 'negative', 'negative')],
                         'journal' => [[$referral, 'Referred to ENT', 'Letter given for middle-ear effusion, both ears.']]],
                     ['ago' => 112, 'right' => ['ac' => [30, 25, 25, 20, 25, 30], 'bc' => [10, 10, 10, 10, 10]], 'left' => ['ac' => [30, 30, 25, 25, 25, 30], 'bc' => [10, 10, 10, 10, 15]],
-                        'tymp' => ['right' => [0.8, -180, 0.4, 130], 'left' => [0.8, -210, 0.25, 150]], 'otoscopy' => ['Retracted TM', 'Retracted TM'],
+                        'tymp' => ['right' => [0.8, -180, 0.4, 130], 'left' => [0.8, -210, 0.25, 150]], 'otoscopy' => [['clear_canal', 'retraction'], ['clear_canal', 'retraction']],
                         'diagnosis' => 'Mild conductive loss, improving on treatment.', 'plan' => 'Continue treatment, re-test in 3 months', 'journal' => [[$followUp, 'Improving', 'Mother reports he answers from the next room now.']]],
                     ['ago' => 20, 'right' => ['ac' => [10, 10, 5, 5, 10, 10], 'bc' => [5, 5, 5, 5, 5]], 'left' => ['ac' => [15, 10, 10, 5, 10, 10], 'bc' => [5, 5, 5, 5, 5]],
                         'tymp' => ['right' => [0.8, -30, 0.5, 85], 'left' => [0.8, -40, 0.5, 90]], 'reflexes' => ['right' => 85, 'left' => 90], 'otoscopy' => $clear,
@@ -368,15 +379,15 @@ class DemoCaseload
             // Perforation, one ear
             ['name' => ['Rukhsana', 'Bibi'], 'gender' => 'female', 'months' => 506, 'city' => 'Hasilpur', 'doctor' => 'tariq', 'history' => 'Right ear discharge on and off for 5 years, now dry. Reduced hearing on the right.',
                 'visits' => [['ago' => 27, 'right' => ['ac' => [55, 50, 45, 35, 40, 45], 'bc' => ['10m', '10m', '10m', '15m', '15m']], 'left' => ['ac' => [15, 10, 10, 10, 15, 20], 'bc' => [10, 5, 5, 10, 10]],
-                    'tymp' => ['right' => [3.9, null, 0.1, null], 'left' => [1.2, -15, 0.7, 85]], 'reflexes' => ['right' => null, 'left' => 90], 'otoscopy' => ['Dry central perforation', 'Clear canal, intact TM'],
+                    'tymp' => ['right' => [3.9, null, 0.1, null], 'left' => [1.2, -15, 0.7, 85]], 'reflexes' => ['right' => null, 'left' => 90], 'otoscopy' => [['clear_canal', 'perforation', '+dry, central'], ['clear_canal', 'intact_tm']],
                     'diagnosis' => 'Right conductive hearing loss with tympanic membrane perforation.', 'plan' => "ENT opinion on repair\nKeep the right ear dry",
-                    'modules' => ['tuning_fork' => self::fork('right', 'negative', 'positive'), 'video_otoscopy' => self::otoscopy(['perforation'], ['normal'])],
+                    'modules' => ['tuning_fork' => self::fork('right', 'negative', 'positive')],
                     'journal' => [[$counselling, 'Ear care', 'Shown how to keep water out of the right ear while bathing.']]]]],
 
             // Eustachian tube dysfunction, thresholds normal
             ['name' => ['Bilal', 'Hussain'], 'gender' => 'male', 'months' => 211, 'city' => 'Bahawalpur', 'doctor' => 'imran', 'history' => 'Blocked feeling in both ears after a flight 3 weeks ago. Seasonal allergy.',
                 'visits' => [['ago' => 41, 'right' => ['ac' => [20, 20, 15, 10, 10, 15], 'bc' => [15, 10, 10, 10, 10]], 'left' => ['ac' => [20, 20, 20, 15, 10, 15], 'bc' => [15, 15, 15, 10, 10]],
-                    'tymp' => ['right' => [1.1, -190, 0.6, 120], 'left' => [1.0, -230, 0.25, 160]], 'otoscopy' => ['Slightly retracted TM', 'Retracted TM'],
+                    'tymp' => ['right' => [1.1, -190, 0.6, 120], 'left' => [1.0, -230, 0.25, 160]], 'otoscopy' => [['clear_canal', '+slightly retracted T.M'], ['clear_canal', 'retraction']],
                     'diagnosis' => 'Eustachian tube dysfunction, both ears. Hearing within normal limits.', 'plan' => "Medical management of allergy\nRepeat tympanometry in 6 weeks"]]],
 
             // Otosclerosis picture: mixed loss, stiff middle ear
@@ -464,9 +475,9 @@ class DemoCaseload
             // Chronic ear disease on top of age-related loss
             ['name' => ['Allah', 'Ditta'], 'gender' => 'male', 'months' => 760, 'city' => 'Khairpur Tamewali', 'doctor' => 'tariq', 'history' => 'Discharge from both ears since childhood. Hearing worse in the last 3 years.',
                 'visits' => [['ago' => 65, 'right' => ['ac' => [75, 75, 70, 75, 85, 95], 'bc' => ['30m', '40m', '45m', '55m', '60m']], 'left' => ['ac' => [70, 70, 75, 75, 85, 90], 'bc' => ['30m', '35m', '45m', '55m', '60m']],
-                    'tymp' => ['right' => [4.2, null, 0.1, null], 'left' => [3.6, null, 0.1, null]], 'otoscopy' => ['Large perforation, moist', 'Subtotal perforation, dry'],
+                    'tymp' => ['right' => [4.2, null, 0.1, null], 'left' => [3.6, null, 0.1, null]], 'otoscopy' => [['perforation', '+large, moist'], ['perforation', 'scarring', '+subtotal, dry']],
                     'diagnosis' => 'Bilateral severe mixed hearing loss with perforations.', 'plan' => "ENT treatment first\nThen hearing aids with vented moulds",
-                    'modules' => ['tuning_fork' => self::fork('central', 'negative', 'negative'), 'speech_table' => self::speech([75, 68, 105], [70, 72, 100]), 'video_otoscopy' => self::otoscopy(['perforation'], ['perforation', 'scarring'])]]]],
+                    'modules' => ['tuning_fork' => self::fork('central', 'negative', 'negative'), 'speech_table' => self::speech([75, 68, 105], [70, 72, 100])]]]],
 
             // Tinnitus, normal hearing
             ['name' => ['Mehwish', 'Iqbal'], 'gender' => 'female', 'months' => 317, 'city' => 'Bahawalpur', 'doctor' => 'imran', 'email' => 'mehwish.iqbal@example.pk', 'history' => 'High-pitched ringing in both ears for 4 months, worse at night.',
@@ -485,7 +496,7 @@ class DemoCaseload
 
             // Bone conduction not done
             ['name' => ['Abdul', 'Sattar'], 'gender' => 'male', 'months' => 822, 'city' => 'Yazman', 'history' => 'Brought by his son. Hard of hearing for many years, first test.',
-                'visits' => [['ago' => 50, 'right' => ['ac' => [45, 50, 55, 60, 70, 80]], 'left' => ['ac' => [50, 50, 60, 65, 70, 85]], 'otoscopy' => ['Clear canal, intact TM', 'Some wax, TM partly seen'], 'comments' => 'Left before bone conduction could be done.',
+                'visits' => [['ago' => 50, 'right' => ['ac' => [45, 50, 55, 60, 70, 80]], 'left' => ['ac' => [50, 50, 60, 65, 70, 85]], 'otoscopy' => [['clear_canal', 'intact_tm'], ['wax_partial', '+T.M partly seen']], 'comments' => 'Left before bone conduction could be done.',
                     'diagnosis' => 'Bilateral moderate hearing loss, type not known yet.', 'plan' => 'Come back for bone conduction and tympanometry']]],
 
             // High-frequency monitoring during medicine that can harm hearing
@@ -507,8 +518,8 @@ class DemoCaseload
             ['name' => ['Saima', 'Riaz'], 'gender' => 'female', 'months' => 376, 'city' => 'Lodhran', 'history' => 'Right ear suddenly blocked after swimming.',
                 'visits' => [
                     ['ago' => 25, 'right' => ['ac' => [35, 35, 30, 30, 35, 40], 'bc' => [10, 10, 10, 10, 10]], 'left' => ['ac' => [10, 10, 5, 10, 10, 15], 'bc' => [5, 5, 5, 5, 10]],
-                        'tymp' => ['right' => [0.3, null, 0.1, null], 'left' => [1.0, -10, 0.7, 80]], 'otoscopy' => ['Canal full of wax, TM not seen', 'Clear canal, intact TM'],
-                        'diagnosis' => 'Right conductive loss due to wax.', 'plan' => "Softening drops for 5 days\nWax removal, then re-test", 'modules' => ['video_otoscopy' => self::otoscopy(['wax_occluding', 'not_visible'], ['normal'])]],
+                        'tymp' => ['right' => [0.3, null, 0.1, null], 'left' => [1.0, -10, 0.7, 80]], 'otoscopy' => [['wax_occluding', 'not_visible'], ['clear_canal', 'intact_tm']],
+                        'diagnosis' => 'Right conductive loss due to wax.', 'plan' => "Softening drops for 5 days\nWax removal, then re-test", 'modules' => []],
                     ['ago' => 11, 'right' => ['ac' => [10, 10, 10, 10, 10, 15], 'bc' => [5, 5, 10, 5, 10]], 'left' => ['ac' => [10, 10, 5, 10, 10, 15], 'bc' => [5, 5, 5, 5, 10]],
                         'tymp' => ['right' => [1.0, -10, 0.7, 80], 'left' => [1.0, -10, 0.7, 80]], 'otoscopy' => $clear, 'diagnosis' => 'Hearing back to normal after wax removal.', 'plan' => 'No cotton buds'],
                 ]],

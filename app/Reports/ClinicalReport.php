@@ -111,11 +111,7 @@ final class ClinicalReport
         }
 
         foreach (Catalog::keys() as $key) {
-            $done = $key === 'video_otoscopy'
-                ? ! empty($ctx->module($key)['images'])   // findings without pictures are on page 1
-                : $written->isDone($key);
-
-            if ($done && ! in_array($key, WrittenReport::TEXT_ONLY, true)) {
+            if ($written->isDone($key) && ! in_array($key, WrittenReport::TEXT_ONLY, true)) {
                 $pages[] = $report->modulePage($key);
             }
         }

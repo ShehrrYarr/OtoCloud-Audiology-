@@ -197,8 +197,6 @@ class SampleClinicData
             },
             'report_json' => $profile === 'aswad' ? ['text' => [
                 'history' => ['text' => 'Parents report the child often asks for repetition and turns up the television. H/O repeated colds. No H/O ear discharge. No family H/O hearing loss.', 'auto' => ''],
-                'otoscopy_right' => ['text' => 'Clear canal, dull TM', 'auto' => ''],
-                'otoscopy_left' => ['text' => 'Clear canal, dull TM', 'auto' => ''],
             ]] : null,
             'recommendations' => match ($profile) {
                 'aswad' => 'ENT referral for middle-ear assessment. Re-test after treatment.',
@@ -301,6 +299,7 @@ class SampleClinicData
     private function addExtendedTests(AudiologySession $session): void
     {
         $modules = [
+            'otoscopy' => ['right_findings' => ['clear_canal', 'dull_tm'], 'left_findings' => ['clear_canal', 'dull_tm']],
             'tuning_fork' => [
                 'frequency' => 512, 'weber' => 'central',
                 'results' => ['right' => ['rinne' => 'negative'], 'left' => ['rinne' => 'negative']],

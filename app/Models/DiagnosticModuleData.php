@@ -15,7 +15,7 @@ class DiagnosticModuleData extends Model
     protected $table = 'diagnostic_modules_data';
 
     public const MODULES = [
-        'audiogram_table', 'speech_table', 'speech_graph', 'wr_comments', 'mld', 'sisi', 'quicksin',
+        'otoscopy', 'tuning_fork', 'audiogram_table', 'speech_table', 'speech_graph', 'wr_comments', 'mld', 'sisi', 'quicksin',
         'aud_examiner', 'rem', 'hit', 'video_otoscopy', 'dpoae', 'abris', 'teoae',
     ];
 

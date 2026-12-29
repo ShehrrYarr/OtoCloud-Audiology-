@@ -91,15 +91,40 @@ it('prints one page for each test done, and tuning fork on page 1 only', functio
     storeTymp($this->session, 'right', 0, 0.8);
     storeTymp($this->session, 'right', 0, 1.8, 1000);
     storeModule($this->session, 'abris', ['results' => ['right' => ['result' => 'pass', 'level' => 35], 'left' => ['result' => 'refer']]]);
-    storeModule($this->session, 'video_otoscopy', ['right_findings' => ['normal'], 'left_notes' => 'Wax']);
+    storeModule($this->session, 'otoscopy', ['right_findings' => ['intact_tm', 'clear_canal'], 'left_findings' => ['wax_partial', 'perforation'], 'left_notes' => 'dry']);
     storeModule($this->session, 'teoae', ['summary' => ['right' => ['result' => 'not_tested']]]);
     expect(pageTitles($this->session))->toBe(['PURE TONE AUDIOGRAM', 'TYMPANOGRAM', 'TYMPANOGRAM', 'ABR']);
 
     expect(reportLines($this->session))->toMatchArray([
-        'otoscopy_right' => 'Normal canal and TM', 'otoscopy_left' => 'Wax',
+        'otoscopy_right' => 'Clear Canal, intact T.M', 'otoscopy_left' => 'Wax (partial), T.M perforation, dry',
         'imp_left' => 'Not tested.', 'aud_left' => 'Not tested.',
         'abris_right' => 'Pass at 35 dB nHL.', 'abris_left' => 'Refer.', 'wr_comments_general' => 'Reliable.',
     ])->not->toHaveKey('teoae_right');
+});
+
+it('prints otoscopy above the tuning fork tests, only for the ears examined', function () {
+    $page = fn () => $this->get(route('lab.reports.preview', $this->session))->assertOk();
+    $page()->assertDontSee('Otoscopic Examinations');
+
+    storeModule($this->session, 'tuning_fork', ['weber' => 'central']);
+    storeModule($this->session, 'otoscopy', ['left_findings' => ['clear_canal', 'intact_tm']]);
+    $page()->assertSeeInOrder(['Clinical Examinations and Tuning Fork tests done', 'Otoscopic Examinations:', 'Left :', 'Clear Canal, intact T.M', 'Tuning Fork Tests:'])
+        ->assertDontSee('<b>Right :</b>', false);
+
+    // Wording typed on the Report tab wins.
+    Volt::test('suite.report', ['session' => $this->session->fresh()])->call('saveLine', 'otoscopy_left', 'Clear, normal TM');
+    $page()->assertSee('Clear, normal TM')->assertDontSee('Clear Canal, intact T.M');
+});
+
+it('prints otoscopy findings with the pictures, and in the older full report', function () {
+    storeModule($this->session, 'otoscopy', ['right_findings' => ['effusion']]);
+    $full = fn () => $this->get(route('lab.reports.preview', [$this->session, 'template' => 'full']))->assertOk();
+    $full()->assertSeeInOrder(['Otoscopic Examinations', 'Findings:', 'Fluid behind T.M'])->assertDontSee('No pictures.');
+
+    expect(pageTitles($this->session))->toBe([]);
+    storeModule($this->session, 'video_otoscopy', ['images' => ['right' => ['missing.png']], 'right_notes' => 'Air bubbles']);
+    expect(pageTitles($this->session->fresh()))->toBe(['VIDEO OTOSCOPY']);
+    $this->get(route('lab.reports.preview', $this->session))->assertSeeInOrder(['VIDEO OTOSCOPY', 'Findings:', 'Fluid behind T.M', 'Air bubbles']);
 });
 
 it('describes hearing levels without overstating them', function (array $levels, string $expected, array $extra = []) {

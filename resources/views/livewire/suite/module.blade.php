@@ -38,7 +38,9 @@ new class extends Component {
 
         $this->sessionId = $session->id;
         $this->moduleKey = $module;
-        $this->data = $this->record()?->payload_json ?? Catalog::defaults($module);
+        $defaults = Catalog::defaults($module);
+        // A saved test keeps its own values; only its empty tick lists are added.
+        $this->data = ($saved = $this->record()?->payload_json) ? [...array_filter($defaults, fn ($v) => $v === []), ...$saved] : $defaults;
     }
 
     #[Computed]
@@ -58,6 +60,15 @@ new class extends Component {
         if (str_starts_with($property, 'data')) {
             $this->persist();
         }
+    }
+
+    /** The definition's 'quick' button, e.g. "Both ears normal". What was typed is kept. */
+    public function fillQuick(): void
+    {
+        abort_unless(isset($this->definition['quick']), 400);
+
+        $this->data = [...$this->data, ...$this->definition['quick']['values']];
+        $this->persist();
     }
 
     public function addRow(string $list): void
@@ -193,7 +204,10 @@ new class extends Component {
             <p class="text-muted fs-12 mb-0">{{ $definition['intro'] }}</p>
         </div>
         <span class="oto-save-status" data-save-status wire:ignore data-save-ignore="addRow"></span>
-        @if ($data !== Catalog::defaults($moduleKey))
+        @isset($definition['quick'])
+            <button type="button" class="btn btn-sm btn-primary" wire:click="fillQuick"><i class="ri-check-double-line me-1"></i>{{ $definition['quick']['label'] }}</button>
+        @endisset
+        @if ($data != Catalog::defaults($moduleKey))
             <button type="button" class="btn btn-sm btn-light text-danger"
                     x-on:click="otoConfirm('Clear {{ $definition['label'] }}?', 'All values entered for this test in this session will be removed.', 'Clear').then(ok => ok && $wire.clear())">
                 <i class="ri-delete-bin-line me-1"></i>Clear
@@ -210,13 +224,20 @@ new class extends Component {
 
                 {{-- Scalar fields --}}
                 @if ($section['type'] === 'fields')
+                    <div class="row g-4">
+                    @foreach (($section['ears'] ?? false) ? Catalog::EARS : ['' => ''] as $ear => $earLabel)
+                    <div @class(['col-lg-6' => $ear, 'col-12' => ! $ear]) wire:key="fe-{{ $ear ?: 'all' }}">
                     <div class="row g-3">
-                        @foreach ($section['fields'] as $field)
+                        @foreach (collect($section['fields'])->filter(fn ($f) => ! $ear || $f['ear'] === $ear) as $field)
                             @php($path = 'data.'.$field['key'])
                             <div @class(['col-12' => in_array($field['type'], ['textarea', 'checks']), 'col-md-6 col-xl-4' => ! in_array($field['type'], ['textarea', 'checks'])]) wire:key="f-{{ $field['key'] }}">
+                                @if ($field['type'] === 'checks')
+                                    <div @class(['form-label fs-13 mb-1', $earTone[$ear] ?? '', 'fw-semibold' => $ear]) id="m-{{ $moduleKey }}-{{ $field['key'] }}">{{ $field['label'] }}</div>
+                                @else
                                 <label class="form-label fs-13 mb-1" for="m-{{ $moduleKey }}-{{ $field['key'] }}">{{ $field['label'] }}
                                     @if (! empty($field['unit'])) <span class="text-muted">({{ $field['unit'] }})</span> @endif
                                 </label>
+                                @endif
                                 @switch($field['type'])
                                     @case('textarea')
                                         <textarea id="m-{{ $moduleKey }}-{{ $field['key'] }}" rows="2" wire:model.blur="{{ $path }}" class="form-control @error($path) is-invalid @enderror"></textarea>
@@ -230,7 +251,7 @@ new class extends Component {
                                         </select>
                                         @break
                                     @case('checks')
-                                        <div class="d-flex flex-wrap gap-2">
+                                        <div class="d-flex flex-wrap gap-2" role="group" aria-labelledby="m-{{ $moduleKey }}-{{ $field['key'] }}">
                                             @foreach ($field['options'] as $value => $label)
                                                 <input type="checkbox" class="btn-check" id="m-{{ $moduleKey }}-{{ $field['key'] }}-{{ $value }}" value="{{ $value }}" wire:model.change="{{ $path }}" wire:key="c-{{ $field['key'] }}-{{ $value }}">
                                                 <label class="btn btn-sm btn-outline-secondary" for="m-{{ $moduleKey }}-{{ $field['key'] }}-{{ $value }}">{{ $label }}</label>
@@ -248,6 +269,9 @@ new class extends Component {
                                 @error($path) <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                             </div>
                         @endforeach
+                    </div>
+                    </div>
+                    @endforeach
                     </div>
                 @endif
 
