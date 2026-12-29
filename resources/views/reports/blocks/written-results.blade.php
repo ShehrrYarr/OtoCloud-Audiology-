@@ -8,7 +8,7 @@
 @else
 <div class="r-flow" style="font-size:{{ $o['font_size'] }}pt">
     @foreach ($sections as $section)
-        @php($lines = array_values(array_filter($section['lines'], fn ($l) => trim($l['text']) !== '')))
+        @php($lines = array_values(array_filter(\App\Reports\WrittenReport::printedLines($section), fn ($l) => trim($l['text']) !== '')))
         @continue($lines === [] && ! isset($section['fork']))
 
         @if ($section['title'] !== '')

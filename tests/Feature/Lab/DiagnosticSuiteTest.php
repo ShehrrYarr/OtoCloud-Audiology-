@@ -536,7 +536,7 @@ it('switches to WHO or ASHA and remembers the choice for this user only', functi
     }
 
     $aud->set('scale', 'who')->assertSee('37.5 dB HL')->assertSee('Moderate (WHO)');
-    $aud->set('scale', 'asha')->assertSee('35 dB HL')->assertSee('Mild (ASHA)');
+    $aud->set('scale', 'asha')->assertSee('37.5 dB HL')->assertSee('Mild (ASHA)');
 
     expect(auth()->user()->fresh()->hearing_scale)->toBe('asha')
         ->and($this->lab->fresh()->setting('audiogram.hearing_scale'))->toBeNull();

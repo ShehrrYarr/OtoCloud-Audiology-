@@ -12,30 +12,27 @@ use Illuminate\Support\Collection;
 /**
  * Pure-tone average (air conduction, HL curve) and hearing-loss grade on a
  * chosen scale (BSA, WHO or ASHA), each with its own PTA frequencies.
- * Masked thresholds win over unmasked at a frequency; a no-response point
- * counts at its presentation level. A missing frequency means no grade.
+ * Masked thresholds win over unmasked at a frequency. No response counts as
+ * 130 dB and anything better than 0 dB as 0. A missing frequency means no grade.
  */
 final class HearingLossGrade
 {
+    public const NO_RESPONSE = 130;
+
     /**
      * @param  Collection<int, AudiogramPoint>  $points
      * @return array{pta: float|null, grade: string|null, tone: string|null, missing: list<int>, scale: string, range: string}
      */
     public static function forEar(Collection $points, Ear $ear, HearingScale $scale = HearingScale::DEFAULT): array
     {
-        $air = $points->filter(fn (AudiogramPoint $p) => $p->ear === $ear
-            && $p->conduction === Conduction::Air
-            && $p->curve_type === CurveType::HL);
+        $air = self::thresholds($points, $ear, Conduction::Air);
 
         $values = [];
         $missing = [];
 
         foreach ($scale->frequencies() as $frequency) {
-            $atFrequency = $air->where('frequency_hz', $frequency);
-            $point = $atFrequency->firstWhere('masked', true) ?? $atFrequency->first();
-
-            if ($point) {
-                $values[] = $point->db_hl;
+            if ($point = $air->get($frequency)) {
+                $values[] = self::level($point);
             } else {
                 $missing[] = $frequency;
             }
@@ -51,6 +48,25 @@ final class HearingLossGrade
         [$label, $tone] = $scale->grade($pta);
 
         return [...$result, 'pta' => $pta, 'grade' => $label, 'tone' => $tone];
+    }
+
+    /**
+     * One ear's HL thresholds by frequency, masked before unmasked.
+     *
+     * @param  Collection<int, AudiogramPoint>  $points
+     * @return Collection<int, AudiogramPoint>
+     */
+    public static function thresholds(Collection $points, Ear $ear, Conduction $conduction): Collection
+    {
+        return $points
+            ->filter(fn (AudiogramPoint $p) => $p->ear === $ear && $p->conduction === $conduction && $p->curve_type === CurveType::HL)
+            ->sortByDesc('masked')->unique('frequency_hz')->sortBy('frequency_hz')->keyBy('frequency_hz');
+    }
+
+    /** What a threshold counts as in an average. */
+    public static function level(AudiogramPoint $point): int
+    {
+        return $point->no_response ? self::NO_RESPONSE : max(0, $point->db_hl);
     }
 
     /** @return array{0: string, 1: string} [label, tone] */

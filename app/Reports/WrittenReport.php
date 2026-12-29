@@ -3,10 +3,10 @@
 namespace App\Reports;
 
 use App\Audiology\HearingLossGrade;
+use App\Audiology\HearingLossType;
 use App\Diagnostics\Calculations;
 use App\Diagnostics\Catalog;
 use App\Enums\Conduction;
-use App\Enums\CurveType;
 use App\Enums\Ear;
 use App\Enums\HearingScale;
 use App\Models\AudiogramPoint;
@@ -19,8 +19,8 @@ use App\Models\TympanometryRecord;
  *
  * Result sentences are written from the saved values. An edited sentence is
  * stored with the automatic one it replaced, so later changes to the results
- * can be pointed out ("stale"). Sentences describe measurements only; the
- * type or cause of a loss is left to the clinician.
+ * can be pointed out ("stale"). The type of a hearing loss follows the
+ * clinic's rules (HearingLossType); what fits no rule is marked for review.
  *
  * session.report_json: ['text' => [key => ['text' => …, 'auto' => …]]]
  */
@@ -41,7 +41,7 @@ final class WrittenReport
     /**
      * Sections in print order. A line's key is what the Report tab saves it under.
      *
-     * @return list<array{key: string, title: string, lines: list<array{key: string, label: string, auto: string, text: string, edited: bool, stale: bool}>, fork?: array, readonly?: bool, bullets?: bool}>
+     * @return list<array{key: string, title: string, lines: list<array{key: string, label: string, auto: string, text: string, edited: bool, stale: bool, values: ?string, review: ?string}>, fork?: array, readonly?: bool, bullets?: bool}>
      */
     public function sections(): array
     {
@@ -72,7 +72,7 @@ final class WrittenReport
 
         if (($diagnosis = trim((string) $this->ctx->session?->diagnosis)) !== '') {
             $sections[] = ['key' => 'diagnosis', 'title' => 'Diagnosis / Impression', 'readonly' => true,
-                'lines' => [['key' => 'diagnosis', 'label' => '', 'auto' => $diagnosis, 'text' => $diagnosis, 'edited' => false, 'stale' => false]]];
+                'lines' => [['key' => 'diagnosis', 'label' => '', 'auto' => $diagnosis, 'text' => $diagnosis, 'edited' => false, 'stale' => false, 'values' => null, 'review' => null]]];
         }
 
         $sections[] = [...$this->section('plan', 'Management Plan', ['' => ['', trim((string) $this->ctx->session?->recommendations)]]), 'bullets' => true];
@@ -85,6 +85,24 @@ final class WrittenReport
     {
         return collect($this->sections())->reject(fn ($s) => $s['readonly'] ?? false)
             ->flatMap(fn ($s) => $s['lines'])->keyBy('key')->all();
+    }
+
+    /** A section's lines as printed: equal results for both ears become one "Bilateral" line. */
+    public static function printedLines(array $section): array
+    {
+        $lines = $section['lines'];
+
+        return self::isBilateral($section)
+            ? [[...$lines[0], 'label' => 'Bilateral'], ...array_slice($lines, 2)]
+            : $lines;
+    }
+
+    public static function isBilateral(array $section): bool
+    {
+        [$right, $left] = [$section['lines'][0] ?? null, $section['lines'][1] ?? null];
+
+        return $section['key'] === 'aud' && $right && $left && $right['key'] === 'aud_right' && $left['key'] === 'aud_left'
+            && trim($right['text']) === trim($left['text']) && ! in_array(trim($right['text']), ['', 'Not tested.'], true);
     }
 
     /** report_json after saving one line. An empty or unchanged text goes back to the automatic one. */
@@ -109,6 +127,7 @@ final class WrittenReport
         return Catalog::hasResults($module, $this->ctx->module($module));
     }
 
+    /** @param  array<string, array{0: string, 1: string, 2?: ?string, 3?: ?string}>  $lines  name => [label, text, values behind it, why it needs review] */
     private function section(string $key, string $title, array $lines): array
     {
         return ['key' => $key, 'title' => $title, 'lines' => collect($lines)->map(function (array $line, string $name) use ($key) {
@@ -121,6 +140,8 @@ final class WrittenReport
                 'text' => (string) ($saved['text'] ?? $auto),
                 'edited' => $saved !== null,
                 'stale' => $saved !== null && $auto !== '' && ($saved['auto'] ?? '') !== $auto,
+                'values' => $line[2] ?? null,
+                'review' => $saved === null ? ($line[3] ?? null) : null, // edited: already looked at
             ];
         })->values()->all()];
     }
@@ -226,7 +247,7 @@ final class WrittenReport
         return $parts === [] ? 'Not tested.' : implode('. ', $parts).'.';
     }
 
-    /** @return array<string, array{0: string, 1: string}> */
+    /** @return array<string, array{0: string, 1: string, 2?: ?string, 3?: ?string}> */
     private function audiogram(): array
     {
         $freeField = $this->ctx->points->contains(fn (AudiogramPoint $p) => $p->conduction === Conduction::FreeField);
@@ -235,7 +256,7 @@ final class WrittenReport
         foreach (['right' => Ear::Right, 'left' => Ear::Left] as $key => $ear) {
             $points = $this->ctx->points->filter(fn (AudiogramPoint $p) => $p->ear === $ear);
             if ($points->isNotEmpty() || ! $freeField) {
-                $lines[$key] = [ucfirst($key), $points->isEmpty() ? 'Not tested.' : $this->thresholds($ear)];
+                $lines[$key] = [ucfirst($key), ...($points->isEmpty() ? ['Not tested.'] : $this->thresholds($ear))];
             }
         }
         if ($freeField) {
@@ -245,32 +266,40 @@ final class WrittenReport
         return $lines;
     }
 
-    private function thresholds(Ear $ear): string
+    /** @return array{0: string, 1?: ?string, 2?: ?string} [text, values behind it, why it needs review] */
+    private function thresholds(Ear $ear): array
     {
         $scale = HearingScale::forLab($this->ctx->lab);
-        $air = $this->ctx->points
-            ->filter(fn (AudiogramPoint $p) => $p->ear === $ear && $p->conduction === Conduction::Air && $p->curve_type === CurveType::HL && $p->frequency_hz <= 8000)
-            ->sortByDesc('masked')->unique('frequency_hz')->sortBy('frequency_hz');
+        $air = HearingLossGrade::thresholds($this->ctx->points, $ear, Conduction::Air)->filter(fn (AudiogramPoint $p) => $p->frequency_hz <= 8000);
 
         if ($air->isEmpty()) {
-            return 'Results are shown on the audiogram.';
+            return ['Results are shown on the audiogram.'];
         }
 
-        $isNormal = fn (float $db) => $scale->grade($db)[0] === $scale->grades()[0][1];
-        $raised = $air->filter(fn (AudiogramPoint $p) => $p->no_response || ! $isNormal((float) $p->db_hl))->pluck('frequency_hz')->all();
-        $pta = HearingLossGrade::forEar($this->ctx->points, $ear, $scale);
+        $raised = $air->reject(fn (AudiogramPoint $p) => $scale->isNormal(HearingLossGrade::level($p)))->keys()->all();
+        $loss = HearingLossType::forEar($this->ctx->points, $ear, $scale);
 
-        if ($pta['pta'] === null) {
-            return $raised === []
-                ? 'Thresholds are within normal range at the frequencies tested.'
-                : 'Raised thresholds at '.$this->frequencies($raised).'. Not enough thresholds for a pure tone average.';
+        if ($loss['ac'] === null) {
+            return [$raised === []
+                ? 'Thresholds are within normal limits at the frequencies tested.'
+                : 'Raised thresholds at '.$this->frequencies($raised).'. Not enough thresholds for a pure tone average.'];
         }
 
-        return match (true) {
-            $raised === [] => 'Hearing threshold levels are within normal range.',
-            $isNormal((float) $pta['pta']) => "Pure tone average is within normal range ({$pta['pta']} dB HL), with raised thresholds at ".$this->frequencies($raised).'.',
-            default => "{$pta['grade']} hearing loss (PTA {$pta['pta']} dB HL, {$pta['scale']}).",
+        $text = match (true) {
+            $raised === [] => 'Hearing sensitivity is within normal limits.',
+            $loss['normal'] => 'Pure tone average is within normal limits, with raised thresholds at '.$this->frequencies($raised).'.',
+            default => $scale->grade($loss['ac'])[0].($loss['type'] ? " {$loss['type']}" : '').' hearing loss.'.($loss['bone_tested'] ? '' : ' Bone conduction not tested.'),
         };
+
+        $values = "AC {$loss['ac']} dB HL (average of {$scale->rangeLabel(true)}, {$scale->label()})";
+        if ($loss['bc'] !== null) {
+            $values .= " · BC {$loss['bc']} dB HL · gap {$loss['gap']} dB";
+            if ($loss['frequencies'] !== $scale->frequencies()) {
+                $values .= ' (BC and gap at '.$this->frequencies($loss['frequencies']).')';
+            }
+        }
+
+        return [$text, $values, $loss['review']];
     }
 
     /** @return array<string, array{0: string, 1: string}> */

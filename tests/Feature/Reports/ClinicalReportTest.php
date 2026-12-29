@@ -74,7 +74,7 @@ it('writes page 1 like the clinic\'s own sheet', function () {
         'Otoscopic Examinations:', 'Clear Canal, intact TM',
         'Tuning Fork Tests:', 'Rinne:', 'Positive', 'Weber:', 'Central',
         'Tympanometry:', 'Normal Tympanogram', 'Normal Tympanogram',
-        'Pure Tone Audiometry:', 'Hearing threshold levels are within normal range.',
+        'Pure Tone Audiometry:', 'Bilateral:', 'Hearing sensitivity is within normal limits.',
         'Management Plan:', 'Refer back to Dr. Example',
         'PURE TONE AUDIOGRAM', 'Thursday, December 17, 2026', 'TYMPANOGRAM', 'Normal Tympanometric Ranges',
     ])->assertDontSee('Bing')->assertDontSee('Schwabach');
@@ -106,12 +106,54 @@ it('describes hearing levels without overstating them', function (array $levels,
     storeAir($this->session, 'right', $levels, $extra);
     expect(reportLines($this->session)['aud_right'])->toBe($expected);
 })->with([
-    'normal' => [[250 => 20, 500 => 20, 1000 => 15, 2000 => 20, 4000 => 20], 'Hearing threshold levels are within normal range.'],
-    'normal average, raised 8 kHz' => [[250 => 10, 500 => 10, 1000 => 10, 2000 => 10, 4000 => 10, 8000 => 60], 'Pure tone average is within normal range (10 dB HL), with raised thresholds at 8 kHz.'],
-    'moderate' => [[250 => 50, 500 => 50, 1000 => 50, 2000 => 50, 4000 => 50], 'Moderate hearing loss (PTA 50 dB HL, BSA).'],
+    'normal' => [[250 => 20, 500 => 20, 1000 => 15, 2000 => 20, 4000 => 20], 'Hearing sensitivity is within normal limits.'],
+    'normal average, raised 8 kHz' => [[250 => 10, 500 => 10, 1000 => 10, 2000 => 10, 4000 => 10, 8000 => 60], 'Pure tone average is within normal limits, with raised thresholds at 8 kHz.'],
+    'moderate' => [[250 => 50, 500 => 50, 1000 => 50, 2000 => 50, 4000 => 50], 'Moderate hearing loss. Bone conduction not tested.'],
     'too few frequencies' => [[1000 => 60], 'Raised thresholds at 1 kHz. Not enough thresholds for a pure tone average.'],
-    'no response is never normal' => [[250 => 20, 500 => 20, 1000 => 20, 2000 => 20, 4000 => 20], 'Pure tone average is within normal range (20 dB HL), with raised thresholds at 250 Hz, 500 Hz, 1 kHz, 2 kHz and 4 kHz.', ['no_response' => true]],
+    'no response is never normal' => [[250 => 20, 500 => 20, 1000 => 20, 2000 => 20, 4000 => 20], 'Profound hearing loss. Bone conduction not tested.', ['no_response' => true]],
 ]);
+
+it('names the type of loss, and one Bilateral line when both ears agree', function () {
+    $all = fn (int $db) => array_fill_keys([250, 500, 1000, 2000, 4000], $db);
+    $print = fn () => preg_replace('/\s+/', ' ', strip_tags($this->get(route('lab.reports.preview', $this->session))->assertOk()->getContent()));
+    foreach (['right', 'left'] as $ear) {
+        storeAir($this->session, $ear, $all(50));
+        storeAir($this->session, $ear, $all(45), ['conduction' => 'bone']);
+    }
+
+    expect($print())->toContain('Bilateral: Moderate sensorineural hearing loss.')->not->toContain('Right: Moderate');
+    $form = Volt::test('suite.report', ['session' => $this->session])
+        ->assertSee('prints as one "Bilateral" line', false)
+        ->assertSee('AC 50 dB HL (average of 0.25–4 kHz, BSA) · BC 45 dB HL · gap 5 dB')
+        ->assertDontSee('Needs your review');
+
+    // Rewording one ear splits them again; the values are never printed.
+    $form->call('saveLine', 'aud_left', 'Moderate loss, see comments.')->assertDontSee('prints as one "Bilateral" line', false);
+    expect($print())->toContain('Right: Moderate sensorineural hearing loss.')->toContain('Left: Moderate loss, see comments.')
+        ->not->toContain('Bilateral:')->not->toContain('gap 5 dB');
+});
+
+it('asks for a review when the averages fit no type, until the sentence is edited', function () {
+    $all = fn (int $db) => array_fill_keys([250, 500, 1000, 2000, 4000], $db);
+    storeAir($this->session, 'right', $all(24));
+    storeAir($this->session, 'right', $all(18), ['conduction' => 'bone']);
+
+    expect(reportLines($this->session)['aud_right'])->toBe('Mild hearing loss.');
+    Volt::test('suite.report', ['session' => $this->session])
+        ->assertSee('Needs your review.')->assertSee('the gap is under 10 dB')
+        ->call('saveLine', 'aud_right', 'Mild sensorineural hearing loss.')
+        ->assertDontSee('Needs your review.');
+    $this->get(route('lab.reports.preview', $this->session))->assertSee('Mild sensorineural hearing loss.')->assertDontSee('Needs your review');
+});
+
+it('uses the scale the lab has chosen', function () {
+    storeAir($this->session, 'right', array_fill_keys([500, 1000, 2000, 4000], 60));
+    storeAir($this->session, 'right', array_fill_keys([500, 1000, 2000, 4000], 20), ['conduction' => 'bone']);
+    expect(reportLines($this->session)['aud_right'])->toContain('Not enough thresholds'); // BSA needs 250 Hz
+
+    $this->lab->update(['settings_json' => ['audiogram' => ['hearing_scale' => 'asha']]]);
+    expect(reportLines($this->session)['aud_right'])->toBe('Moderately severe mixed hearing loss.');
+});
 
 it('prints the clinic\'s text for each tympanogram type', function (?int $pressure, ?float $compliance, string $expected) {
     storeTymp($this->session, 'left', $pressure, $compliance);

@@ -11,7 +11,7 @@ use App\Models\User;
  *
  * - BSA: British Society of Audiology, Recommended Procedure (2018).
  * - WHO: World Report on Hearing (2021).
- * - ASHA: Clark (1981), as published by ASHA.
+ * - ASHA: Clark (1981), as published by ASHA, averaged over four frequencies.
  */
 enum HearingScale: string
 {
@@ -44,8 +44,7 @@ enum HearingScale: string
     {
         return match ($this) {
             self::Bsa => [250, 500, 1000, 2000, 4000],
-            self::Who => [500, 1000, 2000, 4000],
-            self::Asha => [500, 1000, 2000],
+            self::Who, self::Asha => [500, 1000, 2000, 4000],
         };
     }
 
@@ -110,6 +109,11 @@ enum HearingScale: string
         }
 
         return [$label, $tone];
+    }
+
+    public function isNormal(float $db): bool
+    {
+        return $this->grade($db)[0] === $this->grades()[0][1];
     }
 
     /** Chart bands from -10 to 120 dB HL: list of [from, to, short label, full label]. */

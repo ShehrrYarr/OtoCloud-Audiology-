@@ -1,6 +1,7 @@
 <?php
 
 use App\Audiology\HearingLossGrade;
+use App\Audiology\HearingLossType;
 use App\Audiology\Jerger;
 use App\Audiology\TympCurve;
 use App\Enums\Conduction;
@@ -37,11 +38,61 @@ it('averages each scale\'s own frequencies', function () {
 
     expect(HearingLossGrade::forEar($points, Ear::Right, HearingScale::Bsa))->pta->toBe(32.0)->grade->toBe('Mild')->scale->toBe('BSA')->range->toBe('0.25–4k')
         ->and(HearingLossGrade::forEar($points, Ear::Right, HearingScale::Who))->pta->toBe(37.5)->grade->toBe('Moderate')->range->toBe('0.5–4k')
-        ->and(HearingLossGrade::forEar($points, Ear::Right, HearingScale::Asha))->pta->toBe(30.0)->grade->toBe('Mild')->range->toBe('0.5–2k');
+        ->and(HearingLossGrade::forEar($points, Ear::Right, HearingScale::Asha))->pta->toBe(37.5)->grade->toBe('Mild')->range->toBe('0.5–4k');
 
     $without250 = $points->reject(fn ($p) => $p->frequency_hz === 250);
     expect(HearingLossGrade::forEar($without250, Ear::Right, HearingScale::Bsa))->pta->toBeNull()->missing->toBe([250])
         ->and(HearingLossGrade::describeMissing([250, 500]))->toBe('0.25, 0.5 kHz');
+});
+
+/** Right-ear points: a number is a threshold, 'NR' no response at 70 dB. */
+function earPoints(array $air, array $bone = []): Illuminate\Support\Collection
+{
+    return collect(['air' => $air, 'bone' => $bone])->flatMap(fn ($levels, $conduction) => collect($levels)->map(fn ($db, $f) => new AudiogramPoint([
+        'ear' => 'right', 'conduction' => $conduction, 'frequency_hz' => $f, 'db_hl' => $db === 'NR' ? 70 : $db, 'no_response' => $db === 'NR',
+    ]))->values());
+}
+
+function level(int|string $db, array $except = []): array
+{
+    return $except + array_fill_keys([250, 500, 1000, 2000, 4000], $db);
+}
+
+it('counts no response as 130 dB and better than 0 as 0 in the average', function () {
+    expect(HearingLossGrade::forEar(earPoints(level('NR')), Ear::Right))->pta->toBe(130.0)->grade->toBe('Profound')
+        ->and(HearingLossGrade::forEar(earPoints(level(10, [250 => -10])), Ear::Right))->pta->toBe(8.0);
+});
+
+it('tells the type of loss from AC, BC and the gap', function (HearingScale $scale, int|string $ac, int|string $bc, ?string $type, bool $review = false) {
+    $loss = HearingLossType::forEar(earPoints(level($ac), level($bc)), Ear::Right, $scale);
+    expect($loss['type'])->toBe($type)->and($loss['review'] !== null)->toBe($review);
+})->with([
+    'normal' => [HearingScale::Bsa, 20, 15, null],
+    'conductive' => [HearingScale::Bsa, 45, 20, 'conductive'],
+    'conductive, gap exactly 10' => [HearingScale::Bsa, 25, 15, 'conductive'],
+    'sensorineural' => [HearingScale::Bsa, 50, 45, 'sensorineural'],
+    'mixed, gap exactly 10' => [HearingScale::Bsa, 50, 40, 'mixed'],
+    'ASHA: 20 dB bone is already raised' => [HearingScale::Asha, 45, 20, 'mixed'],
+    'ASHA: 15 dB bone is normal' => [HearingScale::Asha, 45, 15, 'conductive'],
+    'AC raised, BC normal, small gap' => [HearingScale::Bsa, 24, 18, null, true],
+    'AC normal with a gap' => [HearingScale::Bsa, 18, 4, null, true],
+    'BC raised, AC normal' => [HearingScale::Bsa, 18, 25, null, true],
+    'profound, no bone response: never mixed' => [HearingScale::Bsa, 100, 'NR', 'sensorineural', true],
+]);
+
+it('compares AC and BC only where both were tested', function () {
+    $bone = level(15);
+    unset($bone[250]);
+    // AC is 60 at 250 Hz: in the degree, but not in the gap.
+    $loss = HearingLossType::forEar(earPoints(level(40, [250 => 60]), $bone), Ear::Right);
+    expect($loss)->ac->toBe(44.0)->bc->toBe(15.0)->gap->toBe(25.0)->type->toBe('conductive')->frequencies->toBe([500, 1000, 2000, 4000])->review->toBeNull();
+
+    $few = HearingLossType::forEar(earPoints(level(40), [500 => 10, 1000 => 10]), Ear::Right);
+    expect($few)->type->toBeNull()->bc->toBeNull()->review->toContain('too few frequencies');
+
+    expect(HearingLossType::forEar(earPoints(level(40)), Ear::Right))->bone_tested->toBeFalse()->type->toBeNull()->review->toBeNull();
+    // One missed bone threshold can hide a gap, so it is pointed out.
+    expect(HearingLossType::forEar(earPoints(level(40), level(15, [250 => 'NR'])), Ear::Right)['review'])->toContain('no response');
 });
 
 it('splits the chart into bands that cover -10 to 120 dB HL for every scale', function (HearingScale $scale) {

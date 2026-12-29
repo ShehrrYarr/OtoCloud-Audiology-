@@ -167,7 +167,7 @@ it('grades PTA blocks with the lab default or the block\'s own scale', function 
         ->effects['returns'][0]['p'];
 
     expect($render(['scale' => 'who']))->toContain('33.8 dB HL — Mild (WHO)')
-        ->and($render(['scale' => 'asha']))->toContain('33.3 dB HL — Mild (ASHA)');
+        ->and($render(['scale' => 'asha']))->toContain('33.8 dB HL — Mild (ASHA)');
 
     $this->lab->update(['settings_json' => ['audiogram' => ['hearing_scale' => 'who']]]);
     expect($render([]))->toContain('(WHO)');

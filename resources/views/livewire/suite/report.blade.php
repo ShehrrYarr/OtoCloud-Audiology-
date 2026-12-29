@@ -149,7 +149,15 @@ new class extends Component {
                                               maxlength="{{ WrittenReport::MAX_LENGTH }}" placeholder="{{ $hints[$line['key']] ?? '' }}"
                                               x-on:blur="save($el)">{{ $line['text'] }}</textarea>
                                 </div>
+                                @if ($line['values'])
+                                    <div class="fs-12 text-muted mt-1">{{ $line['values'] }}</div>
+                                @endif
                                 @error($path) <div class="invalid-feedback d-block" role="alert">{{ $message }}</div> @enderror
+                                @if ($line['review'])
+                                    <div class="alert alert-warning py-2 px-3 mt-2 mb-0 fs-13" role="status">
+                                        <strong>Needs your review.</strong> {{ $line['review'] }} This note isn't printed.
+                                    </div>
+                                @endif
                                 @if ($line['stale'])
                                     <div class="alert alert-warning py-2 px-3 mt-2 mb-0 fs-13" role="status">
                                         The suggested text changed after you edited this. It is now: "{{ $line['auto'] }}"
@@ -163,6 +171,9 @@ new class extends Component {
                             </div>
                         @endforeach
                     </div>
+                    @if (WrittenReport::isBilateral($section))
+                        <p class="fs-12 text-muted mt-2 mb-0">Both ears have the same result, so this prints as one "Bilateral" line.</p>
+                    @endif
                 @endif
             </div>
         @endforeach
