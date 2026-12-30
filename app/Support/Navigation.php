@@ -37,6 +37,7 @@ final class Navigation
                     ['label' => 'Audiometry (AUD)', 'icon' => 'ri-line-chart-line', 'route' => 'lab.audiometry'],
                     ['label' => 'Tympanometry (IMP)', 'icon' => 'ri-pulse-line', 'route' => 'lab.tympanometry'],
                     ['label' => 'Extended tests', 'icon' => 'ri-stethoscope-line', 'route' => 'lab.modules'],
+                    ['label' => 'Device tests', 'icon' => 'ri-usb-line', 'route' => 'lab.device-tests'],
                 ]],
                 ['title' => 'Reports', 'items' => [
                     ['label' => 'Print wizard', 'icon' => 'ri-printer-line', 'route' => 'lab.reports'],
@@ -97,9 +98,9 @@ final class Navigation
                 'label' => 'Reports', 'icon' => 'ri-file-chart-line', 'items' => $reports,
                 'active' => collect($reports)->contains('active', true),
             ]],
-            // The gear covers every Lab settings section (Clinic & reports, Referring doctors).
+            // The gear covers every Lab settings section (Clinic & reports, Referring doctors, Sentiero).
             'settings' => $items->has('lab.settings')
-                ? [...$items['lab.settings'], 'active' => $request->routeIs('lab.settings', 'lab.doctors')]
+                ? [...$items['lab.settings'], 'active' => $request->routeIs('lab.settings', 'lab.doctors', 'lab.helper')]
                 : null,
         ];
     }

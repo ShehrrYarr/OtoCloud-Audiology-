@@ -29,6 +29,12 @@
 
             <div class="header-right hstack gap-3 flex-shrink-0">
                 <div class="hstack gap-0 gap-sm-1">
+                    @if ($user->isLabAdmin() && ($waiting = \App\Models\DeviceTest::waiting()->count()))
+                        <a href="{{ route('lab.device-tests') }}" wire:navigate class="btn btn-sm text-warning-emphasis bg-warning-subtle me-1"
+                           aria-label="{{ $waiting }} device {{ Str::plural('test', $waiting) }} waiting for a client">
+                            <i class="ri-usb-line me-1" aria-hidden="true"></i>{{ $waiting }} <span class="d-none d-lg-inline">waiting</span>
+                        </a>
+                    @endif
                     @if ($user->isLabAdmin() && ($settings = \App\Support\Navigation::topBar($user)['settings']))
                         <a href="{{ route($settings['route']) }}" wire:navigate title="{{ $settings['label'] }}" aria-label="{{ $settings['label'] }}"
                            @class(['btn icon-btn btn-text-primary rounded-circle oto-only-topbar', 'active bg-primary-subtle' => $settings['active']]) @if ($settings['active']) aria-current="page" @endif>

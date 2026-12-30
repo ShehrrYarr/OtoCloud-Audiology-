@@ -74,4 +74,10 @@ class AudiologySession extends Model
     {
         return $this->hasMany(DiagnosticModuleData::class);
     }
+
+    /** ABR and TEOAE measurements received from the Sentiero. */
+    public function deviceTests(): HasMany
+    {
+        return $this->hasMany(DeviceTest::class);
+    }
 }
