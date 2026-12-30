@@ -29,5 +29,20 @@ return [
         'npm_binary' => env('PDF_NPM_BINARY'),
         'no_sandbox' => (bool) env('PDF_NO_SANDBOX', false),
         'timeout' => (int) env('PDF_TIMEOUT', 60),
+        // Clinic laptops print through Microsoft Edge, which every Windows 10 and 11 has (no Node needed).
+        'edge_path' => env('PDF_EDGE_PATH'),
+    ],
+
+    /*
+    | Clinic laptops that work without internet (app/Offline). The same code runs on the website
+    | and on a laptop; only the laptop program's own .env sets OTOCLOUD_LAPTOP.
+    */
+    'offline' => [
+        'laptop' => (bool) env('OTOCLOUD_LAPTOP', false),
+        'version' => env('OTOCLOUD_VERSION'),
+        // The address staff open on the laptop. Browsers send *.localhost to the computer itself.
+        'link' => env('OTOCLOUD_LAPTOP_LINK', 'http://otocloud.localhost:8475'),
+        // Website: where the laptop program and its installer are kept (default storage/app/offline).
+        'package_dir' => env('OTOCLOUD_PACKAGE_DIR'),
     ],
 ];

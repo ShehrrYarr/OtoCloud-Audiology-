@@ -83,6 +83,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                 $query->where(function ($query) use ($term) {
                     foreach (preg_split('/\s+/', $term) as $word) {
                         $query->where(fn ($q) => $q->where('person_id', 'like', "%{$word}%")
+                            ->orWhere('previous_ids', 'like', "%{$word}%")
                             ->orWhere('first_name', 'like', "%{$word}%")
                             ->orWhere('last_name', 'like', "%{$word}%")
                             ->orWhere('email', 'like', "%{$word}%"));

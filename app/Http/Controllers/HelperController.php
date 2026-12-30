@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\DeviceTests\DeviceTestInbox;
 use App\DeviceTests\DeviceTestRules;
+use App\Offline\Laptop;
+use App\Offline\OfflineTooLong;
 use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +17,9 @@ class HelperController extends Controller
     public function show(Request $request): JsonResponse
     {
         // moved_marks: the helper sends marks that were changed there only where they are stored.
-        return response()->json(['lab' => $request->attributes->get('helper')->lab->name, 'moved_marks' => true]);
+        return response()->json(['lab' => $request->attributes->get('helper')->lab->name, 'moved_marks' => true,
+            // The helper prefers the website and uses the laptop only without internet.
+            'place' => Laptop::is() ? 'laptop' : 'website']);
     }
 
     /** Takes a few tests and says for each: filed, waiting, already (known) or refused. */
@@ -23,6 +27,8 @@ class HelperController extends Controller
     {
         $request->validate(['tests' => ['required', 'array', 'list', 'max:10']]);
         $connection = $request->attributes->get('helper');
+        // The helper knows 403 as "not allowed now" and shows the message.
+        abort_if(Laptop::isExpired(), 403, OfflineTooLong::MESSAGE);
 
         $results = [];
         foreach ($request->input('tests') as $test) {

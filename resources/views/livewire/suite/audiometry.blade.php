@@ -367,7 +367,7 @@ new class extends Component {
         }
 
         $begun = $this->begin($points->map(fn (AudiogramPoint $p) => self::keyOf($p))->all());
-        DB::transaction(fn () => AudiogramPoint::whereKey($points->modelKeys())->delete());
+        DB::transaction(fn () => $points->each->delete());
         unset($this->points);
 
         $count = $points->count();
@@ -446,7 +446,7 @@ new class extends Component {
     {
         $points = $this->session->audiogramPoints()->where('curve_type', $this->curve)->get();
         $begun = $this->begin($points->map(fn (AudiogramPoint $p) => self::keyOf($p))->all());
-        AudiogramPoint::whereKey($points->modelKeys())->delete();
+        DB::transaction(fn () => $points->each->delete());
         unset($this->points);
 
         $count = $points->count();
@@ -658,7 +658,7 @@ new class extends Component {
                 $points = $this->session->audiogramPoints()->where($spot);
 
                 if ($change[$to] === null) {
-                    (clone $points)->where('masked', (bool) $masked)->delete();
+                    (clone $points)->where('masked', (bool) $masked)->get()->each->delete();
                 } elseif (! $masked && (clone $points)->where('masked', true)->exists()) {
                     continue;
                 } else {

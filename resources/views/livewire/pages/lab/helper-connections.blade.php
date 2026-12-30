@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\HelperConnection;
+use App\Offline\Laptop;
 use App\Services\AuditLogger;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -22,7 +23,7 @@ new #[Layout('layouts.app')] #[Title('Sentiero')] class extends Component {
 
     public function safe(): bool
     {
-        return HelperConnection::isSafe(request());
+        return ! Laptop::is() && HelperConnection::isSafe(request());
     }
 
     /** Anyone can sign in to the demo lab, so real tests must never end up there. */
@@ -50,6 +51,7 @@ new #[Layout('layouts.app')] #[Title('Sentiero')] class extends Component {
 
     public function disconnect(int $id, AuditLogger $audit): void
     {
+        abort_if(Laptop::is(), 403);
         $connection = HelperConnection::findOrFail($id);
         $audit->log('helper.disconnected', null, 'Computer disconnected: '.$connection->name);
         $connection->delete();
@@ -88,6 +90,11 @@ new #[Layout('layouts.app')] #[Title('Sentiero')] class extends Component {
                     <i class="ri-information-line me-1" aria-hidden="true"></i>
                     A Sentiero cannot be connected to the demo lab, because every visitor can see what is in it.
                 </div>
+            @elseif (Laptop::is())
+                <div class="alert alert-info mb-0">
+                    <i class="ri-information-line me-1" aria-hidden="true"></i>
+                    Computers are connected on the website. A code made there also works on this laptop.
+                </div>
             @elseif ($this->safe())
                 <form wire:submit="create" class="row g-2 align-items-end" novalidate>
                     <div class="col-sm-6 col-lg-4">
@@ -119,7 +126,7 @@ new #[Layout('layouts.app')] #[Title('Sentiero')] class extends Component {
                             <td>{{ $connection->created_at->format('d M Y') }}</td>
                             <td>{{ $connection->last_used_at?->diffForHumans() ?? 'Never' }}</td>
                             <td class="text-end">
-                                <button type="button" class="btn btn-sm btn-light text-danger" aria-label="Disconnect {{ $connection->name }}"
+                                <button type="button" @class(['btn btn-sm btn-light text-danger', 'd-none' => Laptop::is()]) aria-label="Disconnect {{ $connection->name }}"
                                         x-on:click="otoConfirm(@js('Disconnect '.$connection->name.'?'), 'It can no longer send tests. Tests that already arrived stay. To use it again, make a new code.', 'Disconnect').then(ok => ok && $wire.disconnect({{ $connection->id }}))">
                                     Disconnect
                                 </button>

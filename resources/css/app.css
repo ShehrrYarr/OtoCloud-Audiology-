@@ -867,6 +867,14 @@ body[data-layout=sidebar] .oto-layout-option[data-layout-set=sidebar] .oto-layou
 html.oto-conn-shown body { padding-top: 2.6rem; }
 @media (max-width: 575.98px) { html.oto-conn-shown body { padding-top: 3.6rem; } .oto-conn { font-size: .8125rem; } }
 
+/* ---------- Working without internet (app/Offline) ---------- */
+.oto-conn-offline a { color: #fff; font-weight: 600; text-decoration: underline; margin-left: .35rem; }
+.oto-offline-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; padding: .45rem .85rem; border-radius: .5rem; font-size: .8125rem; background: var(--bs-info-bg-subtle); color: var(--bs-body-color); border: 1px solid var(--bs-info-border-subtle); }
+.oto-offline-late { flex-basis: 100%; font-weight: 600; color: var(--bs-danger-text-emphasis); }
+.oto-pin { letter-spacing: .6em; padding-inline-start: 1.35em; }
+.oto-steps section + section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--bs-border-color); }
+.oto-guide li + li { margin-top: .6rem; }
+
 /* ---------- Page transitions (resources/js/ux/transitions.js) ---------- */
 [data-page-content] { transition: opacity .12s ease; }
 [data-page-content].oto-page-leaving { opacity: .55; }

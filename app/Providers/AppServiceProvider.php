@@ -18,8 +18,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->instance(\Livewire\Mechanisms\HandleRequests\HandleRequests::class, new \App\Support\BasePathLivewireRequests);
 
         // One tenant context per request/job (scoped = reset between Octane requests and queued jobs).
-        $this->app->bind(\App\Reports\Pdf\PdfRenderer::class, \App\Reports\Pdf\BrowsershotRenderer::class);
+        $this->app->bind(\App\Reports\Pdf\PdfRenderer::class, fn ($app) => $app->make(
+            \App\Offline\Laptop::is() ? \App\Reports\Pdf\EdgeRenderer::class : \App\Reports\Pdf\BrowsershotRenderer::class));
         $this->app->scoped(TenantContext::class);
+        $this->app->scoped(\App\Offline\ChangeLog::class);
     }
 
     public function boot(): void
@@ -30,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Patient::class, PatientPolicy::class);
         Gate::policy(\App\Models\Doctor::class, \App\Policies\DoctorPolicy::class);
+
+        \App\Offline\ChangeLog::listen();
 
         // Livewire's update requests (every click and autosave on a page) go to /livewire/update,
         // not the page's route. Re-run the page's role and lab checks there too, so a suspended

@@ -2,6 +2,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="app-base" content="{{ rtrim(url('/'), '/') }}">
+@if (\App\Offline\Laptop::is())
+<meta name="oto-laptop" content="1">
+@elseif (auth()->user()?->isLabAdmin() && \App\Models\OfflineClinic::where('lab_id', auth()->user()->lab_id)->whereNotNull('last_sync_at')->exists())
+<meta name="oto-laptop-link" content="{{ config('otocloud.offline.link') }}">
+@endif
 <title>{{ isset($title) && $title ? $title.' · ' : '' }}OtoCloud</title>
 <meta name="description" content="OtoCloud — cloud audiology workspace: clients, audiograms, tympanometry and printable clinical reports.">
 <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">

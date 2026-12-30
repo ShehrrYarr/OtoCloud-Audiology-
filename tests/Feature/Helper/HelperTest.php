@@ -52,7 +52,7 @@ it('knows the lab of a connection code and stores only its hash', function () {
     expect($this->code)->toStartWith(url('/api/helper').'#otc_');
     expect(HelperConnection::withoutGlobalScopes()->first()->getAttributes())->not->toContain($this->token);
 
-    $this->withToken($this->token)->getJson('/api/helper')->assertOk()->assertExactJson(['lab' => $this->lab->name, 'moved_marks' => true]);
+    $this->withToken($this->token)->getJson('/api/helper')->assertOk()->assertExactJson(['lab' => $this->lab->name, 'moved_marks' => true, 'place' => 'website']);
     expect(HelperConnection::withoutGlobalScopes()->first()->last_used_at)->not->toBeNull();
 });
 

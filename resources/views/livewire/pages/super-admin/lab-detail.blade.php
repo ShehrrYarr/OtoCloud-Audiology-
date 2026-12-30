@@ -28,6 +28,26 @@ new #[Layout('layouts.app')] class extends Component {
         $view->title($this->lab->name);
     }
 
+    public string $pin = '';
+
+    #[Computed]
+    public function offline(): \App\Models\OfflineClinic
+    {
+        return \App\Models\OfflineClinic::of($this->lab);
+    }
+
+    /** Sets or resets the 6-digit PIN used on the clinic's offline laptop. */
+    public function savePin(\App\Services\AuditLogger $audit): void
+    {
+        abort_if($this->lab->is_demo, 403);
+        $this->validate(['pin' => \App\Models\OfflineClinic::pinRules()], ['pin.regex' => 'The PIN has 6 digits.'], ['pin' => 'PIN']);
+        $this->offline->setPin($this->pin);
+        $audit->log('offline.pin_set', $this->lab, 'Offline PIN set by the super admin', labId: $this->lab->id);
+        $this->pin = '';
+        unset($this->offline, $this->activity);
+        $this->dispatch('toast', message: 'PIN saved. The laptop learns it at its next sync.');
+    }
+
     #[Computed]
     public function usage(): array
     {
@@ -128,6 +148,28 @@ new #[Layout('layouts.app')] class extends Component {
                     @endif
                 </div>
             </div>
+            @unless ($lab->is_demo)
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Offline laptop</h5>
+                        <p class="text-muted fs-14 mb-3">
+                            @if ($this->offline->set_up_at)
+                                {{ $this->offline->laptop_name }}, last sync {{ $this->offline->last_sync_at?->diffForHumans() ?? 'not finished yet' }}.
+                            @else
+                                Not set up. The clinic finds the installer under Lab settings, Offline.
+                            @endif
+                        </p>
+                        <form wire:submit="savePin" novalidate>
+                            <label class="form-label" for="offline-pin">{{ $this->offline->pin_hash ? 'New 6-digit PIN (one is set)' : '6-digit PIN (none yet)' }}</label>
+                            <div class="input-group has-validation">
+                                <input id="offline-pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off" wire:model="pin" class="form-control @error('pin') is-invalid @enderror">
+                                <button type="submit" class="btn btn-primary">Save</button>
+                                @error('pin') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            @endunless
             <div class="card mb-0">
                 <div class="card-body">
                     <h5 class="card-title mb-1">Sessions per month</h5>

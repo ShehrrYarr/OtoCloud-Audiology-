@@ -187,7 +187,7 @@ new class extends Component {
         $match = ['audiology_session_id' => $this->sessionId, 'ear' => $ear, 'mode' => $mode, 'frequency_hz' => $frequency];
 
         if ($value === '') {
-            AcousticReflex::where($match)->delete();
+            AcousticReflex::where($match)->get()->each->delete();
         } elseif (in_array($value, ['nr', 'absent', 'a', '-'], true)) {
             AcousticReflex::updateOrCreate($match, ['threshold_db' => null, 'absent' => true]);
         } elseif (preg_match('/^\d{2,3}$/', $value) && (int) $value <= 130) {

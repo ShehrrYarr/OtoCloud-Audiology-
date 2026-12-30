@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Written by the browser (layout switch), read by the server: not encrypted.
         $middleware->encryptCookies(except: [\App\Support\LabLayout::COOKIE]);
         $middleware->prepend(\App\Http\Middleware\AssignRequestId::class);
+        $middleware->web(prepend: [\App\Http\Middleware\LaptopOnly::class]);
         $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class, \App\Http\Middleware\ShopUrlDefaults::class]);
         // A password change or reset signs that account out everywhere else.
         $middleware->authenticateSessions();
@@ -43,5 +44,5 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn (Request $request) => \App\Support\ShopUrl::home($request->user()));
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->dontReport(\App\Offline\OfflineTooLong::class);
     })->create();

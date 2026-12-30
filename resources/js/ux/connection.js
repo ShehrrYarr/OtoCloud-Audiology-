@@ -22,7 +22,10 @@ const FAST_NEEDED = 3;
 const SNOOZE_MS = 10 * 60 * 1000;
 const SNOOZE_KEY = 'otocloud:slow-banner-snoozed-until';
 
-const state = { samples: [], slowByTiming: false, offline: !navigator.onLine };
+// OtoCloud on a clinic's laptop needs no internet, so the browser's own "offline" says nothing there.
+const onLaptop = () => !!document.querySelector('meta[name=oto-laptop]');
+
+const state = { samples: [], slowByTiming: false, offline: !navigator.onLine && !onLaptop() };
 
 const MESSAGES = {
     offline: {
@@ -35,7 +38,15 @@ const MESSAGES = {
     },
 };
 
+/** Clinics with an offline laptop are pointed to it. */
+function offlineText() {
+    if (onLaptop()) return '<strong>OtoCloud on this laptop is not answering.</strong> Open OtoCloud from the desktop icon.';
+    const link = document.querySelector('meta[name=oto-laptop-link]')?.content;
+    return MESSAGES.offline.text + (link ? ` <a href="${link}">Continue on the clinic's laptop</a>` : '');
+}
+
 function networkHintSlow() {
+    if (onLaptop()) return false;
     const c = navigator.connection;
     return !!c && ['slow-2g', '2g'].includes(c.effectiveType);
 }
@@ -78,7 +89,8 @@ function render() {
         el.classList.remove('is-shown');
         return;
     }
-    const { icon, text } = MESSAGES[kind];
+    const { icon } = MESSAGES[kind];
+    const text = kind === 'offline' ? offlineText() : MESSAGES[kind].text;
     el.innerHTML = `<i class="${icon}" aria-hidden="true"></i><span>${text}</span>`
         + (kind === 'slow' ? '<button type="button" class="btn-close btn-close-sm" data-conn-dismiss data-no-busy aria-label="Dismiss"></button>' : '');
     el.className = `oto-conn oto-conn-${kind} is-shown`;
@@ -155,7 +167,7 @@ export function initConnection() {
     });
 
     window.addEventListener('online', () => setOffline(false));
-    window.addEventListener('offline', () => setOffline(true));
+    window.addEventListener('offline', () => { if (!onLaptop()) setOffline(true); });
     navigator.connection?.addEventListener?.('change', render);
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render, { once: true });

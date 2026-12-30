@@ -33,6 +33,13 @@ Route::post('/logout', LogoutController::class)->middleware('auth')->name('logou
 Route::post('/impersonation/stop', [ImpersonationController::class, 'stop'])->middleware('auth')->name('impersonation.stop');
 
 /*
+| On a clinic's own laptop (App\Http\Middleware\LaptopOnly): set up once, then sign in with the PIN.
+*/
+Volt::route('/setup', 'pages.offline.setup')->name('laptop.setup');
+Volt::route('/pin', 'pages.offline.pin')->name('laptop.pin');
+Route::get('/offline/status', \App\Http\Controllers\LaptopStatusController::class)->name('laptop.status');
+
+/*
 | Super Admin (platform operations). Never linked from public pages.
 */
 Route::prefix('superadmin')->name('ops.')->group(function () {
@@ -91,6 +98,11 @@ Route::prefix('{lab}')->where(['lab' => Lab::slugRoutePattern()])->middleware('s
         // Sentiero: tests sent by the OtoCloud Helper, and the computers that may send them
         Volt::route('/device-tests', 'pages.lab.device-tests')->name('device-tests');
         Volt::route('/settings/sentiero', 'pages.lab.helper-connections')->name('helper');
+
+        // Working without internet: PIN, the laptop and its installer, and what the sync found
+        Volt::route('/settings/offline', 'pages.lab.offline')->name('offline');
+        Route::get('/settings/offline/installer', \App\Http\Controllers\Lab\InstallerController::class)->middleware('throttle:20,1')->name('offline.installer');
+        Volt::route('/possible-doubles', 'pages.lab.possible-doubles')->name('doubles');
     });
 
     // Patient portal

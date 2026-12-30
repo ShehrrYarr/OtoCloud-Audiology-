@@ -26,7 +26,7 @@ class Lab extends Model
     public const RESERVED_SLUGS = [
         'superadmin', 'login', 'logout', 'portal', 'demo', 'files', 'livewire', 'up', 'build',
         'storage', 'assets', 'images', 'dev', 'forgot-password', 'reset-password', 'impersonation',
-        'favicon', 'robots', 'api', 'admin', 'ops', 'lab', 'oca', 'www', 'mail', 'help', 'support',
+        'favicon', 'robots', 'api', 'admin', 'ops', 'lab', 'oca', 'pin', 'setup', 'offline', 'www', 'mail', 'help', 'support',
     ];
 
     /** Lowercase words joined by single hyphens, e.g. audiology-center-bahawalpur. */

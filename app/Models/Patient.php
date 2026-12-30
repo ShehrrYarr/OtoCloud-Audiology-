@@ -20,7 +20,7 @@ class Patient extends Model
     protected $attributes = ['with_schedule_today' => false];
 
     protected $fillable = [
-        'lab_id', 'user_id', 'person_id', 'first_name', 'last_name', 'initials', 'birth_date', 'gender',
+        'lab_id', 'user_id', 'person_id', 'previous_ids', 'first_name', 'last_name', 'initials', 'birth_date', 'gender',
         'picture_path', 'phone', 'mobile', 'fax', 'email', 'cnic', 'address', 'address2', 'zipcode',
         'city', 'country', 'state', 'county', 'category_1', 'category_2', 'with_schedule_today',
         'referring_doctor_id',
@@ -68,6 +68,12 @@ class Patient extends Model
             ->update(['last_session_at' => \Illuminate\Support\Facades\DB::raw(
                 '(select max(session_datetime) from audiology_sessions where audiology_sessions.patient_id = patients.id)'
             )]);
+    }
+
+    /** @return list<string> Person IDs of clients that were joined into this one */
+    public function previousIds(): array
+    {
+        return array_values(array_filter(explode(',', (string) $this->previous_ids)));
     }
 
     public function user(): BelongsTo

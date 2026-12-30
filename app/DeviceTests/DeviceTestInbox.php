@@ -105,7 +105,7 @@ class DeviceTestInbox
     }
 
     /** A session that was started only for a wrongly filed test should not stay behind on that client. */
-    private function removeIfEmpty(AudiologySession $session): void
+    public function removeIfEmpty(AudiologySession $session): void
     {
         $written = $session->comments || $session->diagnosis || $session->recommendations || $session->report_json;
         $measured = $session->deviceTests()->exists() || $session->modules()->exists() || $session->audiogramPoints()->exists()

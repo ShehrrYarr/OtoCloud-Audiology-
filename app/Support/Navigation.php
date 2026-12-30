@@ -98,9 +98,9 @@ final class Navigation
                 'label' => 'Reports', 'icon' => 'ri-file-chart-line', 'items' => $reports,
                 'active' => collect($reports)->contains('active', true),
             ]],
-            // The gear covers every Lab settings section (Clinic & reports, Referring doctors, Sentiero).
+            // The gear covers every Lab settings section (Clinic & reports, Referring doctors, Sentiero, Offline).
             'settings' => $items->has('lab.settings')
-                ? [...$items['lab.settings'], 'active' => $request->routeIs('lab.settings', 'lab.doctors', 'lab.helper')]
+                ? [...$items['lab.settings'], 'active' => $request->routeIs('lab.settings', 'lab.doctors', 'lab.helper', 'lab.offline')]
                 : null,
         ];
     }

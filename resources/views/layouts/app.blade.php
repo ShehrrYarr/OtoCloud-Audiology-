@@ -16,6 +16,7 @@
     <main class="app-wrapper" id="main-content" tabindex="-1">
         <div class="app-container" data-page-content>
             @include('layouts.partials.impersonation-banner')
+            @includeWhen(\App\Offline\Laptop::is(), 'layouts.partials.offline-bar')
 
             @if (auth()->user()->lab?->is_demo)
                 <div class="alert alert-warning oto-demo-banner d-flex align-items-center gap-2 py-1 px-3 mb-3 fs-13" role="status">

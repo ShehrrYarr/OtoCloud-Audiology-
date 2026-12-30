@@ -60,6 +60,13 @@ class PatientForm extends Form
             'person_id' => [
                 'required', 'string', 'max:32', 'regex:/^[A-Za-z0-9\-]+$/',
                 Rule::unique('patients', 'person_id')->where('lab_id', $labId)->ignore($this->patient?->id),
+                function ($attribute, $value, $fail) use ($labId) {
+                    $other = Patient::where('lab_id', $labId)->when($this->patient, fn ($q) => $q->whereKeyNot($this->patient->id))
+                        ->where('previous_ids', 'like', '%,'.trim((string) $value).',%')->first();
+                    if ($other) {
+                        $fail("This Person ID belonged to {$other->full_name} before. Choose another one.");
+                    }
+                },
             ],
             'birth_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:1900-01-01'],
             'gender' => ['required', new Enum(Gender::class)],

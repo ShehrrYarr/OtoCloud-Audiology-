@@ -48,6 +48,8 @@ export function initRequestErrors() {
                 preventDefault();
                 if (status === 429) {
                     toast('Too many requests in a short time. Wait a moment, then try again.', 'warning');
+                } else if (status === 423) {
+                    toast('This laptop had no internet for 30 days, so nothing new can be saved. Connect it to the internet once.', 'warning');
                 } else if (status === 403) {
                     toast('You no longer have access to do that. Reload the page; you may need to sign in again.');
                 } else if (status === 404) {

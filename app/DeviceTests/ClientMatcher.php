@@ -61,7 +61,7 @@ class ClientMatcher
         return $found->unique('id')
             ->map(fn (Patient $p) => [
                 'patient' => $p,
-                'number' => $test->patient_number && in_array($test->patient_number, [$p->person_id, $p->cnic], true),
+                'number' => $test->patient_number && in_array($test->patient_number, [$p->person_id, $p->cnic, ...$p->previousIds()], true),
                 'name' => $words && self::nameKey($p->full_name) === self::nameKey($test->patient_name),
                 'birth_date' => $test->patient_birth_date && $p->birth_date->isSameDay($test->patient_birth_date),
             ])
@@ -87,7 +87,7 @@ class ClientMatcher
 
     private function whereNumber(Builder $query, string $number): void
     {
-        $query->where('person_id', $number);
+        $query->where('person_id', $number)->orWhere('previous_ids', 'like', '%,'.addcslashes($number, '%_\\').',%');
         if (preg_match('/^\d{13}$/', $number)) {
             $query->orWhere('cnic', $number);
         }
