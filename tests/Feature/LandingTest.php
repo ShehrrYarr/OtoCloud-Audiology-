@@ -7,10 +7,15 @@ use App\Support\Demo\DemoLab;
 it('shows the product tour with real screenshots that exist', function () {
     $response = $this->get('/')->assertOk()->assertSee('Product tour')->assertSee('How it works')->assertSee('FAQ');
 
-    foreach (['audiometry', 'tympanometry', 'extended', 'clients', 'designer', 'report', 'portal'] as $shot) {
+    foreach (['audiometry', 'tympanometry', 'abr', 'oae', 'extended', 'clients', 'designer', 'report', 'portal'] as $shot) {
         $response->assertSee("images/landing/{$shot}.jpg", false);
         expect(public_path("images/landing/{$shot}.jpg"))->toBeFile();
     }
+});
+
+it('says how ABR and OAE arrive, and that everything else is typed', function () {
+    $this->get('/')->assertSee('ABR and OAE, straight from your Sentiero')->assertSee('OtoCloud Helper')->assertSee('entered by hand')
+        ->assertDontSee('Results are entered manually by the clinic');
 });
 
 it('offers exactly two ways in and two one-click demos, never the super admin console', function () {

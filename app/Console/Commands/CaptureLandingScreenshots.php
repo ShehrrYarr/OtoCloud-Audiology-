@@ -45,20 +45,29 @@ class CaptureLandingScreenshots extends Command
             return self::FAILURE;
         }
 
-        [$patient, $session] = app(TenantContext::class)->run($admin->lab_id, function () {
+        // Every address starts with the demo lab's own name.
+        $shop = '/'.$admin->lab->slug;
+
+        [$patient, $session, $infant, $visit] = app(TenantContext::class)->run($admin->lab_id, function () {
             $patient = Patient::where('person_id', 'like', '04121701%')->first() ?? Patient::first();
             $session = AudiologySession::where('patient_id', $patient->id)->oldest('session_datetime')->first();
 
-            return [$patient, $session];
+            // A visit with ABR and OAE from the Sentiero, both with a difference between the ears.
+            $visit = AudiologySession::whereHas('deviceTests', fn ($q) => $q->where('type', 'abr'))->whereHas('deviceTests', fn ($q) => $q->where('type', 'teoae'))
+                ->latest('session_datetime')->first();
+
+            return [$patient, $session, $visit?->patient_id, $visit?->id];
         });
 
         $shots = [
-            'clients' => [$admin, "/lab/clients?client={$patient->id}", 1440, 900],
-            'audiometry' => [$admin, "/lab/clients/{$patient->id}/suite/aud?session={$session->id}", 1680, 1000],
-            'tympanometry' => [$admin, "/lab/clients/{$patient->id}/suite/imp?session={$session->id}", 1680, 1000],
-            'extended' => [$admin, "/lab/clients/{$patient->id}/suite/oae?session={$session->id}", 1680, 1000],
-            'designer' => [$admin, "/lab/report-designer?template=combined&preview={$session->id}", 1680, 1000],
-            'report' => [$admin, "/lab/reports/{$session->id}/preview?template=combined", 1100, 1300],
+            'clients' => [$admin, "/clients?client={$patient->id}", 1440, 900],
+            'audiometry' => [$admin, "/clients/{$patient->id}/suite/aud?session={$session->id}", 1680, 1000],
+            'tympanometry' => [$admin, "/clients/{$patient->id}/suite/imp?session={$session->id}", 1680, 1000],
+            'extended' => [$admin, "/clients/{$patient->id}/suite/oae?session={$session->id}", 1680, 1000],
+            'abr' => [$admin, "/clients/{$infant}/suite/abr?session={$visit}", 1680, 1120],
+            'oae' => [$admin, "/clients/{$infant}/suite/oae?session={$visit}", 1680, 1000],
+            'designer' => [$admin, "/report-designer?template=combined&preview={$session->id}", 1680, 1000],
+            'report' => [$admin, "/reports/{$session->id}/preview?template=combined", 1100, 1300],
             'portal' => [$customer, '/portal/results', 1440, 1000],
         ];
 
@@ -69,7 +78,7 @@ class CaptureLandingScreenshots extends Command
 
             $file = public_path("images/landing/{$name}.jpg");
             try {
-                $this->shot($base.$path, $user, $file, $width, $height);
+                $this->shot($base.$shop.$path, $user, $file, $width, $height);
                 $this->line("  <info>✓</info> {$name}.jpg");
             } catch (Throwable $e) {
                 $this->error("  ✗ {$name}: ".strtok($e->getMessage(), "\n"));

@@ -30,14 +30,20 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                     'text' => 'Enter volume, pressure, compliance and gradient: the curve draws itself and suggests the Jerger type. Reshape it by hand if you need to.',
                     'points' => ['226, 678 and 1000 Hz probe tones', 'Jerger type A, As, Ad, B or C — you confirm it', 'Ipsilateral and contralateral reflex thresholds', 'Normative box and ear-canal volume bar'],
                 ],
+                'abr' => [
+                    'label' => 'ABR & OAE', 'icon' => 'ri-brain-line', 'w' => 2520, 'h' => 1680,
+                    'title' => 'ABR curves you can mark on screen',
+                    'text' => 'The curves come from your Sentiero, both ears side by side. Drag waves I, III and V to where you see them, and the times between them are worked out for you.',
+                    'points' => ['Grey boxes show the normal range for the client\'s age', 'Seen, Doubtful or No response for each level', 'TEOAE graphs with Pass or Refer for each ear', 'Curves, tables and your wording in the printed report'],
+                ],
                 'extended' => [
                     'label' => 'Extended tests', 'icon' => 'ri-flask-line', 'w' => 2520, 'h' => 1500,
-                    'title' => 'Twelve more tests, each with its own form',
-                    'text' => 'Speech, OAE, ABRIS, REM, HIT and Video Otoscopy have structured forms that calculate as you type and chart the results live.',
-                    'points' => ['Speech table and graph, WR comments, MLD, SISI, QuickSIN', 'DPOAE and TEOAE with SNR and pass bands', 'REM, HIT and ABRIS', 'Video Otoscopy with photos for each ear'],
+                    'title' => 'More tests, each with its own form',
+                    'text' => 'Otoscopy, tuning fork, speech, OAE, ABR screening, REM and HIT have structured forms that calculate as you type and chart the results live.',
+                    'points' => ['Speech table and graph, WR comments, MLD, SISI, QuickSIN', 'DPOAE and TEOAE with SNR and pass bands', 'ABR screening, REM and HIT', 'Video Otoscopy with photos for each ear'],
                 ],
                 'clients' => [
-                    'label' => 'Clients & Journal', 'icon' => 'ri-contacts-book-2-line', 'w' => 2160, 'h' => 1350,
+                    'label' => 'Clients', 'icon' => 'ri-contacts-book-2-line', 'w' => 2160, 'h' => 1350,
                     'title' => 'Every client, one screen',
                     'text' => 'The familiar client card with Person IDs that number themselves, a searchable directory and a clinical journal for notes, counselling and referrals.',
                     'points' => ['Person ID from the date plus a daily counter', 'Search by name, Person ID, mobile or CNIC', 'Journal of notes, counselling, follow-ups and referrals', 'One click to set up the patient\'s portal login'],
@@ -49,7 +55,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                     'points' => ['Move, resize, align and snap blocks', 'Several pages, portrait or landscape', 'Live preview with a real client\'s data', 'Logo, signature and stamp from Lab settings'],
                 ],
                 'report' => [
-                    'label' => 'Printed report', 'icon' => 'ri-file-pdf-2-line', 'w' => 1650, 'h' => 1950,
+                    'label' => 'Report', 'icon' => 'ri-file-pdf-2-line', 'w' => 1650, 'h' => 1950,
                     'title' => 'Print or download a clean PDF',
                     'text' => 'Choose the client, the session and the template. Print from the browser or download a PDF that matches the preview exactly.',
                     'points' => ['Audiogram, Tympanogram, Combined and Full templates included', 'Your own templates and a default per lab', 'Diagnosis, recommendations and signature block', 'A4, ready to hand to the patient'],
@@ -111,11 +117,11 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
             <div class="container">
                 <div class="row align-items-center g-4 g-lg-5">
                     <div class="col-lg-5">
-                        <span class="oto-l-eyebrow"><i class="ri-shield-check-line"></i> No audiometer drivers. No installs.</span>
+                        <span class="oto-l-eyebrow"><i class="ri-shield-check-line"></i> Works with the equipment you already use</span>
                         <h1 class="oto-l-title">Your audiology clinic, <span class="text-primary">in the cloud</span>.</h1>
                         <p class="oto-l-lead">
-                            Clients, pure-tone audiograms, tympanometry, twelve extended tests and print-ready reports.
-                            You enter results by hand, so OtoCloud works with whichever equipment you already use.
+                            Clients, audiograms, tympanometry, ABR, OAE and print-ready reports. Enter results from any
+                            equipment by hand, and send ABR and OAE curves straight from a PATH MEDICAL Sentiero.
                         </p>
                         <div class="d-flex flex-wrap gap-2 mb-3">
                             <form method="POST" action="{{ route('demo.login', 'lab-admin') }}">
@@ -208,6 +214,42 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
             </div>
         </section>
 
+        {{-- ABR and OAE from the Sentiero --}}
+        <section id="sentiero" class="oto-l-section pt-0">
+            <div class="container">
+                <div class="oto-l-panel-card">
+                    <div class="row g-4 g-lg-5 align-items-center">
+                        <div class="col-lg-5">
+                            <span class="oto-l-kicker">New</span>
+                            <h2 class="h3 mb-3">ABR and OAE, straight from your Sentiero</h2>
+                            <p class="text-muted mb-4">No typing and no scanned printouts. The real curves go into the client's session, ready to mark and print.</p>
+                            <ol class="oto-l-flow list-unstyled mb-0">
+                                @foreach ([
+                                    ['Test as usual', 'Record ABR or TEOAE on the Sentiero, then connect it to the computer by USB.'],
+                                    ['Send with the OtoCloud Helper', 'This small Windows app shows the finished tests. Check the marks and send the ones you want.'],
+                                    ['Find them with the client', 'If the number, name and birth date match, the test is filed for you. If not, it waits until you choose the client.'],
+                                ] as [$title, $text])
+                                    <li wire:key="flow-{{ $loop->index }}">
+                                        <span class="oto-l-step-n" aria-hidden="true">{{ $loop->iteration }}</span>
+                                        <div>
+                                            <h3 class="h6 mb-1">{{ $title }}</h3>
+                                            <p class="text-muted mb-0">{{ $text }}</p>
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        </div>
+                        <div class="col-lg-7">
+                            <button type="button" class="oto-l-frame" x-on:click="open(@js(asset('images/landing/oae.jpg')), 'OAE screen')" aria-label="otocloud · OAE: enlarge the OAE screenshot">
+                                <span class="oto-l-frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>otocloud · OAE</span></span>
+                                <img src="{{ asset('images/landing/oae.jpg') }}" width="2520" height="1500" alt="OtoCloud OAE screen: TEOAE from the Sentiero, right ear Refer and left ear Pass" loading="lazy">
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         {{-- Features --}}
         <section id="features" class="oto-l-section oto-l-alt">
             <div class="container">
@@ -223,7 +265,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                         ['ri-layout-masonry-line', 'Your reports, your layout', 'A drag-and-drop designer for A4 reports, with built-in templates to start from and a default per lab.'],
                         ['ri-user-heart-line', 'A portal for patients', 'Patients sign in with email, mobile or CNIC to see their signed-off results and download their reports.'],
                         ['ri-lock-2-line', 'Each lab on its own', 'Every query is limited to the signed-in lab. A lab has one administrator account, and every sign-in and change is logged.'],
-                        ['ri-time-line', 'Nothing to install', 'Runs in a modern browser on any computer in the clinic. Pages switch instantly without reloading.'],
+                        ['ri-time-line', 'Nothing to install', 'Runs in a modern browser on any computer in the clinic. Only sending tests from a Sentiero needs the small Helper app.'],
                     ] as [$icon, $title, $text])
                         <div class="col-md-6 col-lg-4" wire:key="feat-{{ $loop->index }}">
                             <div class="oto-l-card h-100">
@@ -247,7 +289,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                 <ol class="oto-l-steps list-unstyled row g-4 mb-0">
                     @foreach ([
                         ['Register the client', 'Fill in the client card. The Person ID numbers itself, and you can give the patient a portal login.'],
-                        ['Enter the results', 'Record the audiogram on the audiometer panel, add tympanometry and any extended tests.'],
+                        ['Enter the results', 'Record the audiogram on the audiometer panel, add tympanometry and other tests, or send ABR and OAE from the Sentiero.'],
                         ['Print the report', 'Choose a template in the Print wizard, then print it or download a PDF to give the patient.'],
                         ['Patient follows up', 'Once you mark the session final, the patient sees their results and report in the portal.'],
                     ] as [$title, $text])
@@ -280,6 +322,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                             <ul class="oto-l-checks mb-4">
                                 <li>Open Aswad Fatima and plot a point with the keyboard</li>
                                 <li>Change a tympanogram value and watch the curve redraw</li>
+                                <li>Open Inaya Rehman, go to ABR and drag a wave mark along its curve</li>
                                 <li>Duplicate a report template and drag blocks around</li>
                             </ul>
                             <div class="d-flex flex-wrap gap-2 mt-auto">
@@ -323,8 +366,9 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
                 </div>
                 <div class="oto-l-faq mx-auto">
                     @foreach ([
-                        ['Does OtoCloud connect to my audiometer?', 'No, by design. All results are entered by hand: on the audiometer panel, by clicking the chart, or in the quick-entry tables. That means it works with any equipment and never needs drivers or installs.'],
-                        ['Which tests can I record?', 'Pure-tone audiometry (including 9–20 kHz), tympanometry at 226, 678 and 1000 Hz with acoustic reflexes, and Speech table, Speech graph, WR comments, MLD, SISI, QuickSIN, DPOAE, TEOAE, ABRIS, REM, HIT and Video Otoscopy.'],
+                        ['Does OtoCloud connect to my equipment?', 'For ABR and TEOAE, yes: the OtoCloud Helper, a small Windows app, sends finished tests from a PATH MEDICAL Sentiero. Audiograms, tympanograms and all other tests are entered by hand, so they work with any equipment.'],
+                        ['Does the Helper change anything on my Sentiero?', 'No. It only reads finished tests. Marks you move in the Helper or in OtoCloud are saved in OtoCloud, and the Sentiero\'s own marks are always kept.'],
+                        ['Which tests can I record?', 'Pure-tone audiometry (including 9–20 kHz), tympanometry at 226, 678 and 1000 Hz with acoustic reflexes, and Speech table, Speech graph, WR comments, MLD, SISI, QuickSIN, DPOAE, TEOAE, ABR, REM, HIT, otoscopy with photos and tuning fork tests.'],
                         ['How do patients sign in?', 'The lab sets up a portal login from the client card. Patients then sign in with their email, mobile number or CNIC and their password. They only see sessions you have marked final.'],
                         ['Can I use my own report layout?', 'Yes. Start from a built-in template or a blank page in the report designer, add your logo, signature and stamp in Lab settings, and set your favourite as the default.'],
                         ['Is one lab\'s data visible to another?', 'No. Every record belongs to one lab and every query is limited to the signed-in lab. Each lab has a single administrator account, and sign-ins and changes are written to an audit log.'],
@@ -364,7 +408,7 @@ new #[Layout('layouts.public')] #[Title('Cloud audiology workspace')] class exte
             </span>
             <a href="{{ $adminLogin }}" wire:navigate class="oto-l-link">Lab Admin sign in</a>
             <a href="{{ $patientLogin }}" wire:navigate class="oto-l-link">Customer portal</a>
-            <span class="text-muted fs-13">© {{ now()->year }} OtoCloud · Results are entered manually by the clinic.</span>
+            <span class="text-muted fs-13">© {{ now()->year }} OtoCloud · Sentiero is a product of PATH MEDICAL, which is not connected with OtoCloud.</span>
         </div>
     </footer>
 

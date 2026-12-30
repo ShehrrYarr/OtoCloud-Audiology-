@@ -727,6 +727,7 @@
 
 .oto-l-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-bottom: 2.5rem; }
 .oto-l-tabs button { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 1rem; border-radius: 99px; border: 1px solid var(--l-border); background: var(--bs-body-bg); color: var(--bs-body-color); font-weight: 500; transition: background .15s, color .15s, border-color .15s; }
+@media (min-width: 1200px) { .oto-l-tabs { gap: .4rem; } .oto-l-tabs button { padding-inline: .7rem; font-size: .9375rem; } }
 .oto-l-tabs button:hover { border-color: var(--bs-primary); color: var(--bs-primary); }
 .oto-l-tabs button.active { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
 .oto-l-tabs button:focus-visible { outline: 3px solid rgba(var(--bs-primary-rgb), .4); outline-offset: 2px; }
@@ -741,6 +742,10 @@
 .oto-l-demo { padding: 2.25rem; }
 
 .oto-l-step { position: relative; height: 100%; padding: 1.75rem; border-radius: var(--l-radius); border: 1px dashed var(--l-border); }
+.oto-l-panel-card { padding: clamp(1.5rem, 1rem + 2vw, 3rem); border-radius: 1.25rem; border: 1px solid var(--l-border); background: var(--bs-tertiary-bg); }
+.oto-l-flow li { display: flex; gap: 1rem; }
+.oto-l-flow li + li { margin-top: 1.25rem; }
+.oto-l-flow .oto-l-step-n { flex: none; margin: 0; }
 .oto-l-step-n { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--bs-primary); color: #fff; font-weight: 700; margin-bottom: 1rem; }
 
 .oto-l-faq { max-width: 48rem; }
