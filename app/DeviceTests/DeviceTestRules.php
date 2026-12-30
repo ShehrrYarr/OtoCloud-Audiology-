@@ -54,6 +54,8 @@ class DeviceTestRules
                 'abr.traces.*.marks.*.wave' => ['required', 'in:I,III,V,SN10'],
                 'abr.traces.*.marks.*.ms' => ['required', 'numeric', 'between:0,100'],
                 'abr.traces.*.marks.*.placed_by' => ['required', 'in:user,device'],
+                'moved_marks' => ['sometimes', 'array', 'list', 'max:64', self::movedMarks($test['abr'] ?? null)],
+                'moved_marks.*' => ['array:trace,wave,ms'],
             ] : [
                 'teoae' => ['required', 'array:sample_rate,bin_hz,waves,signal_bins,noise_bins,artefact,stability,frames,signal,noise'],
                 'teoae.sample_rate' => ['required', 'integer', 'between:1000,100000'],
@@ -69,6 +71,29 @@ class DeviceTestRules
         ]);
 
         return $validator->fails() ? null : $validator->validated();
+    }
+
+    /** Marks changed in the helper: each wave of each curve at most once, on a measured sample, or null for a removed mark. */
+    private static function movedMarks(mixed $abr): Closure
+    {
+        $abr = is_array($abr) ? $abr : [];
+
+        return function (string $attribute, mixed $value, Closure $fail) use ($abr) {
+            $seen = [];
+            foreach (is_array($value) ? $value : [] as $mark) {
+                ['trace' => $trace, 'wave' => $wave, 'ms' => $ms] = (is_array($mark) ? $mark : []) + ['trace' => null, 'wave' => null, 'ms' => false];
+                $samples = is_int($trace) ? ($abr['traces'][$trace]['samples'] ?? null) : null;
+                $at = is_int($ms) || is_float($ms) ? $ms * (int) ($abr['sample_rate'] ?? 0) / 1000 : null;
+                $onSample = $at !== null && is_array($samples) && $at >= 0 && $at <= count($samples) - 1 && abs($at - round($at)) < 0.001;
+
+                if (! is_array($samples) || ! in_array($wave, AbrTrace::WAVES, true) || isset($seen["{$trace} {$wave}"]) || ! ($ms === null || $onSample)) {
+                    $fail('Not a list of moved marks.');
+
+                    return;
+                }
+                $seen["{$trace} {$wave}"] = true;
+            }
+        };
     }
 
     /** A plain list of whole numbers. One rule for the whole list: a rule per number would be very slow. */

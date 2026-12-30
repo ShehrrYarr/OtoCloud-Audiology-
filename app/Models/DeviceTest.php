@@ -64,6 +64,17 @@ class DeviceTest extends Model
         return self::TYPES[$this->type].' '.$this->ear;
     }
 
+    /** The review a test starts with: marks that someone already changed in the helper. */
+    public function sentReview(): ?array
+    {
+        $traces = [];
+        foreach ($this->payload_json['moved_marks'] ?? [] as $mark) {
+            $traces[$mark['trace']]['marks'][$mark['wave']] = $mark['ms'];
+        }
+
+        return $traces ? ['traces' => $traces] : null;
+    }
+
     /** What the device itself decided, as far as its code is understood. */
     public function deviceResult(): ?string
     {

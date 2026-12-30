@@ -52,7 +52,7 @@ it('knows the lab of a connection code and stores only its hash', function () {
     expect($this->code)->toStartWith(url('/api/helper').'#otc_');
     expect(HelperConnection::withoutGlobalScopes()->first()->getAttributes())->not->toContain($this->token);
 
-    $this->withToken($this->token)->getJson('/api/helper')->assertOk()->assertExactJson(['lab' => $this->lab->name]);
+    $this->withToken($this->token)->getJson('/api/helper')->assertOk()->assertExactJson(['lab' => $this->lab->name, 'moved_marks' => true]);
     expect(HelperConnection::withoutGlobalScopes()->first()->last_used_at)->not->toBeNull();
 });
 
@@ -154,6 +154,62 @@ it('refuses a broken test without losing the good ones', function (array $broken
         unset($t['teoae']['waves'][1]);
     }),
 ]);
+
+// ---- marks moved in the helper ----
+
+it('keeps marks that were moved in the helper beside the measurement', function () {
+    $sent = abrTest(['abr' => ['traces' => [1 => ['level' => 60] + abrTest()['abr']['traces'][0]]]]);
+    $sent['moved_marks'] = [['trace' => 0, 'wave' => 'V', 'ms' => 6.25], ['trace' => 0, 'wave' => 'III', 'ms' => 4], ['trace' => 1, 'wave' => 'V', 'ms' => null]];
+    ($this->send)($sent)->assertExactJson(['results' => ['filed']]);
+
+    ($this->asLab)(function () {
+        $test = DeviceTest::sole();
+        [$loud, $soft] = (new App\DeviceTests\AbrReading($test))->traces();
+        expect($loud->ms('V'))->toBe(6.25)->and($loud->ms('III'))->toBe(4.0)->and($loud->status)->toBe('seen')
+            ->and($soft->marks)->toBe([])->and($soft->status)->toBeNull()
+            ->and($test->payload_json['abr']['traces'][0]['marks'])->toEqual([['wave' => 'V', 'ms' => 5.6, 'placed_by' => 'device']]);
+
+        // "Sentiero's marks" goes back to what the device had: a suggestion nobody confirmed.
+        app(App\DeviceTests\DeviceTestReview::class)->resetMarks($test);
+        $trace = (new App\DeviceTests\AbrReading($test->fresh()))->trace(0);
+        expect($trace->marks['V'])->toBe(['ms' => 5.6, 'confirmed' => false])->and($trace->marks)->not->toHaveKey('III');
+    });
+});
+
+it('keeps those marks after a wrong client, but not what was decided for that client', function () {
+    ($this->send)(abrTest(['moved_marks' => [['trace' => 0, 'wave' => 'V', 'ms' => 6.25]]]));
+
+    ($this->asLab)(function () {
+        $test = DeviceTest::sole();
+        app(App\DeviceTests\DeviceTestReview::class)->status($test, 0, 'doubtful');
+        app(App\DeviceTests\DeviceTestInbox::class)->putBack($test);
+        expect($test->fresh()->review_json)->toBe(['traces' => [['marks' => ['V' => 6.25]]]]);
+    });
+});
+
+it('confirms a suggested mark that was sent at the same place', function () {
+    ($this->send)(abrTest(['moved_marks' => [['trace' => 0, 'wave' => 'V', 'ms' => 5.625]]]));
+    ($this->asLab)(fn () => expect((new App\DeviceTests\AbrReading(DeviceTest::sole()))->trace(0)->status)->toBe('seen'));
+});
+
+it('refuses a test whose moved marks make no sense', function (mixed $moved) {
+    ($this->send)(['moved_marks' => $moved] + abrTest(), abrTest())->assertExactJson(['results' => ['refused', 'filed']]);
+})->with([
+    'no list' => ['V'],
+    'unknown curve' => [[['trace' => 1, 'wave' => 'V', 'ms' => 6]]],
+    'curve as text' => [[['trace' => '0', 'wave' => 'V', 'ms' => 6]]],
+    'unknown wave' => [[['trace' => 0, 'wave' => 'VII', 'ms' => 6]]],
+    'behind the curve' => [[['trace' => 0, 'wave' => 'V', 'ms' => 16]]],
+    'before the curve' => [[['trace' => 0, 'wave' => 'V', 'ms' => -0.0625]]],
+    'between two samples' => [[['trace' => 0, 'wave' => 'V', 'ms' => 6.03]]],
+    'time missing' => [[['trace' => 0, 'wave' => 'V']]],
+    'time as text' => [[['trace' => 0, 'wave' => 'V', 'ms' => '6']]],
+    'same wave twice' => [[['trace' => 0, 'wave' => 'V', 'ms' => 6], ['trace' => 0, 'wave' => 'V', 'ms' => 7]]],
+]);
+
+it('refuses moved marks without a usable measurement', function (mixed $abr) {
+    ($this->send)(['abr' => $abr, 'moved_marks' => [['trace' => 0, 'wave' => 'V', 'ms' => 6]]] + abrTest())->assertExactJson(['results' => ['refused']]);
+})->with([[null], ['text'], [['traces' => 'text']], [['traces' => [['samples' => 'text']]]]]);
 
 it('takes at most ten tests at a time', function () {
     ($this->send)(...array_map(fn () => abrTest(), range(1, 11)))->assertUnprocessable();

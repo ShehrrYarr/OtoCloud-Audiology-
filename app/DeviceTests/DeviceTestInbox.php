@@ -32,7 +32,7 @@ class DeviceTestInbox
 
         try {
             return DB::transaction(function () use ($connection, $data, $person) {
-                $test = DeviceTest::create([
+                $test = new DeviceTest([
                     'helper_connection_id' => $connection->id,
                     'device_test_id' => $data['id'],
                     'type' => $data['type'],
@@ -43,6 +43,8 @@ class DeviceTestInbox
                     'patient_birth_date' => $person['birth_date'] ?? null,
                     'payload_json' => collect($data)->except(['id', 'type', 'ear', 'tested_at', 'patient'])->all(),
                 ]);
+                $test->review_json = $test->sentReview();
+                $test->save();
 
                 if (! $client = $this->matcher->certain($test)) {
                     return 'waiting';
@@ -82,8 +84,9 @@ class DeviceTestInbox
             $client = $test->patient;
             $startedHere = $test->session_created;
             // Marks and results were decided for this client, so they don't stay either.
+            // Marks that already came with the test do.
             $test->update([
-                'patient_id' => null, 'audiology_session_id' => null, 'session_created' => false, 'review_json' => null,
+                'patient_id' => null, 'audiology_session_id' => null, 'session_created' => false, 'review_json' => $test->sentReview(),
                 'filed_by' => null, 'filed_at' => null, 'dismissed_at' => null,
             ]);
             if ($client) {

@@ -14,7 +14,8 @@ class HelperController extends Controller
     /** Is this connection code good, and whose is it? */
     public function show(Request $request): JsonResponse
     {
-        return response()->json(['lab' => $request->attributes->get('helper')->lab->name]);
+        // moved_marks: the helper sends marks that were changed there only where they are stored.
+        return response()->json(['lab' => $request->attributes->get('helper')->lab->name, 'moved_marks' => true]);
     }
 
     /** Takes a few tests and says for each: filed, waiting, already (known) or refused. */
