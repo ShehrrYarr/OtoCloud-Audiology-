@@ -218,6 +218,11 @@ final class BlockCatalog
                 ...$text(7.5),
             ]],
             'reflexes' => ['label' => 'Reflex table', 'group' => 'imp', 'icon' => 'ri-flashlight-line', 'w' => 190, 'h' => 24, 'options' => [...$text(8)]],
+
+            // ---- Sentiero: curves as measured, with the reviewed marks ----
+            'teoae_curves' => ['label' => 'TEOAE curves', 'group' => 'oae', 'icon' => 'ri-sound-module-line', 'w' => 190, 'h' => 120, 'options' => [...$text(9)]],
+            'abr_curves' => ['label' => 'ABR curves', 'group' => 'abr', 'icon' => 'ri-brain-line', 'w' => 190, 'h' => 130, 'options' => [...$text(9)]],
+            'abr_tables' => ['label' => 'ABR tables', 'group' => 'abr', 'icon' => 'ri-table-line', 'w' => 190, 'h' => 130, 'options' => [...$text(7.5)]],
         ];
 
         // Extended tests: one block per module, rendered from the module catalog.

@@ -110,6 +110,16 @@ final class ClinicalReport
             $pages[] = $report->testPage('ACOUSTIC REFLEXES', fn ($y) => [$report->block('reflexes', $report->left, $y, self::TEST_WIDTH, 28)]);
         }
 
+        if ($abr = $ctx->device->abr()) {
+            $pages[] = $report->testPage('AUDITORY BRAINSTEM RESPONSE', fn ($y) => [$report->block('abr_curves', $report->left, $y, self::TEST_WIDTH, min(150, $report->bottom - $y))]);
+            if (collect($abr)->contains(fn ($reading) => ! $reading->isQuick())) {
+                $pages[] = $report->testPage('AUDITORY BRAINSTEM RESPONSE', fn ($y) => [$report->block('abr_tables', $report->left, $y, self::TEST_WIDTH, $report->bottom - $y)]);
+            }
+        }
+        if ($ctx->device->printedByEar('oae')) {
+            $pages[] = $report->testPage('OTOACOUSTIC EMISSIONS', fn ($y) => [$report->block('teoae_curves', $report->left, $y, self::TEST_WIDTH, min(140, $report->bottom - $y))]);
+        }
+
         foreach (Catalog::keys() as $key) {
             if ($written->isDone($key) && ! in_array($key, WrittenReport::TEXT_ONLY, true)) {
                 $pages[] = $report->modulePage($key);
@@ -193,7 +203,7 @@ final class ClinicalReport
         return $this->page([
             $this->block('client', $this->left, $y, self::TEST_WIDTH, 15),
             // Centred on the page, with the date to its right.
-            $this->block('title', $this->left + 55, $y + 17, 80, 8, ['text' => $title, 'align' => 'center']),
+            $this->block('title', $this->left + 55, $y + 17, 80, 8, ['text' => $title, 'align' => 'center', ...(mb_strlen($title) > 24 ? ['font_size' => 12.5] : [])]),
             $this->block('date', $this->left + 135, $y + 18, 55, 6, ['label' => '', 'format' => 'long']),
             ...$content($y + 27),
         ]);

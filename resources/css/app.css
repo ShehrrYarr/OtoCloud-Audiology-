@@ -362,6 +362,21 @@
     margin: 0 auto;
 }
 
+/* ---- ABR and TEOAE curves from the Sentiero ---- */
+.oto-abr, .oto-teoae { width: 100%; height: auto; display: block; }
+.oto-abr-frame { touch-action: pan-y; user-select: none; }
+.oto-abr-hit { cursor: crosshair; pointer-events: stroke; }
+.oto-abr-mark { cursor: ew-resize; touch-action: none; outline: none; }
+.oto-abr-mark:hover rect { fill: rgba(var(--bs-primary-rgb), 0.08); }
+.oto-abr-mark:focus-visible rect, .oto-abr-mark:focus rect { fill: rgba(var(--bs-primary-rgb), 0.12); stroke: var(--bs-primary); stroke-width: 1; }
+.oto-abr-readout { min-width: 6.5rem; font-variant-numeric: tabular-nums; }
+.oto-abr-table { font-variant-numeric: tabular-nums; }
+.oto-abr-table > :not(caption) > * > * { padding-inline: 0.3rem; }
+.oto-abr-table select.form-select { min-width: 6.4rem; padding: 0.25rem 1.5rem 0.25rem 0.4rem; background-position: right 0.4rem center; font-size: inherit; }
+.oto-abr-empty { border: 1px dashed var(--bs-border-color); border-radius: 0.4rem; padding: 3rem 1rem; text-align: center; }
+.oto-norm-swatch { width: 0.9rem; height: 0.9rem; border-radius: 0.15rem; background: rgba(138, 146, 156, 0.35); }
+.hide-norm-I [data-norm="I"], .hide-norm-III [data-norm="III"], .hide-norm-V [data-norm="V"] { display: none; }
+
 /* ---- Extended tests ---- */
 .oto-module-pills .nav-link {
     font-size: 0.85rem;

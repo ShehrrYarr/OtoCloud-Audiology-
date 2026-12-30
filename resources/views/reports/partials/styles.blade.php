@@ -59,6 +59,8 @@
     .oto-report .r-flow .r-more { text-indent: 0; }
     .oto-report .r-flow .r-bullet { padding-left: 3em; position: relative; }
     .oto-report .r-flow .r-bullet::before { content: "\2022"; position: absolute; left: 1.5em; font-family: Arial, sans-serif; }
+    .oto-report .r-flow .r-note { text-align: center; font-style: italic; margin-top: 0.35em; }
+    .oto-report .r-flow .r-big { font-size: 1.1em; }
     .oto-report .r-otoscopy { display: grid; grid-template-columns: 47.9fr 15.9fr 44.4fr 12.7fr 44.2fr; align-items: baseline; min-height: 1.25em; overflow-wrap: anywhere; }
     .oto-report .r-otoscopy > * { font-size: 0.833em; }
     .oto-report .r-flow .r-otoscopy > .r-h { margin: 0; font-size: 0.917em; white-space: nowrap; }
@@ -67,6 +69,12 @@
     .oto-report .r-fork u { font-weight: 700; text-decoration: underline dotted; }
     .oto-report .r-fork-row { padding-left: 4.25em; }
     .oto-report .r-fork-row > u { display: inline-block; min-width: 4.02em; }
+    .oto-report .r-test-box { border: 0.25mm solid var(--r-line); padding: 0.8mm 1mm; text-align: center; line-height: 1.25; }
+    .oto-report .r-facts { width: 100%; border-collapse: collapse; margin-top: 0.8mm; }
+    .oto-report .r-facts td { padding: 0.2mm 1mm; width: 50%; }
+    .oto-report .r-abr-tables .r-table th, .oto-report .r-abr-tables .r-table td { padding: 0.2mm 0.4mm; line-height: 1.15; white-space: nowrap; }
+    .oto-report .r-abr-tables .r-table td { height: var(--r-cell); }
+    .oto-report .r-abr-tables .r-two { font-size: 0.86em; line-height: 1.05; }
     .oto-report .r-legend td, .oto-report .r-legend th { padding: 0.2mm 1mm; text-align: center; }
     .oto-report .r-legend svg { width: 4.5mm; height: 4.5mm; display: inline-block; vertical-align: middle; }
 </style>

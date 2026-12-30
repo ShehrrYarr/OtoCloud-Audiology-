@@ -81,8 +81,9 @@ class DeviceTestInbox
             $session = $test->session;
             $client = $test->patient;
             $startedHere = $test->session_created;
+            // Marks and results were decided for this client, so they don't stay either.
             $test->update([
-                'patient_id' => null, 'audiology_session_id' => null, 'session_created' => false,
+                'patient_id' => null, 'audiology_session_id' => null, 'session_created' => false, 'review_json' => null,
                 'filed_by' => null, 'filed_at' => null, 'dismissed_at' => null,
             ]);
             if ($client) {

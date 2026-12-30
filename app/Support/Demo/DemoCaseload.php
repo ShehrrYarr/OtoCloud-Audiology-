@@ -43,6 +43,7 @@ class DemoCaseload
     public function __construct(
         private TenantContext $tenant,
         private PersonIdGenerator $personIds,
+        private DemoDeviceTests $deviceTests,
     ) {}
 
     public function populate(Lab $lab): void
@@ -157,6 +158,11 @@ class DemoCaseload
         }
         foreach ($modules as $key => $payload) {
             DiagnosticModuleData::create(['audiology_session_id' => $session->id, 'module_key' => $key, 'payload_json' => $payload]);
+        }
+
+        // As if the OtoCloud Helper had sent them.
+        foreach ($visit['sentiero'] ?? [] as $kind => $arguments) {
+            $this->deviceTests->{$kind}($session, ...$arguments);
         }
 
         foreach ($visit['journal'] ?? [] as [$type, $title, $body]) {
@@ -346,7 +352,7 @@ class DemoCaseload
             // Newborn screening, pass
             ['name' => ['Hamdan', 'Yousaf'], 'gender' => 'male', 'months' => 1, 'city' => 'Bahawalpur', 'doctor' => 'sadia', 'history' => 'Newborn hearing screening. Full-term birth. No family H/O hearing loss.',
                 'visits' => [['ago' => 6, 'otoscopy' => $clear, 'diagnosis' => 'Passed newborn hearing screening, both ears.', 'plan' => 'No further test needed unless the family has concerns',
-                    'modules' => ['teoae' => self::teoae(['pass', [7, 11, 13, 12, 9], 88], ['pass', [8, 10, 14, 11, 9], 91]), 'abris' => self::abr('pass', 'pass')],
+                    'sentiero' => ['teoae' => [['right' => true, 'left' => true]], 'quickAbr' => [['right' => true, 'left' => true]]],
                     'journal' => [[$counselling, 'Results explained', 'Parents given the hearing and speech milestones sheet.']]]]],
 
             // Newborn screening, refer, then re-test
@@ -358,6 +364,15 @@ class DemoCaseload
                         'diagnosis' => 'Left ear passed. Right ear referred again.', 'plan' => "Diagnostic ABR, right ear\nPaediatric review",
                         'modules' => ['teoae' => self::teoae(['refer', [0, 2, 3, 2, 1], 28], ['pass', [7, 9, 12, 10, 8], 86]), 'abris' => self::abr('refer', 'pass')],
                         'journal' => [[$referral, 'Referred for diagnostic ABR', 'Right ear did not pass twice. Appointment booked, family informed.']]],
+                    ['ago' => 4, 'otoscopy' => $clear, 'diagnosis' => 'Moderate hearing loss likely in the right ear. Left ear within normal limits.', 'plan' => "Repeat ABR with bone conduction in 4 weeks\nPlan a hearing aid for the right ear",
+                        'sentiero' => [
+                            'abr' => [[
+                                'right' => [[80, 7.3, 'all'], [70, 7.7, 'all'], [60, 8.2, 'V'], [50, 8.9, 'suggested'], [40, null, 'V']],
+                                'left' => [[70, 6.9, 'all'], [50, 7.4, 'all'], [40, 7.9, 'V'], [30, 8.4, 'V'], [20, 9.3, 'suggested']],
+                            ], ['right' => ['traces' => [3 => ['status' => 'doubtful'], 4 => ['status' => 'none']]]]],
+                            'teoae' => [['right' => false, 'left' => true]],
+                        ],
+                        'journal' => [[$counselling, 'ABR explained', 'Shown to the parents: the curves of both ears, and what the quieter levels mean for speech.']]],
                 ]],
 
             // Glue ear, treated: conductive to normal over three visits
@@ -438,7 +453,8 @@ class DemoCaseload
             ['name' => ['Hassan', 'Raza'], 'gender' => 'male', 'months' => 55, 'city' => 'Bahawalpur', 'doctor' => 'sadia', 'history' => 'No response to sound since birth. No speech. Meningitis at 5 months.',
                 'visits' => [['ago' => 24, 'right' => ['ac' => [90, 100, 110, '115nr', '115nr', null], 'bc' => [null, '60nr', '70nr', '70nr', '70nr']], 'left' => ['ac' => [95, 105, 110, '115nr', '115nr', null], 'bc' => [null, '60nr', '70nr', '70nr', '70nr']],
                     'tymp' => ['right' => [0.8, -25, 0.4, 95], 'left' => [0.8, -20, 0.4, 95]], 'otoscopy' => $clear, 'diagnosis' => 'Bilateral profound hearing loss.', 'plan' => "Refer for cochlear implant assessment\nMRI and CT of the inner ears",
-                    'modules' => ['abris' => self::abr('refer', 'refer'), 'teoae' => self::teoae(['refer', [0, 1, 1, 0, 1], 12], ['refer', [1, 0, 2, 1, 0], 15])],
+                    'sentiero' => ['abr' => [['right' => [[95, null, 'V'], [80, null, 'V']], 'left' => [[95, null, 'V'], [80, null, 'V']]],
+                        array_fill_keys(['right', 'left'], ['traces' => [['status' => 'none'], ['status' => 'none']]])], 'teoae' => [['right' => false, 'left' => false]]],
                     'journal' => [[$referral, 'Cochlear implant assessment', 'Family wants to go ahead. Referral letter and all reports handed over.']]]]],
 
             // Sudden loss, left ear, recovering

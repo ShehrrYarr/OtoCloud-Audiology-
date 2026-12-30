@@ -52,6 +52,9 @@ final class Catalog
         'perforation' => 'T.M perforation', 'grommet' => 'Grommet', 'scarring' => 'Scarring', 'not_visible' => 'T.M not visible',
     ];
 
+    /** Does the client blink at a loud sound? */
+    public const APR = ['present' => 'Present', 'absent' => 'Absent', 'not_tested' => 'Not tested'];
+
     private const REM_CURVES = [
         'reug' => 'REUG (open ear gain)', 'rear_50' => 'REAR 50 dB', 'rear_65' => 'REAR 65 dB', 'rear_80' => 'REAR 80 dB',
         'target_65' => 'Target 65 dB', 'reig_65' => 'REIG 65 dB', 'mpo' => 'MPO / RESR 90',
@@ -76,8 +79,10 @@ final class Catalog
                     ['type' => 'fields', 'ears' => true, 'fields' => [
                         ['key' => 'right_findings', 'ear' => 'right', 'label' => 'Right ear', 'type' => 'checks', 'options' => self::OTOSCOPY],
                         ['key' => 'right_notes', 'ear' => 'right', 'label' => 'Right ear, other', 'type' => 'textarea'],
+                        ['key' => 'right_apr', 'ear' => 'right', 'label' => 'Auropalpebral reflex, right', 'type' => 'select', 'options' => self::APR],
                         ['key' => 'left_findings', 'ear' => 'left', 'label' => 'Left ear', 'type' => 'checks', 'options' => self::OTOSCOPY],
                         ['key' => 'left_notes', 'ear' => 'left', 'label' => 'Left ear, other', 'type' => 'textarea'],
+                        ['key' => 'left_apr', 'ear' => 'left', 'label' => 'Auropalpebral reflex, left', 'type' => 'select', 'options' => self::APR],
                     ]],
                 ],
             ],

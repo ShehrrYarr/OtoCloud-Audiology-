@@ -17,7 +17,7 @@
         @continue($lines === [] && ! isset($section['fork']))
 
         {{-- Otoscopy fits on one line; long findings are printed like the other sections. --}}
-        @if ($section['key'] === 'otoscopy' && collect($lines)->every(fn ($l) => mb_strlen($l['text']) <= 120))
+        @if (in_array($section['key'], ['otoscopy', 'apr'], true) && collect($lines)->every(fn ($l) => mb_strlen($l['text']) <= 120))
             <div class="r-otoscopy">
                 <span class="r-h">{{ $section['title'] }}:</span>
                 @foreach ($lines as $line)<b>{{ $line['label'] }} :</b><span>{!! implode('<br>', array_map('e', $rows($line['text']))) !!}</span>@endforeach
@@ -48,8 +48,10 @@
             @foreach ($rows($line['text']) as $i => $row)
                 @if ($section['bullets'] ?? false)
                     <p class="r-bullet">{!! $plan(preg_replace('/^[•*-]\s+/u', '', $row)) !!}</p>
+                @elseif ($line['note'])
+                    <p class="r-note">{{ $row }}</p>
                 @else
-                    <p @class(['r-line' => $line['label'] !== '', 'r-more' => $line['label'] !== '' && $i > 0, 'r-para' => $section['title'] === ''])>@if ($line['label'] !== '' && $i === 0)<b>{{ $line['label'] }}: </b>@endif{{ $row }}</p>
+                    <p @class(['r-big' => $section['key'] === 'oae', 'r-line' => $line['label'] !== '', 'r-more' => $line['label'] !== '' && $i > 0, 'r-para' => $section['title'] === ''])>@if ($line['label'] !== '' && $i === 0)<b>{{ $line['label'] }}: </b>@endif{{ $row }}</p>
                 @endif
             @endforeach
         @endforeach

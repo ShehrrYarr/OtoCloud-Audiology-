@@ -4,12 +4,15 @@ namespace App\Reports;
 
 use App\Audiology\HearingLossGrade;
 use App\Audiology\HearingLossType;
+use App\DeviceTests\AbrReading;
 use App\Diagnostics\Calculations;
 use App\Diagnostics\Catalog;
 use App\Enums\Conduction;
 use App\Enums\Ear;
 use App\Enums\HearingScale;
+use App\Enums\Gender;
 use App\Models\AudiogramPoint;
+use App\Models\DeviceTest;
 use App\Models\TympanometryRecord;
 
 /**
@@ -34,6 +37,9 @@ final class WrittenReport
     /** Modules without a results section of their own under the usual tests. */
     private const PRINTED_FIRST = ['otoscopy', 'tuning_fork', 'video_otoscopy'];
 
+    /** Lines printed centred and in italics under the results they explain. */
+    private const NOTES = ['bera_result', 'oae_meaning'];
+
     private array $saved;
 
     public function __construct(private ReportContext $ctx)
@@ -44,7 +50,7 @@ final class WrittenReport
     /**
      * Sections in print order. A line's key is what the Report tab saves it under.
      *
-     * @return list<array{key: string, title: string, lines: list<array{key: string, label: string, auto: string, text: string, edited: bool, stale: bool, values: ?string, review: ?string}>, fork?: array, readonly?: bool, bullets?: bool}>
+     * @return list<array{key: string, title: string, lines: list<array{key: string, label: string, auto: string, text: string, edited: bool, stale: bool, values: ?string, review: ?string, note: bool}>, fork?: array, readonly?: bool, bullets?: bool}>
      */
     public function sections(): array
     {
@@ -54,6 +60,9 @@ final class WrittenReport
             $this->section('otoscopy', 'Otoscopic Examinations', array_map(fn ($ear) => [ucfirst($ear), Catalog::otoscopyText($this->ctx->module('otoscopy'), $ear)], ['right' => 'right', 'left' => 'left'])),
         ];
 
+        if (array_intersect($reflex = $this->auropalpebral(), ['Present', 'Absent'])) {
+            $sections[] = $this->section('apr', 'Auropalpebral Reflexes', ['right' => ['Right', $reflex['right']], 'left' => ['Left', $reflex['left']]]);
+        }
         if ($this->isDone('tuning_fork')) {
             $sections[] = ['key' => 'tuning_fork', 'title' => 'Tuning Fork Tests', 'lines' => [], 'fork' => $this->tuningFork()];
         }
@@ -67,6 +76,13 @@ final class WrittenReport
             $sections[] = $this->section('aud', 'Pure Tone Audiometry', $this->audiogram());
         }
 
+        if ($abr = $this->ctx->device->abr()) {
+            $sections[] = $this->section('bera', 'Brain Evoked Response Audiometry (BERA)', $this->bera($abr));
+        }
+        if ($oae = $this->ctx->device->printedByEar('oae')) {
+            $sections[] = $this->section('oae', 'Otoacoustic Emissions (OAEs)', $this->otoacoustic($oae));
+        }
+
         foreach (Catalog::keys() as $key) {
             if (! in_array($key, self::PRINTED_FIRST, true) && $this->isDone($key)) {
                 $sections[] = $this->section($key, Catalog::get($key)['label'], $this->module($key));
@@ -75,7 +91,7 @@ final class WrittenReport
 
         if (($diagnosis = trim((string) $this->ctx->session?->diagnosis)) !== '') {
             $sections[] = ['key' => 'diagnosis', 'title' => 'Diagnosis / Impression', 'readonly' => true,
-                'lines' => [['key' => 'diagnosis', 'label' => '', 'auto' => $diagnosis, 'text' => $diagnosis, 'edited' => false, 'stale' => false, 'values' => null, 'review' => null]]];
+                'lines' => [['key' => 'diagnosis', 'label' => '', 'auto' => $diagnosis, 'text' => $diagnosis, 'edited' => false, 'stale' => false, 'values' => null, 'review' => null, 'note' => false]]];
         }
 
         $sections[] = [...$this->section('plan', 'Management Plan', ['' => ['', $this->plan()]]), 'bullets' => true];
@@ -154,6 +170,7 @@ final class WrittenReport
                 'stale' => $saved !== null && $auto !== '' && ($saved['auto'] ?? '') !== $auto && ! $this->sameItems($saved['text'], $auto),
                 'values' => $line[2] ?? null,
                 'review' => $saved === null ? ($line[3] ?? null) : null, // edited: already looked at
+                'note' => in_array($lineKey, self::NOTES, true),
             ];
         })->values()->all()];
     }
@@ -186,6 +203,12 @@ final class WrittenReport
         if ($this->isDone('tuning_fork')) {
             $hearing = true;
             $tests[] = 'Tuning Fork tests';
+        }
+        foreach (['abr' => 'Brain Evoked Response Audiometry', 'oae' => 'Otoacoustic Emissions (OAEs)'] as $kind => $label) {
+            if ($this->ctx->device->printedByEar($kind)) {
+                $hearing = true;
+                $tests[] = $label;
+            }
         }
         foreach (Catalog::keys() as $key) {
             // The speech table, graph and comments are one test to the reader.
@@ -312,6 +335,108 @@ final class WrittenReport
         }
 
         return [$text, $values, $loss['review']];
+    }
+
+    /** @return array{right: string, left: string} */
+    private function auropalpebral(): array
+    {
+        $data = $this->ctx->module('otoscopy');
+
+        return array_map(fn ($key) => Catalog::APR[$data[$key] ?? ''] ?? '', ['right' => 'right_apr', 'left' => 'left_apr']);
+    }
+
+    /**
+     * How the ABR was done, the quick test's result, and down to which level wave V was seen.
+     *
+     * @param  array<string, AbrReading>  $readings  by ear
+     */
+    private function bera(array $readings): array
+    {
+        $how = array_map(function (AbrReading $r) {
+            $kind = trim(($r->polarity() === 'Alternating' ? 'Alternating bipolar' : $r->polarity()).' '.(AbrReading::STIMULI[$r->stimulus()] ?? '').' stimulus');
+
+            return ucfirst($kind).' was presented at the rate of '.round($r->rate(), 1).' sweeps per second, with '.round($r->windowMs(), 1).'ms time window in';
+        }, $readings);
+        $method = count($how) === 2 && $how['right'] === $how['left']
+            ? "{$how['right']} both ears separately."
+            : collect($how)->map(fn ($text, $ear) => "{$text} ".ucfirst($ear).' ear.')->implode(' ');
+        $unknown = collect($readings)->contains(fn (AbrReading $r) => $r->stimulus() === null);
+
+        $lines = ['method' => ['', $method, null, $unknown ? 'Choose Click or Chirp on the ABR tab.' : null]];
+
+        [$quick, $full] = collect($readings)->partition(fn (AbrReading $r) => $r->isQuick());
+        foreach ($quick as $ear => $r) {
+            $level = collect($r->shown())->min('level');
+            $lines[$ear] = [ucfirst($ear), ($result = $r->result()) ? mb_strtoupper(DeviceTest::RESULTS[$result]).($level !== null ? " at {$level}dBnHL" : '').' (QuickABR)' : '', null,
+                $result ? null : 'Choose the QuickABR result on the ABR tab.'];
+        }
+        if ($full->isNotEmpty()) {
+            $lines['result'] = ['', ...$this->waveV($full->all())];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * "Wave V was evoked till intensity of 90dBnHL in Right ear and response was seen till intensity of 85dBnHL (doubtful at 80dBnHL) in Left ear."
+     *
+     * @param  array<string, AbrReading>  $readings
+     * @return array{0: string, 1: null, 2: ?string}
+     */
+    private function waveV(array $readings): array
+    {
+        $found = [];
+        $open = [];
+        foreach ($readings as $ear => $reading) {
+            ['seen' => $seen, 'doubtful' => $doubtful, 'none' => $none] = $reading->threshold();
+            $highest = collect($reading->shown())->max('level');
+            // The second ear's words follow "and".
+            $found[$ear] = match (true) {
+                $seen !== null => ["Wave V was evoked till intensity of {$seen}dBnHL", "response was seen till intensity of {$seen}dBnHL", $doubtful !== null ? " (doubtful at {$doubtful}dBnHL)" : ''],
+                $doubtful !== null => ["Wave V was doubtful at {$doubtful}dBnHL", "response was doubtful at {$doubtful}dBnHL", ''],
+                $none => ["No response was seen up to {$highest}dBnHL", "no response was seen up to {$highest}dBnHL", ''],
+                default => null,
+            };
+            if ($found[$ear] === null) {
+                $open[] = ucfirst($ear);
+            }
+        }
+        $found = array_filter($found);
+
+        if (count($found) === 2 && $found['right'] === $found['left']) {
+            $text = $found['right'][0].$found['right'][2].' in both ears.';
+        } else {
+            $parts = [];
+            foreach ($found as $ear => $words) {
+                $parts[] = $words[$parts === [] ? 0 : 1].$words[2].' in '.ucfirst($ear).' ear';
+            }
+            $text = $parts === [] ? '' : implode(' and ', $parts).'.';
+        }
+
+        return [$text, null, $open === [] ? null : 'Wave V isn\'t marked yet for the '.implode(' and ', $open).' ear. Mark it on the ABR tab, or choose "No response" there.'];
+    }
+
+    /** @param  array<string, DeviceTest>  $tests  by ear */
+    private function otoacoustic(array $tests): array
+    {
+        $lines = [];
+        foreach ($tests as $ear => $test) {
+            $result = $test->result();
+            $lines[$ear] = [ucfirst($ear), $result ? mb_strtoupper(DeviceTest::RESULTS[$result]) : '', null, $result ? null : 'The Sentiero did not report a Pass. Choose the result on the OAE tab.'];
+        }
+
+        $passed = array_keys(array_filter($tests, fn (DeviceTest $t) => $t->result() === 'pass'));
+        if ($passed !== []) {
+            $whose = match ($this->ctx->patient?->gender) {
+                Gender::Male => 'his',
+                Gender::Female => 'her',
+                default => 'the',
+            };
+            $where = count($passed) === 2 ? '' : ' in '.ucfirst($passed[0]).' ear';
+            $lines['meaning'] = ['', "“PASS” hearing screening{$where} indicates that {$whose} hearing threshold levels are better than 35dBnHL."];
+        }
+
+        return $lines;
     }
 
     /** @return array<string, array{0: string, 1: string}> */

@@ -2,6 +2,7 @@
 
 namespace App\Reports;
 
+use App\DeviceTests\DeviceResults;
 use App\Models\AudiologySession;
 use App\Models\Lab;
 use App\Models\Patient;
@@ -33,14 +34,16 @@ final class ReportContext
         public readonly Collection $reflexes,
         public readonly array $modules,
         public readonly bool $embedAssets = false,
+        public readonly DeviceResults $device = new DeviceResults(new Collection),
     ) {}
 
     public static function forSession(AudiologySession $session, bool $embedAssets = false): self
     {
         $session->loadMissing(['patient.referringDoctor', 'audiogramPoints', 'tympanometryRecords', 'acousticReflexes', 'modules']);
+        $lab = Lab::findOrFail($session->lab_id);
 
         return new self(
-            lab: Lab::findOrFail($session->lab_id),
+            lab: $lab,
             patient: $session->patient,
             session: $session,
             points: $session->audiogramPoints,
@@ -48,6 +51,7 @@ final class ReportContext
             reflexes: $session->acousticReflexes,
             modules: $session->modules->mapWithKeys(fn ($m) => [$m->module_key => $m->payload_json ?? []])->all(),
             embedAssets: $embedAssets,
+            device: DeviceResults::forSession($session, $lab),
         );
     }
 

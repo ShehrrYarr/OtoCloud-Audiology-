@@ -45,7 +45,7 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
     public function session(): ?AudiologySession
     {
         return $this->sessionId
-            ? PortalAccess::sessions()->whereKey($this->sessionId)->with('audiogramPoints', 'tympanometryRecords', 'acousticReflexes', 'modules')->first()
+            ? PortalAccess::sessions()->whereKey($this->sessionId)->with('audiogramPoints', 'tympanometryRecords', 'acousticReflexes', 'modules', 'deviceTests')->first()
             : null;
     }
 
@@ -138,7 +138,9 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                             </div>
                             <div class="row g-4 mb-2">
                                 @foreach (['right' => ['Right ear', 'text-danger'], 'left' => ['Left ear', 'text-primary']] as $ear => [$label, $cls])
-                                    @php($pta = HearingLossGrade::forEar($points, $ear === 'right' ? Ear::Right : Ear::Left, $scale))
+                                    @php
+                                        $pta = HearingLossGrade::forEar($points, $ear === 'right' ? Ear::Right : Ear::Left, $scale);
+                                    @endphp
                                     <div class="col-lg-6" wire:key="aud-{{ $ear }}-{{ implode('-', $overlays) }}">
                                         <h6 class="text-center fw-semibold {{ $cls }} mb-2">{{ $label }}</h6>
                                         <div class="oto-portal-chart">
@@ -172,7 +174,9 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                         <div class="card-body">
                             <div class="row g-4">
                                 @foreach (['right' => ['Right ear', 'text-danger'], 'left' => ['Left ear', 'text-primary']] as $ear => [$label, $cls])
-                                    @php($rec = $tymps->get($ear))
+                                    @php
+                                        $rec = $tymps->get($ear);
+                                    @endphp
                                     <div class="col-lg-6" wire:key="tymp-{{ $ear }}">
                                         <h6 class="text-center fw-semibold {{ $cls }} mb-2">{{ $label }}</h6>
                                         @if ($rec)
@@ -193,12 +197,38 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                     </div>
                 @endif
 
+                @php
+                    $device = \App\DeviceTests\DeviceResults::forSession($s);
+                    $curves = array_filter([
+                        'ABR' => array_map(fn ($reading) => $reading->shown() === [] ? null : [$reading->result(), new \App\Charts\AbrChart($reading, ['height' => 400])], $device->abr()),
+                        'OAE' => array_map(fn ($test) => [$test->result(), new \App\Charts\TeoaeChart($test)], $device->printedByEar('oae')),
+                    ]);
+                @endphp
+                @foreach ($curves as $name => $ears)
+                    <div class="card mb-4" wire:key="curves-{{ $name }}">
+                        <div class="card-header"><h5 class="card-title mb-0">{{ $name === 'ABR' ? 'Brainstem response (ABR)' : 'Otoacoustic emissions (OAE)' }}</h5></div>
+                        <div class="card-body">
+                            <div class="row g-4">
+                                @foreach (array_filter($ears) as $ear => [$result, $chart])
+                                    <div class="col-md-6" wire:key="curve-{{ $name }}-{{ $ear }}">
+                                        <div class="fw-semibold mb-2 {{ $ear === 'right' ? 'text-danger' : 'text-primary' }}">{{ ucfirst($ear) }} ear{{ $result ? ': '.\App\Models\DeviceTest::RESULTS[$result] : '' }}</div>
+                                        <div class="oto-chart-frame">{!! $chart->render() !!}</div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="card-footer fs-12 text-muted">Full details are in your printed report.</div>
+                    </div>
+                @endforeach
+
                 @if ($s->modules->isNotEmpty())
                     <div class="card mb-4">
                         <div class="card-header"><h5 class="card-title mb-0">Other tests</h5></div>
                         <ul class="list-group list-group-flush">
                             @foreach ($s->modules->filter(fn ($m) => Catalog::exists($m->module_key)) as $module)
-                                @php($summary = Calculations::summary($module->module_key, $module->payload_json ?? []))
+                                @php
+                                    $summary = Calculations::summary($module->module_key, $module->payload_json ?? []);
+                                @endphp
                                 <li class="list-group-item" wire:key="mod-{{ $module->id }}">
                                     <div class="fw-medium">{{ Catalog::get($module->module_key)['label'] }}</div>
                                     @foreach ($summary as [$k, $v])

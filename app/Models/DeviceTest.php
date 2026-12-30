@@ -14,15 +14,20 @@ class DeviceTest extends Model
 
     public const TYPES = ['abr' => 'ABR', 'quick_abr' => 'Quick ABR', 'teoae' => 'TEOAE'];
 
+    public const RESULTS = ['pass' => 'Pass', 'refer' => 'Refer', 'incomplete' => 'Not completed'];
+
+    /** Seen on the Sentiero's own screen. Other codes aren't understood. */
+    private const RESULT_CODES = [13175 => 'pass', 30583 => 'refer'];
+
     /** Mirrors the column defaults so new instances are complete before a refresh. */
     protected $attributes = [
         'patient_id' => null, 'audiology_session_id' => null, 'session_created' => false,
-        'filed_by' => null, 'filed_at' => null, 'dismissed_at' => null,
+        'filed_by' => null, 'filed_at' => null, 'dismissed_at' => null, 'review_json' => null,
     ];
 
     protected $fillable = [
         'lab_id', 'helper_connection_id', 'device_test_id', 'type', 'ear', 'tested_at',
-        'patient_number', 'patient_name', 'patient_birth_date', 'payload_json',
+        'patient_number', 'patient_name', 'patient_birth_date', 'payload_json', 'review_json',
         'patient_id', 'audiology_session_id', 'session_created', 'filed_by', 'filed_at', 'dismissed_at',
     ];
 
@@ -32,6 +37,7 @@ class DeviceTest extends Model
             'tested_at' => 'datetime',
             'patient_birth_date' => 'date',
             'payload_json' => 'array',
+            'review_json' => 'array',
             'session_created' => 'boolean',
             'filed_at' => 'datetime',
             'dismissed_at' => 'datetime',
@@ -56,6 +62,26 @@ class DeviceTest extends Model
     public function label(): string
     {
         return self::TYPES[$this->type].' '.$this->ear;
+    }
+
+    /** What the device itself decided, as far as its code is understood. */
+    public function deviceResult(): ?string
+    {
+        return self::RESULT_CODES[$this->payload_json['result_code'] ?? null] ?? null;
+    }
+
+    /** pass, refer or incomplete. Only a Pass counts by itself; the rest is chosen by the audiologist. */
+    public function result(): ?string
+    {
+        return $this->review_json['result'] ?? ($this->deviceResult() === 'pass' ? 'pass' : null);
+    }
+
+    /** "Sentiero Advanced #1234567" */
+    public function deviceLabel(): string
+    {
+        $device = $this->payload_json['device'] ?? [];
+
+        return trim(($device['model'] ?? '').(isset($device['serial']) ? ' #'.$device['serial'] : ''));
     }
 
     /** The Diagnostic Suite tab this test belongs to. */

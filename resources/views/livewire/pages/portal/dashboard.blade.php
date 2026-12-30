@@ -33,7 +33,7 @@ new #[Layout('layouts.app')] #[Title('My hearing')] class extends Component {
     #[Computed]
     public function sessions()
     {
-        return PortalAccess::sessions($this->patient)->withCount('audiogramPoints', 'tympanometryRecords', 'modules')->get();
+        return PortalAccess::sessions($this->patient)->withCount('audiogramPoints', 'tympanometryRecords', 'modules', 'deviceTests')->get();
     }
 
     #[Computed]
@@ -119,6 +119,7 @@ new #[Layout('layouts.app')] #[Title('My hearing')] class extends Component {
                                 <span class="d-flex gap-2 align-items-center">
                                     @if ($session->audiogram_points_count)<span class="badge bg-danger-subtle text-danger">Audiogram</span>@endif
                                     @if ($session->tympanometry_records_count)<span class="badge bg-info-subtle text-info">Tympanogram</span>@endif
+                                    @if ($session->device_tests_count)<span class="badge bg-primary-subtle text-primary">ABR / OAE</span>@endif
                                     @if ($session->modules_count)<span class="badge bg-secondary-subtle text-secondary">+{{ $session->modules_count }} tests</span>@endif
                                     <i class="ri-arrow-right-s-line text-muted"></i>
                                 </span>
