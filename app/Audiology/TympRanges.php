@@ -6,9 +6,8 @@ namespace App\Audiology;
  * "Normal Tympanometric Ranges" reference table, worded as on the clinic's
  * printed sheet. Shown at the bottom of the IMP screen and on reports.
  *
- * The ear canal volume limits also choose the Type B text. Pressure and
- * compliance are for reference only: the chart's normal box and the suggested
- * type use Jerger's own limits, which differ (decided with the clinic, 2026-12-28).
+ * The type, its text and the chart's normal box follow the same limits
+ * (decided with the clinic, 2027-01-01).
  */
 final class TympRanges
 {
@@ -25,9 +24,17 @@ final class TympRanges
 
     public const REFERENCE = 'Reference: British Society of Audiology';
 
-    /** @return array{0: float, 1: float} normal ear canal volume in ml, as in the ECV row; adult limits when the age is unknown */
-    public static function earCanalVolume(?int $ageYears): array
+    /** The rows above as numbers, limits included. */
+    private const CHILD = ['pressure' => [-150, 50], 'compliance' => [0.2, 1.6], 'volume' => [0.4, 1.0]];
+
+    private const ADULT = ['pressure' => [-50, 50], 'compliance' => [0.3, 1.6], 'volume' => [0.6, 2.0]];
+
+    /**
+     * @param  ?int  $ageYears  on the day of the test; adult limits when unknown
+     * @return array{pressure: array{0: int, 1: int}, compliance: array{0: float, 1: float}, volume: array{0: float, 1: float}} in daPa and ml
+     */
+    public static function normal(?int $ageYears): array
     {
-        return $ageYears !== null && $ageYears < 7 ? [0.4, 1.0] : [0.6, 2.0];
+        return $ageYears !== null && $ageYears < 7 ? self::CHILD : self::ADULT;
     }
 }

@@ -80,7 +80,7 @@ it('gives the demo lab a recent caseload that its own forms would accept', funct
         }
         expect($written->pluck('review')->filter()->count())->toBeGreaterThan(0)
             ->and(Patient::latest()->first()->full_name)->toBe('Usman Ghani')
-            ->and(Appointment::whereDate('scheduled_at', today())->count())->toBe(Patient::where('with_schedule_today', true)->count());
+            ->and(Appointment::whereDate('scheduled_at', \App\Support\ClinicClock::now()->toDateString())->count())->toBe(Patient::where('with_schedule_today', true)->count());
     });
 });
 

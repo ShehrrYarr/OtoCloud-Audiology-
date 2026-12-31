@@ -35,23 +35,24 @@ class TympanometryRecord extends Model
         ];
     }
 
-    /** The type the clinician picked, else the suggested one. */
-    public function type(): ?string
+    /** The type the clinician picked, else the suggested one. $ageYears: on the day of the test. */
+    public function type(?int $ageYears): ?string
     {
-        return $this->jerger_type ?: $this->suggestedType();
+        return $this->jerger_type ?: $this->suggestedType($ageYears);
     }
 
-    public function suggestedType(): ?string
+    public function suggestedType(?int $ageYears): ?string
     {
-        return Jerger::classify($this->pressure_dapa, $this->compliance_ml !== null ? (float) $this->compliance_ml : null, (int) $this->probe_hz);
+        return Jerger::classify($this->pressure_dapa, $this->compliance_ml !== null ? (float) $this->compliance_ml : null, $ageYears, (int) $this->probe_hz);
     }
 
     /** The clinic's text for a type (this record's own by default). $ageYears: on the day of the test. */
     public function typeText(?int $ageYears, ?string $type = null): ?string
     {
-        $type ??= $this->type();
+        $type ??= $this->type($ageYears);
 
-        return $type ? Jerger::describe($type, $this->volume_ml !== null ? (float) $this->volume_ml : null, $ageYears, (int) $this->probe_hz) : null;
+        return $type ? Jerger::describe($type, $this->volume_ml !== null ? (float) $this->volume_ml : null, $ageYears, (int) $this->probe_hz,
+            $this->pressure_dapa, $this->compliance_ml !== null ? (float) $this->compliance_ml : null) : null;
     }
 
     public function session(): BelongsTo

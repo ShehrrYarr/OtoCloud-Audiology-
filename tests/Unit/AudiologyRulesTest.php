@@ -4,6 +4,7 @@ use App\Audiology\HearingLossGrade;
 use App\Audiology\HearingLossType;
 use App\Audiology\Jerger;
 use App\Audiology\TympCurve;
+use App\Audiology\TympRanges;
 use App\Enums\Conduction;
 use App\Enums\CurveType;
 use App\Enums\Ear;
@@ -141,17 +142,31 @@ it('splits the chart into bands that cover -10 to 120 dB HL for every scale', fu
     }
 })->with(HearingScale::cases());
 
-it('suggests a Jerger type from 226 Hz values', function (?int $pressure, ?float $compliance, ?string $type) {
-    expect(Jerger::classify($pressure, $compliance))->toBe($type);
+it('suggests a Jerger type from 226 Hz values by the normal ranges for the age', function (?int $pressure, ?float $compliance, ?string $type, ?int $age = null) {
+    expect(Jerger::classify($pressure, $compliance, $age))->toBe($type);
 })->with([
     'normal' => [-28, 0.33, 'A'],
     'negative pressure' => [-160, 0.35, 'C'],
     'negative pressure, low compliance' => [-160, 0.25, 'Cs'],
     'negative pressure, just normal compliance' => [-160, 0.3, 'C'],
     'negative pressure, high compliance' => [-160, 2.4, 'C'],
-    'negative pressure, flat' => [-160, 0.1, 'B'],
-    'at the pressure limit' => [-100, 0.25, 'As'],
-    'flat' => [-50, 0.1, 'B'],
+    'negative pressure, flat' => [-160, 0.09, 'B'],
+    'flat' => [-50, 0.09, 'B'],
+    'adult, just not flat' => [-50, 0.1, 'As', 30],
+    'adult, upper As' => [0, 0.29, 'As', 7],
+    'adult, lowest normal' => [-50, 0.3, 'A', 7],
+    'adult, highest normal' => [50, 1.6, 'A', 30],
+    'adult, first Ad' => [-20, 1.61, 'Ad', 30],
+    'adult, first C' => [-51, 1.0, 'C', 30],
+    'adult, first Cs' => [-51, 0.29, 'Cs', 30],
+    'above the pressure range' => [80, 1.0, 'A', 30],
+    'child, flat' => [0, 0.09, 'B', 3],
+    'child, just not flat' => [0, 0.1, 'As', 3],
+    'child, upper As' => [0, 0.19, 'As', 6],
+    'child, lowest normal' => [-150, 0.2, 'A', 6],
+    'child, first Ad' => [0, 1.61, 'Ad', 6],
+    'child, first C' => [-151, 0.2, 'C', 6],
+    'child, first Cs' => [-151, 0.19, 'Cs', 6],
     'no peak' => [null, 0.4, 'B'],
     'stiff' => [0, 0.25, 'As'],
     'flaccid' => [10, 2.2, 'Ad'],
@@ -172,7 +187,37 @@ it('describes a flat tympanogram by ear canal volume', function (?float $volume,
 ]);
 
 it('only classifies the 226 Hz probe tone', function () {
-    expect(Jerger::classify(0, 0.8, 1000))->toBeNull();
+    expect(Jerger::classify(0, 0.8, null, 1000))->toBeNull();
+});
+
+it('mentions pressure above the range and a high compliance with Type C', function (string $type, int $pressure, float $compliance, string $text, int $probe = 226) {
+    expect(Jerger::describe($type, 1.0, 30, $probe, $pressure, $compliance))->toBe($text);
+})->with([
+    ['A', 50, 0.8, 'Normal Tympanogram'],
+    ['A', 51, 0.8, 'Type A with Elevated Positive Pressure'],
+    ['As', 80, 0.2, 'Low Compliance with Elevated Positive Pressure'],
+    ['Ad', 80, 1.9, 'High Compliance with Elevated Positive Pressure'],
+    ['C', -120, 1.6, 'Normal Compliance with Reduced Middle Ear Pressure Suggesting ETD'],
+    ['C', -120, 1.9, 'High Compliance with Reduced Middle Ear Pressure Suggesting ETD'],
+    ['A', 80, 0.8, 'Normal Tympanogram', 1000],
+]);
+
+it('states the same limits in the table as it uses for the type', function (int $i, int $age) {
+    $normal = TympRanges::normal($age);
+    expect(TympRanges::ROWS['Pressure'][$i])->toBe("+{$normal['pressure'][1]} to {$normal['pressure'][0]} daPa")
+        ->and(TympRanges::ROWS['Compliance'][$i])->toBe("{$normal['compliance'][0]} to {$normal['compliance'][1]} ml")
+        ->and(TympRanges::ROWS['ECV'][$i])->toBe("{$normal['volume'][0]} to {$normal['volume'][1]} ml");
+})->with([[0, 6], [1, 7]]);
+
+it('draws a curve for every pressure that can be entered', function () {
+    foreach ([...range(-600, 400, 25), 199, 201] as $pressure) {
+        foreach ([null, 30, 150] as $gradient) {
+            $heights = collect(TympCurve::generate($pressure, 1.0, $gradient))->pluck(1);
+            expect($heights->max())->toBeLessThanOrEqual(1.0)->and($heights->min())->toBeGreaterThan(-0.9);
+        }
+        expect(TympCurve::generate($pressure, 1.0, 400))->not->toBeEmpty();
+    }
+    expect(collect(TympCurve::generate(200, 0.8, 90))->last())->toBe([200, 0.8]);
 });
 
 it('generates a tympanogram whose peak matches the entered values', function () {

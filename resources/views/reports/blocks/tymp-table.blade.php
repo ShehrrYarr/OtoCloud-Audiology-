@@ -12,7 +12,7 @@
                 <td>{{ $r?->pressure_dapa ?? '—' }}</td>
                 <td>{{ $r?->compliance_ml ?? '—' }}</td>
                 <td>{{ $r?->gradient_dapa ?? '—' }}</td>
-                <td><strong>{{ $r?->type() ?? '—' }}</strong></td>
+                <td><strong>{{ $r?->type($ctx->session?->patientAge()) ?? '—' }}</strong></td>
             </tr>
         @endforeach
     </table>

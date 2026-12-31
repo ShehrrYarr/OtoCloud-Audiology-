@@ -2,8 +2,8 @@
 
 namespace App\Charts;
 
-use App\Audiology\Jerger;
 use App\Audiology\TympCurve;
+use App\Audiology\TympRanges;
 use App\Models\TympanometryRecord;
 
 /**
@@ -49,7 +49,7 @@ class TympanogramChart
 
     /**
      * @param  'right'|'left'  $side
-     * @param  array{id?: string, normative_box?: bool, tinted?: bool, ink?: Ink|null, aspect?: float}  $options  'ink': drawn for paper; 'aspect': width / height of the place it is printed in
+     * @param  array{id?: string, normative_box?: bool, age?: ?int, tinted?: bool, ink?: Ink|null, aspect?: float}  $options  'age': in years on the day of the test, for the normal box; 'ink': drawn for paper; 'aspect': width / height of the place it is printed in
      */
     public function __construct(
         private string $side,
@@ -149,8 +149,7 @@ class TympanogramChart
         $out[] = '<text x="'.($right - 4).'" y="'.($top - 10).'" font-size="'.$size.'" fill="#222">ml</text>';
 
         if ($this->options['normative_box'] ?? true) {
-            [$p1, $p2] = Jerger::NORMAL_PRESSURE;
-            [$c1, $c2] = Jerger::NORMAL_COMPLIANCE;
+            ['pressure' => [$p1, $p2], 'compliance' => [$c1, $c2]] = TympRanges::normal($this->options['age'] ?? null);
             $bx = $this->x($p1);
             $by = $this->y($c2);
             $bw = $this->x($p2) - $bx;

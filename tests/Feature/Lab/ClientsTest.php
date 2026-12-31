@@ -3,6 +3,7 @@
 use App\Models\Patient;
 use App\Models\Plan;
 use App\Models\User;
+use App\Support\ClinicClock;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
@@ -28,7 +29,7 @@ function fillClient($component, array $overrides = [])
 }
 
 it('suggests a DDMMYY + counter Person ID for a new client', function () {
-    $this->travelTo(now()->setDate(2026, 12, 20));
+    $this->travelTo(now()->setDate(2026, 12, 20)->setTime(12, 0));
 
     Volt::test('pages.lab.clients')->assertSet('form.person_id', '20122601');
 });
@@ -65,7 +66,7 @@ it('requires the starred fields', function () {
 });
 
 it('rejects malformed CNIC, mobile and future birth dates', function () {
-    fillClient(Volt::test('pages.lab.clients'), ['cnic' => '1234', 'mobile' => '12345', 'birth_date' => now()->addDay()->format('Y-m-d')])
+    fillClient(Volt::test('pages.lab.clients'), ['cnic' => '1234', 'mobile' => '12345', 'birth_date' => ClinicClock::now()->addDay()->format('Y-m-d')])
         ->call('save')
         ->assertHasErrors(['form.cnic', 'form.mobile', 'form.birth_date']);
 });
@@ -81,7 +82,7 @@ it('explains a birth date that is not a usable date', function (string $typed, s
     'not a real day' => ['31/02/2000', 'Enter a real date as day/month/year, e.g. 20/12/2000.'],
     'month and day swapped (never read as US order)' => ['05/13/2000', 'Enter a real date as day/month/year, e.g. 20/12/2000.'],
     'half typed' => ['20/12/', 'Enter a real date as day/month/year, e.g. 20/12/2000.'],
-    'future' => [fn () => now()->addDay()->format('Y-m-d'), "The birth date can't be in the future."],
+    'future' => [fn () => ClinicClock::now()->addDay()->format('Y-m-d'), "The birth date can't be in the future."],
     'before 1900' => ['1899-12-31', 'The birth date must be in 1900 or later.'],
 ]);
 

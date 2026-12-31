@@ -588,6 +588,13 @@ it('saves tympanometry values per probe tone and suggests the Jerger type', func
     expect(TympanometryRecord::count())->toBe(2);
 });
 
+it('opens with a peak at 200 daPa and offers the matching wording', function () {
+    Volt::test('suite.tympanometry', ['session' => newSession($this->patient)])
+        ->set('values.right.compliance_ml', '0.8')->set('values.right.pressure_dapa', '200')->assertHasNoErrors()
+        ->assertSee('Suggested: Type A')->assertSee('Type A with Elevated Positive Pressure')->assertDontSee('Type A — Type A')
+        ->set('values.right.pressure_dapa', '-20')->set('values.right.compliance_ml', '1.67')->assertSee('Suggested: Type Ad');
+});
+
 it('validates tympanometry ranges', function () {
     $session = newSession($this->patient);
 

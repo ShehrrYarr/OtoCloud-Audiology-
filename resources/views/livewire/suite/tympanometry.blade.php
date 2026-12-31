@@ -60,12 +60,12 @@ new class extends Component {
 
     public function chart(string $ear): string
     {
-        return (new TympanogramChart($ear, $this->records->get($ear), ['id' => "tymp-{$this->sessionId}-{$ear}"]))->render();
+        return (new TympanogramChart($ear, $this->records->get($ear), ['age' => $this->session->patientAge(), 'id' => "tymp-{$this->sessionId}-{$ear}"]))->render();
     }
 
     public function suggestedType(string $ear): ?string
     {
-        return $this->records->get($ear)?->suggestedType();
+        return $this->records->get($ear)?->suggestedType($this->session->patientAge());
     }
 
     public function updatedProbe(): void
@@ -287,7 +287,8 @@ new class extends Component {
                             <select wire:model.live="values.{{ $ear }}.jerger_type" class="form-select form-select-sm oto-tymp-type" aria-label="{{ ucfirst($ear) }} Jerger type">
                                 <option value="">Type: {{ $suggested ? 'auto ('.$suggested.')' : 'auto' }}</option>
                                 @foreach (Jerger::TYPES as $type => $description)
-                                    <option value="{{ $type }}" wire:key="jt-{{ $ear }}-{{ $type }}">Type {{ $type }} — {{ $record?->typeText($age, $type) ?? $description }}</option>
+                                    @php($option = $record?->typeText($age, $type) ?? $description)
+                                    <option value="{{ $type }}" wire:key="jt-{{ $ear }}-{{ $type }}">{{ str_starts_with($option, "Type {$type} ") ? $option : "Type {$type} — {$option}" }}</option>
                                 @endforeach
                             </select>
                             @if ($record)

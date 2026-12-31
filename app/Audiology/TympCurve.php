@@ -22,6 +22,9 @@ final class TympCurve
 
     public const STEP = 10;
 
+    /** Highest peak pressure (daPa) that is drawn compensated at +200 daPa. */
+    private const COMPENSATED_UP_TO = 100;
+
     /** How far below zero the negative-pressure side settles, as a share of the peak. */
     private const NEGATIVE_DIP = 0.14;
 
@@ -69,7 +72,8 @@ final class TympCurve
         $shape = fn (float $at) => 1 / (1 + (2 * ($at - $peak) / ($at < $peak ? $width * self::NEGATIVE_WIDTH : $width)) ** 2);
 
         // Compensated at +200 daPa like the Diagnostic Suite: zero there, the peak still equals the compliance.
-        $base = $shape(self::TO);
+        // A peak close to +200 can't be: the curve would fall far below zero, and have no height at 200 itself.
+        $base = $peak > self::COMPENSATED_UP_TO ? 0.0 : $shape(self::TO);
         $value = $compliance * ($shape($p) - $base) / (1 - $base);
 
         if ($p > $peak) {

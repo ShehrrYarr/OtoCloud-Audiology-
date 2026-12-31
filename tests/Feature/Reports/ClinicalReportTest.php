@@ -197,9 +197,21 @@ it('prints the clinic\'s text for each tympanogram type', function (?int $pressu
 })->with([
     [-4, 0.9, 'Normal Tympanogram'], [0, 0.25, 'Low Compliance'], [0, 2.4, 'High Compliance'],
     [null, 0.1, 'Flat Tympanogram with Normal Ear Canal Volume Suggesting OME'],   // volume 1.2 ml, adult
+    [-20, 1.67, 'High Compliance'], [80, 0.9, 'Type A with Elevated Positive Pressure'], [-60, 1.9, 'High Compliance with Reduced Middle Ear Pressure Suggesting ETD'],
     [-220, 0.6, 'Normal Compliance with Reduced Middle Ear Pressure Suggesting ETD'],
     [-220, 0.25, 'Low Compliance with Reduced Middle Ear Pressure Suggesting ETD'],
 ]);
+
+it('uses the normal ranges for the age on the test day on every page of the report', function () {
+    storeTymp($this->session, 'right', -120, 0.25);
+    $this->patient->update(['birth_date' => '2023-01-01']);
+    expect(reportLines($this->session)['imp_right'])->toBe('Normal Tympanogram.');
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => 'full']))->assertSee('Type: <b>A</b>', false);
+
+    $this->patient->update(['birth_date' => '1990-01-01']);
+    expect(reportLines($this->session->fresh())['imp_right'])->toBe('Low Compliance with Reduced Middle Ear Pressure Suggesting ETD.');
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => 'full']))->assertSee('Type: <b>Cs</b>', false);
+});
 
 it('chooses the Type B text by ear canal volume and age on the test day', function () {
     storeTymp($this->session, 'right', null, 0.1);

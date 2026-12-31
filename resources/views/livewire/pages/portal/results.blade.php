@@ -180,9 +180,9 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                                     <div class="col-lg-6" wire:key="tymp-{{ $ear }}">
                                         <h6 class="text-center fw-semibold {{ $cls }} mb-2">{{ $label }}</h6>
                                         @if ($rec)
-                                            <div class="oto-portal-chart">{!! (new TympanogramChart($ear, $rec, ['id' => 'pt'.$ear.$s->id]))->render() !!}</div>
+                                            <div class="oto-portal-chart">{!! (new TympanogramChart($ear, $rec, ['age' => $s->patientAge(), 'id' => 'pt'.$ear.$s->id]))->render() !!}</div>
                                             <div class="text-center mt-2">
-                                                @if ($type = $rec->type())
+                                                @if ($type = $rec->type($s->patientAge()))
                                                     <span class="badge bg-secondary-subtle text-secondary">Type {{ $type }}</span>
                                                     <div class="fs-13 text-muted mt-1">{{ $written["imp_{$ear}"]['text'] ?? '' }}</div>
                                                 @endif
