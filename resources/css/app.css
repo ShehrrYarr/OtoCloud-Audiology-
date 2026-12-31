@@ -352,6 +352,14 @@
     box-shadow: inset 0 0 0 2px var(--bs-primary);
 }
 
+/* A form around a pop-up's body and buttons: the body still scrolls and the buttons stay in view. */
+.modal-dialog-scrollable .modal-content > form {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
 .oto-legend table {
     border-collapse: separate;
     border-spacing: 0;
