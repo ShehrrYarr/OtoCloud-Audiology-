@@ -42,9 +42,19 @@ final class WrittenReport
 
     private array $saved;
 
+    /** Answers of the history checks (HistoryChecks::answers). */
+    private array $checks;
+
     public function __construct(private ReportContext $ctx)
     {
         $this->saved = (array) data_get($ctx->session?->report_json, 'text', []);
+        $this->checks = (array) data_get($ctx->session?->report_json, 'history_checks', []);
+    }
+
+    /** @return array<string, array{answer: string, ear: ?string, time: string, text: string}> */
+    public function historyAnswers(): array
+    {
+        return $this->checks;
     }
 
     /**
@@ -109,8 +119,10 @@ final class WrittenReport
     /**
      * report_json after saving one line. Null or an unchanged text goes back to the automatic
      * one, and so does an empty text, except in the plan: what was deleted there stays deleted.
+     *
+     * @param  ?array  $checks  the answered history checks, when the history is saved
      */
-    public function withText(string $key, ?string $text): ?array
+    public function withText(string $key, ?string $text, ?array $checks = null): ?array
     {
         $line = $this->lines()[$key] ?? throw new \InvalidArgumentException("Unknown report line [{$key}].");
         $saved = $this->saved;
@@ -123,7 +135,9 @@ final class WrittenReport
             $saved[$key] = ['text' => $text, 'auto' => $line['auto']];
         }
 
-        return $saved === [] ? null : ['text' => $saved];
+        $checks = $key === 'history' ? HistoryChecks::answers($checks ?? $this->checks, $text) : $this->checks;
+
+        return array_filter(['text' => $saved, 'history_checks' => $checks]) ?: null;
     }
 
     /** "Refer back to Dr. …", or null for a client without a referring doctor. */

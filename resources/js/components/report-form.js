@@ -10,10 +10,12 @@ const clean = (text) => String(text ?? '').replace(/\r\n?/g, '\n');
 
 export default () => ({
     waiting: 0,
+    answers: {}, // of the history checks (history-checks.js)
     last: Promise.resolve(),
 
     boxes() {
-        return [...this.$root.querySelectorAll('textarea[data-line]')];
+        // closest: also called from the history checks, whose $root is their own element.
+        return [...this.$root.closest('.oto-report-form').querySelectorAll('textarea[data-line]')];
     },
 
     /** sent: { key: text } just saved; those boxes may be updated if untouched since. */
@@ -24,7 +26,10 @@ export default () => ({
             if (!(key in lines)) return;
             const untouched = box.value === clean(box.defaultValue) || box.value === sent[key];
             box.defaultValue = clean(lines[key]);
-            if (untouched) box.value = clean(lines[key]);
+            if (untouched && box.value !== clean(lines[key])) {
+                box.value = clean(lines[key]);
+                box.dispatchEvent(new Event('oto:text')); // the history checks read the box
+            }
         });
     },
 
@@ -38,10 +43,12 @@ export default () => ({
         return this.last;
     },
 
-    save(box) {
-        if (box.value === clean(box.defaultValue)) return;
+    /** The history goes together with the answers of its checks, which can change while the text stays. */
+    save(box, always = false) {
+        if (!always && box.value === clean(box.defaultValue)) return;
         const key = box.dataset.line;
-        this.request(this.$wire.saveLine(key, box.value), { [key]: box.value });
+        const call = key === 'history' ? this.$wire.saveLine(key, box.value, { ...this.answers }) : this.$wire.saveLine(key, box.value);
+        this.request(call, { [key]: box.value });
     },
 
     useAutomatic(key) {

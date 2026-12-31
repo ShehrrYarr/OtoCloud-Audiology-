@@ -35,7 +35,7 @@ new class extends Component {
     }
 
     /** Saves one box. Returns the text of every line, or null when refused. */
-    public function saveLine(string $key, ?string $text): ?array
+    public function saveLine(string $key, ?string $text, ?array $checks = null): ?array
     {
         abort_unless(isset($this->written->lines()[$key]), 400);
         $this->resetErrorBag("line.{$key}");
@@ -46,7 +46,7 @@ new class extends Component {
             return null;
         }
 
-        return $this->store($key, (string) $text);
+        return $this->store($key, (string) $text, $checks);
     }
 
     public function useAutomatic(string $key): array
@@ -76,9 +76,9 @@ new class extends Component {
         $this->dispatch('report-lines', lines: $this->texts());
     }
 
-    private function store(string $key, ?string $text): array
+    private function store(string $key, ?string $text, ?array $checks = null): array
     {
-        $this->session->update(['report_json' => $this->written->withText($key, $text)]);
+        $this->session->update(['report_json' => $this->written->withText($key, $text, $checks)]);
         unset($this->session, $this->written);
 
         return $this->texts();
@@ -138,6 +138,9 @@ new class extends Component {
                     <p class="mb-1 fs-13" style="white-space: pre-line">{{ $section['lines'][0]['text'] }}</p>
                     <p class="fs-12 text-muted mb-0">From "Comments &amp; findings" in the panel on the left.</p>
                 @else
+                    @if ($section['key'] === 'history')
+                        @include('livewire.suite.partials.history-checks')
+                    @endif
                     <div class="row g-3">
                         @foreach ($section['lines'] as $line)
                             @php($path = 'line.'.$line['key'])
@@ -146,7 +149,7 @@ new class extends Component {
                                 <div wire:ignore>
                                     <textarea id="r-{{ $line['key'] }}" data-line="{{ $line['key'] }}" class="form-control" rows="{{ ['history' => 4, 'plan' => 3][$line['key']] ?? 2 }}"
                                               maxlength="{{ WrittenReport::MAX_LENGTH }}" placeholder="{{ $hints[$line['key']] ?? '' }}"
-                                              x-on:blur="save($el)">{{ $line['text'] }}</textarea>
+                                              x-on:blur="save($el)" @if ($line['key'] === 'history') x-on:input="$dispatch('history-text', $el.value)" x-on:oto:text="$dispatch('history-text', $el.value)" @endif>{{ $line['text'] }}</textarea>
                                 </div>
                                 @if ($line['values'])
                                     <div class="fs-12 text-muted mt-1">{{ $line['values'] }}</div>

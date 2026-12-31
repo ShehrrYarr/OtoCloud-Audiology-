@@ -101,6 +101,7 @@ Route::prefix('{lab}')->where(['lab' => Lab::slugRoutePattern()])->middleware('s
 
         Volt::route('/settings', 'pages.lab.settings')->name('settings');
         Volt::route('/settings/doctors', 'pages.lab.doctors')->name('doctors');
+        Volt::route('/settings/history-checks', 'pages.lab.history-checks')->name('history-checks');
 
         // Sentiero: tests sent by the OtoCloud Helper, and the computers that may send them
         Volt::route('/device-tests', 'pages.lab.device-tests')->name('device-tests');

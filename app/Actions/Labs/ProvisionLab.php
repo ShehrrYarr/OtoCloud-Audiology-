@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Exceptions\SingleLabAdminViolation;
 use App\Models\Lab;
 use App\Models\User;
+use App\Reports\HistoryChecks;
 use App\Services\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,6 +30,8 @@ class ProvisionLab
                 'code' => Str::upper($labData['code']),
                 'slug' => $labData['slug'] ?? $this->uniqueSlug($labData['name']),
                 'is_demo' => $demo,
+                // Its own copy: the lab changes these in Lab settings, History checks.
+                'settings_json' => [HistoryChecks::SETTING => HistoryChecks::defaults(), ...$labData['settings_json'] ?? []],
             ]);
 
             $this->createAdmin($lab, $adminData, $demo);

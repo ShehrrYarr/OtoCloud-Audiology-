@@ -2,6 +2,7 @@ import { bootHeroziShell } from './herozi-shell';
 import datePicker from './components/date-picker';
 import birthDate from './components/birth-date';
 import reportForm from './components/report-form';
+import historyChecks from './components/history-checks';
 import confirmAction from './components/confirm';
 import audiometer from './components/audiometer';
 import reportDesigner from './components/report-designer';
@@ -24,6 +25,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('datePicker', datePicker);
     window.Alpine.data('birthDate', birthDate);
     window.Alpine.data('reportForm', reportForm);
+    window.Alpine.data('historyChecks', historyChecks);
     window.Alpine.data('audiometer', audiometer);
     window.Alpine.data('reportDesigner', reportDesigner);
     window.Alpine.data('doctorPicker', doctorPicker);

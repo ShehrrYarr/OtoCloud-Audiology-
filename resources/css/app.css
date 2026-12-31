@@ -1068,3 +1068,15 @@ html { scroll-padding-top: 5rem; } /* focused fields never hide under the sticky
 .oto-login-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: var(--bs-border-radius-lg); background: var(--bs-tertiary-bg); }
 .oto-login-tabs [role=tab] { border: 0; border-radius: var(--bs-border-radius); padding: .55rem .75rem; background: transparent; color: var(--bs-body-color); font-weight: 600; min-height: 44px; }
 .oto-login-tabs [role=tab][aria-selected=true] { background: var(--bs-body-bg); color: var(--oto-primary-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+
+/* ---------- Report tab: history checks ---------- */
+.oto-history-groups { columns: 19rem auto; column-gap: 1.5rem; padding: 1rem 1.25rem .25rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.oto-history-group { margin-bottom: 1rem; break-inside: avoid; }
+.oto-history-check { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; padding: .2rem 0; }
+.oto-history-label { flex: 1 1 0; min-width: 0; font-size: .8125rem; }
+.oto-history-check .btn-group .btn { padding: .1rem .55rem; font-size: .75rem; }
+.oto-history-more { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: .35rem .5rem; margin-bottom: .35rem; }
+.oto-history-choices { display: flex; flex-wrap: wrap; gap: .25rem; }
+.oto-history-choices .btn { padding: .1rem .55rem; font-size: .75rem; }
+.oto-history-more .form-control { flex: 1 1 9rem; min-width: 0; width: auto; padding-block: .1rem; font-size: .75rem; min-height: 0; }
+.oto-history-no, .oto-history-no:hover, .oto-history-no:active { background: var(--bs-body-color) !important; color: var(--bs-body-bg) !important; }
