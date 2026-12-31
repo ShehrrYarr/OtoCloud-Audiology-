@@ -23,12 +23,12 @@
         @foreach ($o['rows'] as $row)
             @php($curve = CurveType::from($row))
             <tr>
-                <th style="text-align:left">{{ $row }}</th>
+                <th class="r-legend-row">{{ $row }}</th>
                 @foreach ($columns as [$ear, $conduction])
                     @foreach ([false, true] as $masked)
-                        <td>
+                        <td @class(['r-ff' => $conduction === Conduction::FreeField])>
                             @if (! ($curve !== CurveType::HL && $conduction === Conduction::FreeField))
-                                <svg viewBox="-12 -12 24 24" aria-hidden="true">{!! $ctx->ink()->finish(AudiogramChart::glyph($ear, $conduction, $curve, $masked)) !!}</svg>
+                                <svg viewBox="-10 -10 20 20" aria-hidden="true">{!! $ctx->ink()->finish(AudiogramChart::glyph($ear, $conduction, $curve, $masked)) !!}</svg>
                             @endif
                         </td>
                     @endforeach

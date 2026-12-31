@@ -87,6 +87,11 @@
     .oto-report.is-black table.r-table th { background: #fff; font-weight: 700; }
     .oto-report.is-black .r-pass, .oto-report.is-black .r-refer { color: #000; }
     .oto-report.is-black .oto-rb-title > * { color: #000 !important; }
-    .oto-report .r-legend td, .oto-report .r-legend th { padding: 0.2mm 1mm; text-align: center; }
-    .oto-report .r-legend svg { width: 4.5mm; height: 4.5mm; display: inline-block; vertical-align: middle; }
+    /* As small as on the clinic's own report: the symbols stand side by side. */
+    .oto-report .r-legend { border: 0.25mm solid #333; border-collapse: separate; border-spacing: 0; padding: 0.5mm 1.2mm; line-height: 1.1; }
+    .oto-report .r-legend td, .oto-report .r-legend th { padding: 0; text-align: center; white-space: nowrap; }
+    .oto-report .r-legend th { font-size: 0.9em; }
+    .oto-report .r-legend .r-legend-row { padding-right: 1.5mm; text-align: left; }
+    .oto-report .r-legend svg { width: 4.4mm; height: 4.4mm; margin: 0 0.1mm; display: block; overflow: visible; }
+    .oto-report .r-legend .r-ff { padding-right: 1mm; } /* room for the small F */
 </style>
