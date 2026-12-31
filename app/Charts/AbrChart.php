@@ -26,6 +26,9 @@ class AbrChart
 
     private const TALLEST_ROW = 190;
 
+    /** Marks of a curve that leaves the drawing stay in it. */
+    private const HIGHEST_MARK = 27;
+
     private float $row;
 
     private float $perNanovolt;
@@ -43,6 +46,7 @@ class AbrChart
         $this->row = $height / max(1, count($this->levels));
 
         // Never enlarged beyond this by itself: without a response, noise must look like noise.
+        // A curve's own height doesn't count here, otherwise all the others would change with it.
         $tallest = self::SMALLEST_FULL_SIZE;
         $top = 1;
         foreach ($shown as $trace) {
@@ -70,7 +74,7 @@ class AbrChart
         $clip = 'abr'.$this->reading->test->id.($interactive ? 's' : 'p');
         $out = [];
 
-        $scale = $interactive ? ' data-x0="'.self::LEFT.'" data-x1="'.$right.'" data-ms="'.$this->reading->windowMs().'" data-per-ms="'.$this->reading->samplesPerMs().'"' : '';
+        $scale = $interactive ? ' data-x0="'.self::LEFT.'" data-x1="'.$right.'" data-ms="'.$this->reading->windowMs().'" data-per-ms="'.$this->reading->samplesPerMs().'" data-y0="'.self::HIGHEST_MARK.'" data-y1="'.($bottom - 5).'"' : '';
         $out[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {$w} {$h}\" preserveAspectRatio=\"xMidYMin meet\" class=\"oto-abr\" role=\"".($interactive ? 'group' : 'img').'" aria-label="'.ucfirst($ear)." ABR curves\"{$scale} font-family=\"Arial, Helvetica, sans-serif\">";
         $out[] = "<defs><clipPath id=\"{$clip}\"><rect x=\"".self::LEFT.'" y="0" width="'.($right - self::LEFT)."\" height=\"{$bottom}\"/></clipPath></defs>";
 
@@ -89,6 +93,11 @@ class AbrChart
         foreach ($this->levels as $i => $level) {
             $y = round($this->middle($i), 2);
             $out[] = '<text x="'.(self::LEFT - 6).'" y="'.($y + 4)."\" text-anchor=\"end\" font-size=\"12\" fill=\"#222\">{$level}</text>";
+            // Always said: the scale bar isn't right for such a curve.
+            $heights = array_values(array_unique(array_map(fn (AbrTrace $t) => (string) $t->stretch, array_filter($this->reading->shown(), fn (AbrTrace $t) => $t->level === $level))));
+            foreach ($heights === ['1'] ? [] : $heights as $n => $height) {
+                $out[] = '<text x="'.(self::LEFT - 6).'" y="'.($y + 16 + 11 * $n)."\" text-anchor=\"end\" font-size=\"11\" fill=\"#555\">×{$height}</text>";
+            }
         }
 
         $marks = [];
@@ -97,7 +106,7 @@ class AbrChart
             $y = $this->middle(array_search($trace->level, $this->levels, true));
             $points = [];
             foreach ($trace->curve($this->reading->window()) as $i => $nanovolt) {
-                $points[] = $this->x($i / $this->reading->samplesPerMs()).','.round($y - $nanovolt * $this->perNanovolt, 2);
+                $points[] = $this->x($i / $this->reading->samplesPerMs()).','.round($y - $nanovolt * $this->perNanovolt * $trace->stretch, 2);
             }
             $path = implode(' ', $points);
             // Repeats lie on top of each other, so it is easy to see whether they agree.
@@ -110,7 +119,8 @@ class AbrChart
             foreach ($trace->marks as $wave => $mark) {
                 if ($mark['confirmed'] || $interactive) {
                     $sample = min(count($points) - 1, max(0, (int) round($mark['ms'] * $this->reading->samplesPerMs())));
-                    $marks[] = $this->mark($trace, $wave, $mark, ...array_map('floatval', explode(',', $points[$sample])));
+                    [$markX, $markY] = array_map('floatval', explode(',', $points[$sample]));
+                    $marks[] = $this->mark($trace, $wave, $mark, $markX, max(self::HIGHEST_MARK, min($bottom - 5, $markY)));
                 }
             }
         }

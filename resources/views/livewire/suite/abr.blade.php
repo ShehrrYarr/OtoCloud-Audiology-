@@ -75,6 +75,12 @@ new class extends Component {
         $this->review()->zoom($this->test($test), $steps);
     }
 
+    /** One curve taller (1), lower (-1) or back to normal (0). */
+    public function height(int $test, int $trace, int $steps): void
+    {
+        $this->review()->height($this->test($test), $trace, max(-1, min(1, $steps)));
+    }
+
     public function resetMarks(int $test): void
     {
         $this->review()->resetMarks($this->test($test));
@@ -185,9 +191,9 @@ new class extends Component {
                                 </div>
                                 <button type="button" class="btn btn-sm btn-light text-danger" x-show="picked" x-cloak x-on:click="remove()"><i class="ri-delete-bin-line me-1"></i>Remove <span x-text="picked?.wave"></span></button>
                                 <span class="fs-13 text-muted oto-abr-readout" x-text="readout" aria-live="off"></span>
-                                <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Curve height">
-                                    <button type="button" class="btn btn-light" wire:click="zoom({{ $id }}, -1)" title="Lower curves" aria-label="Lower curves"><i class="ri-zoom-out-line"></i></button>
-                                    <button type="button" class="btn btn-light" wire:click="zoom({{ $id }}, 1)" title="Taller curves" aria-label="Taller curves"><i class="ri-zoom-in-line"></i></button>
+                                <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Height of all curves">
+                                    <button type="button" class="btn btn-light" wire:click="zoom({{ $id }}, -1)" title="All curves lower" aria-label="All curves lower"><i class="ri-zoom-out-line"></i></button>
+                                    <button type="button" class="btn btn-light" wire:click="zoom({{ $id }}, 1)" title="All curves taller" aria-label="All curves taller"><i class="ri-zoom-in-line"></i></button>
                                 </div>
                                 @if ($reviewed)
                                     <button type="button" class="btn btn-sm btn-light" x-on:click="otoConfirm('Go back to the Sentiero\'s marks?', 'The marks and choices you made for the {{ $ear }} ear will be removed.', 'Go back').then(ok => ok && $wire.resetMarks({{ $id }}))">Sentiero's marks</button>
@@ -221,6 +227,13 @@ new class extends Component {
                                             <tr @class(['opacity-50' => $trace->hidden]) wire:key="tr-{{ $id }}-{{ $trace->index }}">
                                                 <th scope="row" class="text-start text-nowrap">
                                                     <label class="form-check mb-0"><input type="checkbox" class="form-check-input" @checked(! $trace->hidden) x-on:change="$wire.show({{ $id }}, {{ $trace->index }}, $event.target.checked)" aria-label="Show and print {{ $trace->level }} dB"> {{ $trace->level }} dB</label>
+                                                    @unless ($trace->hidden)
+                                                        <div class="oto-abr-height" role="group" aria-label="Height of the {{ $trace->level }} dB curve">
+                                                            <button type="button" wire:click="height({{ $id }}, {{ $trace->index }}, -1)" @disabled($trace->stretch <= min(DeviceTestReview::HEIGHTS)) title="This curve lower" aria-label="{{ $trace->level }} dB curve lower"><i class="ri-subtract-line"></i></button>
+                                                            <button type="button" wire:click="height({{ $id }}, {{ $trace->index }}, 0)" @disabled($trace->stretch == 1) title="Back to the normal height" aria-label="{{ $trace->level }} dB curve back to the normal height, now ×{{ $trace->stretch }}">×{{ $trace->stretch }}</button>
+                                                            <button type="button" wire:click="height({{ $id }}, {{ $trace->index }}, 1)" @disabled($trace->stretch >= max(DeviceTestReview::HEIGHTS)) title="This curve taller" aria-label="{{ $trace->level }} dB curve taller"><i class="ri-add-line"></i></button>
+                                                        </div>
+                                                    @endunless
                                                 </th>
                                                 <td class="p-0">
                                                     <select class="form-select form-select-sm border-0 rounded-0" aria-label="Wave V at {{ $trace->level }} dB" x-on:change="$wire.status({{ $id }}, {{ $trace->index }}, $event.target.value)">

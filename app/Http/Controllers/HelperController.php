@@ -16,8 +16,8 @@ class HelperController extends Controller
     /** Is this connection code good, and whose is it? */
     public function show(Request $request): JsonResponse
     {
-        // moved_marks: the helper sends marks that were changed there only where they are stored.
-        return response()->json(['lab' => $request->attributes->get('helper')->lab->name, 'moved_marks' => true,
+        // moved_marks, curve_view: the helper sends what was changed there only where it is stored and drawn.
+        return response()->json(['lab' => $request->attributes->get('helper')->lab->name, 'moved_marks' => true, 'curve_view' => true,
             // The helper prefers the website and uses the laptop only without internet.
             'place' => Laptop::is() ? 'laptop' : 'website']);
     }

@@ -13,6 +13,9 @@ final class AbrTrace
 
     public readonly bool $hidden;
 
+    /** How many times as tall as the others this curve is drawn. Never changes a measured value. */
+    public readonly float $stretch;
+
     /** Was wave V there? Null until someone looked. */
     public readonly ?string $status;
 
@@ -28,6 +31,7 @@ final class AbrTrace
     ) {
         $this->level = (int) $data['level'];
         $this->hidden = (bool) ($review['hidden'] ?? false);
+        $this->stretch = (float) ($review['height'] ?? 1);
 
         $marks = [];
         foreach ($data['marks'] as $mark) {

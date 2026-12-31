@@ -379,6 +379,38 @@ it('stores a device test once when the helper sent it to both', function () {
     }
 });
 
+it('syncs removed ABR curves and their heights both ways', function () {
+    $this->places->onWebsite(fn () => ($this->client)(['person_id' => '12345678']));
+    $this->places->onWebsite(fn () => HelperConnection::issue('Laptop'));
+    $this->places->connect();
+    $trace = ['level' => 80, 'frames' => 1, 'scale' => 1, 'samples' => array_fill(0, 256, 1), 'marks' => []];
+    $this->places->onLaptop(fn () => app(App\DeviceTests\DeviceTestInbox::class)->receive(HelperConnection::sole(), [
+        'id' => (string) Str::uuid(), 'type' => 'abr', 'ear' => 'right', 'tested_at' => now()->toDateTimeString(),
+        'patient' => ['number' => '12345678', 'first_name' => 'Test', 'last_name' => 'Person', 'birth_date' => '1990-05-04'],
+        'abr' => ['sample_rate' => 16000, 'plot_end' => 240, 'traces' => [$trace, ['level' => 60] + $trace, ['level' => 40] + $trace]],
+        'curve_view' => ['height' => 1.25, 'traces' => [['trace' => 2, 'removed' => true, 'height' => 1], ['trace' => 1, 'removed' => false, 'height' => 1.6]]],
+    ]));
+    $this->travel(1)->minutes();
+    $this->places->sync();
+
+    $view = function () {
+        $reading = new App\DeviceTests\AbrReading(DeviceTest::sole());
+
+        return [$reading->zoom(), array_map(fn ($t) => [$t->level, $t->stretch], $reading->shown())];
+    };
+    expect($this->places->onWebsite($view))->toBe([1.25, [[80, 1.0], [60, 1.6]]]);
+
+    $this->places->onWebsite(function () {
+        $review = app(App\DeviceTests\DeviceTestReview::class);
+        $review->height(DeviceTest::sole(), 1, 0);
+        $review->height(DeviceTest::sole(), 0, 1);
+        $review->show(DeviceTest::sole(), 2, true);
+    });
+    $this->travel(1)->minutes();
+    $this->places->sync();
+    expect($this->places->onLaptop($view))->toBe([1.25, [[80, 1.25], [60, 1.0], [40, 1.0]]]);
+});
+
 it('corrects a laptop clock that is wrong', function () {
     $this->places->onWebsite(fn () => ($this->client)(['address' => 'Old']));
     $this->places->connect();

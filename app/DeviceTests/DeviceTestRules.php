@@ -56,6 +56,7 @@ class DeviceTestRules
                 'abr.traces.*.marks.*.placed_by' => ['required', 'in:user,device'],
                 'moved_marks' => ['sometimes', 'array', 'list', 'max:64', self::movedMarks($test['abr'] ?? null)],
                 'moved_marks.*' => ['array:trace,wave,ms'],
+                'curve_view' => ['sometimes', 'array:height,traces', self::curveView($test['abr'] ?? null)],
             ] : [
                 'teoae' => ['required', 'array:sample_rate,bin_hz,waves,signal_bins,noise_bins,artefact,stability,frames,signal,noise'],
                 'teoae.sample_rate' => ['required', 'integer', 'between:1000,100000'],
@@ -92,6 +93,31 @@ class DeviceTestRules
                     return;
                 }
                 $seen["{$trace} {$wave}"] = true;
+            }
+        };
+    }
+
+    /** Curves removed or drawn at another height in the helper: each curve at most once, and at least one stays. */
+    private static function curveView(mixed $abr): Closure
+    {
+        $curves = is_array($abr) && is_array($abr['traces'] ?? null) ? $abr['traces'] : [];
+        $isHeight = fn (mixed $height) => (is_int($height) || is_float($height)) && in_array($height, DeviceTestReview::HEIGHTS);
+
+        return function (string $attribute, mixed $value, Closure $fail) use ($curves, $isHeight) {
+            $list = $value['traces'] ?? null;
+            $valid = is_array($list) && array_is_list($list) && $isHeight($value['height'] ?? null);
+            $seen = [];
+            foreach ($valid ? $list : [] as $curve) {
+                $trace = $curve['trace'] ?? null;
+                if (! is_array($curve) || count($curve) !== 3 || ! is_int($trace) || ! isset($curves[$trace]) || isset($seen[$trace])
+                    || ! is_bool($curve['removed'] ?? null) || ! $isHeight($curve['height'] ?? null)) {
+                    $valid = false;
+                    break;
+                }
+                $seen[$trace] = $curve['removed'];
+            }
+            if (! $valid || count(array_filter($seen)) >= max(1, count($curves))) {
+                $fail('Not a view of these curves.');
             }
         };
     }

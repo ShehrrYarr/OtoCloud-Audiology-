@@ -381,6 +381,11 @@
 .oto-abr-table { font-variant-numeric: tabular-nums; }
 .oto-abr-table > :not(caption) > * > * { padding-inline: 0.3rem; }
 .oto-abr-table select.form-select { min-width: 6.4rem; padding: 0.25rem 1.5rem 0.25rem 0.4rem; background-position: right 0.4rem center; font-size: inherit; }
+.oto-abr-height { display: inline-flex; border: 1px solid var(--bs-border-color); border-radius: 0.3rem; overflow: hidden; font-weight: 400; }
+.oto-abr-height button { border: 0; background: none; color: inherit; padding: 0 0.25rem; min-width: 1.4rem; line-height: 1.4rem; font-size: 0.7rem; }
+.oto-abr-height button:nth-child(2) { min-width: 2.3rem; }
+.oto-abr-height button:hover:not(:disabled) { background: rgba(var(--bs-primary-rgb), 0.1); }
+.oto-abr-height button:disabled { opacity: 0.5; }
 .oto-abr-empty { border: 1px dashed var(--bs-border-color); border-radius: 0.4rem; padding: 3rem 1rem; text-align: center; }
 .oto-norm-swatch { width: 0.9rem; height: 0.9rem; border-radius: 0.15rem; background: rgba(138, 146, 156, 0.35); }
 .hide-norm-I [data-norm="I"], .hide-norm-III [data-norm="III"], .hide-norm-V [data-norm="V"] { display: none; }

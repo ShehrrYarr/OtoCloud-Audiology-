@@ -217,6 +217,53 @@ it('draws and prints only the ticked curves', function () {
     $this->get(route('lab.reports.preview', [$this->session, 'template' => 'clinical']))->assertOk();
 });
 
+it('draws one curve taller, says so, and leaves the others and the numbers alone', function () {
+    $test = ($this->test)('abr', 'right', abrPayload([90 => 'user', 60 => 'user', 30 => null]));
+    $draw = function (array $options = []) use ($test) {
+        $svg = (new App\Charts\AbrChart(new App\DeviceTests\AbrReading($test->fresh()), $options))->render();
+        preg_match_all('/<polyline clip-path[^>]* points="([^"]*)"/', $svg, $m);
+        $heights = array_map(function ($points) {
+            $y = array_map(fn ($p) => (float) explode(',', $p)[1], explode(' ', $points));
+
+            return max($y) - min($y);
+        }, $m[1]);
+
+        return [$svg, $heights];
+    };
+    $numbers = fn () => (new App\DeviceTests\AbrReading($test->fresh()))->trace(1)->waveText('V');
+    [$plain, $before] = $draw();
+    $text = $numbers();
+    expect($plain)->not->toContain('×');
+
+    $screen = ($this->screen)('abr')->call('height', $test->id, 1, 1)->call('height', $test->id, 1, 1)->assertSee('×1.6');
+    [$svg, $after] = $draw();
+    expect(round($after[1] / $before[1], 2))->toBe(1.6)->and($after[0])->toBe($before[0])->and($after[2])->toBe($before[2])
+        ->and($svg)->toContain('>×1.6</text>')->and($numbers())->toBe($text);
+    $this->get(route('lab.reports.preview', [$this->session, 'template' => 'clinical']))->assertOk()->assertSee('>×1.6</text>', false);
+
+    // Together with the height of all curves the two multiply.
+    $screen->call('zoom', $test->id, 1);
+    expect(round($draw()[1][1] / $before[1], 1))->toBe(2.0)->and(round($draw()[1][0] / $before[0], 2))->toBe(1.25);
+
+    $screen->call('zoom', $test->id, -1)->call('height', $test->id, 1, 0);
+    expect($draw()[0])->toBe($plain);
+});
+
+it('stops at the tallest and the lowest height and keeps every mark in the drawing', function () {
+    $test = ($this->test)('abr', 'right', abrPayload([90 => 'user', 60 => 'user']));
+    $review = app(App\DeviceTests\DeviceTestReview::class);
+    foreach (range(1, 12) as $step) {
+        $review->height($test, 0, 1);
+        $review->height($test, 1, -1);
+        $review->zoom($test, 1);
+    }
+    $reading = new App\DeviceTests\AbrReading($test->fresh());
+    expect($reading->trace(0)->stretch)->toBe(4.0)->and($reading->trace(1)->stretch)->toBe(0.5);
+
+    preg_match_all('/<g transform="translate\(([\d.]+) (-?[\d.]+)\)"/', (new App\Charts\AbrChart($reading, ['interactive' => true]))->render(), $marks);
+    expect($marks[2])->toHaveCount(2)->and((float) min($marks[2]))->toBeGreaterThanOrEqual(27);
+});
+
 it('prints the quick ABR as Pass or Refer', function () {
     ($this->test)('quick_abr', 'right', abrPayload([35 => null], ['result_code' => 13175]));
     expect(($this->lines)()['bera_right'])->toBe('PASS at 35dBnHL (QuickABR)')

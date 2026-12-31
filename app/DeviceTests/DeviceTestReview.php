@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 /** Saves what the audiologist decides about a device test. The measurement itself is never changed. */
 class DeviceTestReview
 {
-    private const ZOOM = [0.5, 0.65, 0.8, 1, 1.25, 1.6, 2, 2.5, 3.2, 4];
+    /** How tall curves can be drawn, all together or one by one. The helper app knows the same steps. */
+    public const HEIGHTS = [0.5, 0.65, 0.8, 1, 1.25, 1.6, 2, 2.5, 3.2, 4];
 
     /** Puts a wave mark at a time, or removes it (null). Marking wave V also says that it was seen. */
     public function mark(DeviceTest $test, int $trace, string $wave, ?float $ms): void
@@ -86,8 +87,27 @@ class DeviceTestReview
 
     public function zoom(DeviceTest $test, int $steps): void
     {
-        $now = array_search((new AbrReading($test))->zoom(), self::ZOOM);
-        $this->set($test, 'zoom', self::ZOOM[max(0, min(count(self::ZOOM) - 1, ($now === false ? 3 : $now) + $steps))]);
+        $this->set($test, 'zoom', self::step((new AbrReading($test))->zoom(), $steps));
+    }
+
+    /** One curve taller (1) or lower (-1) than the others, or back to normal (0). */
+    public function height(DeviceTest $test, int $trace, int $steps): void
+    {
+        $now = (new AbrReading($test))->trace($trace)->stretch;
+        $height = $steps === 0 ? 1 : self::step($now, $steps);
+
+        $this->change($test, function (array $review) use ($trace, $height) {
+            $review['traces'][$trace]['height'] = $height == 1 ? null : $height;
+
+            return $review;
+        });
+    }
+
+    private static function step(float $now, int $steps): float
+    {
+        $at = array_search($now, self::HEIGHTS);
+
+        return self::HEIGHTS[max(0, min(count(self::HEIGHTS) - 1, ($at === false ? 3 : $at) + $steps))];
     }
 
     /** Any single value of the review; null removes it. */

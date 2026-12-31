@@ -64,7 +64,7 @@ class DeviceTest extends Model
         return self::TYPES[$this->type].' '.$this->ear;
     }
 
-    /** The review a test starts with: marks that someone already changed in the helper. */
+    /** The review a test starts with: marks, removed curves and heights that someone already changed in the helper. */
     public function sentReview(): ?array
     {
         $traces = [];
@@ -72,7 +72,17 @@ class DeviceTest extends Model
             $traces[$mark['trace']]['marks'][$mark['wave']] = $mark['ms'];
         }
 
-        return $traces ? ['traces' => $traces] : null;
+        $view = $this->payload_json['curve_view'] ?? ['height' => 1, 'traces' => []];
+        foreach ($view['traces'] as $curve) {
+            if ($curve['removed']) {
+                $traces[$curve['trace']]['hidden'] = true;
+            }
+            if ($curve['height'] != 1) {
+                $traces[$curve['trace']]['height'] = $curve['height'];
+            }
+        }
+
+        return array_filter(['traces' => $traces, 'zoom' => $view['height'] == 1 ? null : $view['height']]) ?: null;
     }
 
     /** What the device itself decided, as far as its code is understood. */

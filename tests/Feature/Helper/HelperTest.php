@@ -52,7 +52,7 @@ it('knows the lab of a connection code and stores only its hash', function () {
     expect($this->code)->toStartWith(url('/api/helper').'#otc_');
     expect(HelperConnection::withoutGlobalScopes()->first()->getAttributes())->not->toContain($this->token);
 
-    $this->withToken($this->token)->getJson('/api/helper')->assertOk()->assertExactJson(['lab' => $this->lab->name, 'moved_marks' => true, 'place' => 'website']);
+    $this->withToken($this->token)->getJson('/api/helper')->assertOk()->assertExactJson(['lab' => $this->lab->name, 'moved_marks' => true, 'curve_view' => true, 'place' => 'website']);
     expect(HelperConnection::withoutGlobalScopes()->first()->last_used_at)->not->toBeNull();
 });
 
@@ -210,6 +210,68 @@ it('refuses a test whose moved marks make no sense', function (mixed $moved) {
 it('refuses moved marks without a usable measurement', function (mixed $abr) {
     ($this->send)(['abr' => $abr, 'moved_marks' => [['trace' => 0, 'wave' => 'V', 'ms' => 6]]] + abrTest())->assertExactJson(['results' => ['refused']]);
 })->with([[null], ['text'], [['traces' => 'text']], [['traces' => [['samples' => 'text']]]]]);
+
+// ---- curves removed or drawn at another height in the helper ----
+
+it('takes removed curves and heights from the helper, together with a moved mark', function () {
+    $curve = abrTest()['abr']['traces'][0];
+    $sent = abrTest(['abr' => ['traces' => [1 => ['level' => 60] + $curve, 2 => ['level' => 40] + $curve]]]);
+    $sent['moved_marks'] = [['trace' => 1, 'wave' => 'V', 'ms' => 6.25]];
+    $sent['curve_view'] = ['height' => 1.25, 'traces' => [['trace' => 2, 'removed' => true, 'height' => 1], ['trace' => 1, 'removed' => false, 'height' => 1.6]]];
+    ($this->send)($sent)->assertExactJson(['results' => ['filed']]);
+
+    ($this->asLab)(function () {
+        $test = DeviceTest::sole();
+        $check = function () use ($test) {
+            $reading = new App\DeviceTests\AbrReading($test->fresh());
+            expect(array_map(fn ($t) => $t->level, $reading->shown()))->toBe([80, 60])->and($reading->zoom())->toBe(1.25)
+                ->and($reading->trace(1)->stretch)->toBe(1.6)->and($reading->trace(0)->stretch)->toBe(1.0);
+
+            return $reading;
+        };
+        expect($check()->trace(1)->ms('V'))->toBe(6.25)->and($test->payload_json['abr']['traces'])->toHaveCount(3);
+
+        app(App\DeviceTests\DeviceTestReview::class)->resetMarks($test);
+        expect($check()->trace(1)->ms('V'))->toBeNull(); // only the marks go back
+
+        app(App\DeviceTests\DeviceTestInbox::class)->putBack($test->fresh());
+        expect($check()->trace(1)->ms('V'))->toBe(6.25);
+    });
+});
+
+it('leaves out what is normal', function () {
+    ($this->send)(abrTest(['curve_view' => ['height' => 1, 'traces' => [['trace' => 0, 'removed' => false, 'height' => 1]]]]))->assertExactJson(['results' => ['filed']]);
+    ($this->asLab)(fn () => expect(DeviceTest::sole()->review_json)->toBeNull());
+});
+
+it('takes a height for all curves alone', function () {
+    ($this->send)(abrTest(['type' => 'quick_abr', 'curve_view' => ['height' => 2, 'traces' => []]]))->assertExactJson(['results' => ['filed']]);
+    ($this->asLab)(fn () => expect(DeviceTest::sole()->review_json)->toBe(['zoom' => 2]));
+});
+
+it('refuses a curve view that makes no sense', function (mixed $view) {
+    $sent = abrTest(['abr' => ['traces' => [1 => ['level' => 60] + abrTest()['abr']['traces'][0]]]]);
+    ($this->send)(['curve_view' => $view] + $sent, abrTest())->assertExactJson(['results' => ['refused', 'filed']]);
+})->with([
+    'nothing' => [null],
+    'text' => ['tall'],
+    'no height' => [['traces' => []]],
+    'no curves' => [['height' => 1]],
+    'something else' => [['height' => 1, 'traces' => [], 'colour' => 'red']],
+    'height not in the list' => [['height' => 1.3, 'traces' => []]],
+    'height as text' => [['height' => '1.6', 'traces' => []]],
+    'curve as text' => [['height' => 1, 'traces' => ['1']]],
+    'unknown curve' => [['height' => 1, 'traces' => [['trace' => 2, 'removed' => false, 'height' => 1.6]]]],
+    'curve twice' => [['height' => 1, 'traces' => [['trace' => 1, 'removed' => false, 'height' => 1.6], ['trace' => 1, 'removed' => true, 'height' => 1]]]],
+    'curve height not in the list' => [['height' => 1, 'traces' => [['trace' => 1, 'removed' => false, 'height' => 5]]]],
+    'removed as a number' => [['height' => 1, 'traces' => [['trace' => 1, 'removed' => 1, 'height' => 1]]]],
+    'height missing' => [['height' => 1, 'traces' => [['trace' => 1, 'removed' => true]]]],
+    'all curves removed' => [['height' => 1, 'traces' => [['trace' => 0, 'removed' => true, 'height' => 1], ['trace' => 1, 'removed' => true, 'height' => 1]]]],
+]);
+
+it('refuses a curve view without a usable measurement', function (mixed $abr) {
+    ($this->send)(['abr' => $abr, 'curve_view' => ['height' => 1, 'traces' => [['trace' => 0, 'removed' => false, 'height' => 2]]]] + abrTest())->assertExactJson(['results' => ['refused']]);
+})->with([[null], ['text'], [['traces' => 'text']], [['traces' => []]]]);
 
 it('takes at most ten tests at a time', function () {
     ($this->send)(...array_map(fn () => abrTest(), range(1, 11)))->assertUnprocessable();

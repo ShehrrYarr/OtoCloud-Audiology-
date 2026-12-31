@@ -8,6 +8,10 @@ export default (testId) => ({
     picked: null, // { wave, trace } last touched mark
     readout: '',
     drag: null,
+    // Named here so that each ear has its own: Alpine puts unnamed ones in the scope both ears share.
+    move: null,
+    drop: null,
+    timer: null,
 
     init() {
         this.move = (e) => this.onMove(e);
@@ -37,7 +41,8 @@ export default (testId) => ({
         const svg = this.svg();
         const points = svg.querySelector(`[data-trace="${mark.dataset.on}"]`).points;
         const point = points.getItem(Math.min(points.numberOfItems - 1, Math.round(time * svg.dataset.perMs)));
-        mark.setAttribute('transform', `translate(${point.x} ${point.y})`);
+        const y = Math.max(svg.dataset.y0, Math.min(svg.dataset.y1, point.y)); // a tall curve can leave the drawing
+        mark.setAttribute('transform', `translate(${point.x} ${y})`);
         this.readout = `${mark.dataset.mark}  ${time.toFixed(2)} ms`;
     },
 
