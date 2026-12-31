@@ -69,6 +69,22 @@ it('keeps the shading on the screen', function () {
         ->and((new TympanogramChart('right', null, ['ink' => Ink::Black]))->render())->not->toContain('linearGradient');
 });
 
+it('fills the frame with the tympanogram on paper, on the scale of the screen', function () {
+    $wide = new TympanogramChart('right', null, ['ink' => Ink::Black, 'aspect' => 1.34]);
+    $width = $wide->x(TympanogramChart::MAX_P) - $wide->x(TympanogramChart::MIN_P);
+    expect($width / (430 * 1.34))->toBeGreaterThan(0.9)
+        ->and($wide->render())->toContain('viewBox="0 0 576.2 430"', '-600', '300 daPa')
+        // Neither squeezed nor stretched flat in odd places of a report template.
+        ->and((new TympanogramChart('right', null, ['ink' => Ink::Black, 'aspect' => 9]))->render())->toContain('viewBox="0 0 720 430"')
+        ->and((new TympanogramChart('right', null, ['ink' => Ink::Black]))->render())->toContain('viewBox="0 0 460 430"');
+
+    // The screen, where values are entered, stays as it was.
+    $screen = new TympanogramChart('right');
+    expect([$screen->x(0), $screen->y(0)])->toEqual([268.0, 347.33]);
+
+    expect(($this->preview)())->toContain('<div class="r-last">Type: <b>A</b></div>');
+});
+
 it('chooses colour or black and white in Lab settings', function () {
     Volt::test('pages.lab.settings')->assertSet('ink', 'colour')->set('ink', 'black')->call('save')->assertHasNoErrors();
     expect(($this->saved)('ink'))->toBe('black');

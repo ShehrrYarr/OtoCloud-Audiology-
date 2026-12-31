@@ -36,15 +36,31 @@ class TympanogramChart
 
     private const VOLUME_BAR_P = 330;
 
+    /** Room around the plot on paper, where the graph fills its frame like on the clinic's own report. */
+    private const PAPER = ['left' => 26, 'right' => 26, 'top' => 24, 'bottom' => 31];
+
+    /** Width of the drawing on paper for a height of H: never narrower than on the screen, never stretched flat. */
+    private const PAPER_WIDTH = [self::W, 720];
+
+    private float $width = self::W;
+
+    /** @var array{left: int, right: int, top: int, bottom: int} */
+    private array $margin = ['left' => self::LEFT, 'right' => self::RIGHT, 'top' => self::TOP, 'bottom' => self::BOTTOM];
+
     /**
      * @param  'right'|'left'  $side
-     * @param  array{id?: string, normative_box?: bool, tinted?: bool, ink?: Ink|null}  $options  'ink': drawn for paper
+     * @param  array{id?: string, normative_box?: bool, tinted?: bool, ink?: Ink|null, aspect?: float}  $options  'ink': drawn for paper; 'aspect': width / height of the place it is printed in
      */
     public function __construct(
         private string $side,
         private ?TympanometryRecord $record = null,
         private array $options = [],
-    ) {}
+    ) {
+        if ($options['ink'] ?? null) {
+            $this->margin = self::PAPER;
+            $this->width = round(max(self::PAPER_WIDTH[0], min(self::PAPER_WIDTH[1], self::H * ($options['aspect'] ?? 0))), 1);
+        }
+    }
 
     public static function geometry(): array
     {
@@ -57,16 +73,16 @@ class TympanogramChart
 
     public function x(float $daPa): float
     {
-        $plotWidth = self::W - self::LEFT - self::RIGHT;
+        $plotWidth = $this->width - $this->margin['left'] - $this->margin['right'];
 
-        return round(self::LEFT + ($daPa - self::MIN_P) / (self::MAX_P - self::MIN_P) * $plotWidth, 2);
+        return round($this->margin['left'] + ($daPa - self::MIN_P) / (self::MAX_P - self::MIN_P) * $plotWidth, 2);
     }
 
     public function y(float $ml): float
     {
-        $plotHeight = self::H - self::TOP - self::BOTTOM;
+        $plotHeight = self::H - $this->margin['top'] - $this->margin['bottom'];
 
-        return round(self::TOP + (self::MAX_ML - $ml) / (self::MAX_ML - self::MIN_ML) * $plotHeight, 2);
+        return round($this->margin['top'] + (self::MAX_ML - $ml) / (self::MAX_ML - self::MIN_ML) * $plotHeight, 2);
     }
 
     /** @return list<array{0: int|float, 1: float}> */
@@ -89,20 +105,20 @@ class TympanogramChart
         $id = $this->options['id'] ?? 'tymp-'.$this->side;
         $color = $this->side === 'right' ? AudiogramChart::COLORS['right'] : AudiogramChart::COLORS['left'];
         $tint = $this->side === 'right' ? '#f8c9cc' : '#cfd6fb';
-        $left = self::LEFT;
-        $top = self::TOP;
-        $right = self::W - self::RIGHT;
-        $bottom = self::H - self::BOTTOM;
+        $left = $this->margin['left'];
+        $top = $this->margin['top'];
+        $right = $this->width - $this->margin['right'];
+        $bottom = self::H - $this->margin['bottom'];
         $pw = $right - $left;
         $ph = $bottom - $top;
-        $w = self::W;
+        $w = $this->width;
         $h = self::H;
         $out = [];
         /** @var Ink|null $ink */
         $ink = $this->options['ink'] ?? null;
         // On paper like the clinic's own report: no frame around the plot, an even dark grid.
         [$gridLine, $gridDash] = $ink ? ['#777', ''] : ['#bdbdbd', ' stroke-dasharray="2 3"'];
-        $size = $ink ? 13.5 : 12;
+        $size = $ink ? 15 : 12;
 
         $out[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {$w} {$h}\" class=\"oto-tympanogram\" role=\"img\" aria-label=\"".ucfirst($this->side).' ear tympanogram" font-family="Arial, Helvetica, sans-serif">';
         if (! $ink) {
@@ -126,7 +142,7 @@ class TympanogramChart
         $x0 = $this->x(0);
         $out[] = "<line x1=\"{$x0}\" y1=\"{$top}\" x2=\"{$x0}\" y2=\"{$bottom}\" stroke=\"#3d3d3d\" stroke-width=\"1.1\"/>";
 
-        $out[] = '<text x="'.$left.'" y="'.($bottom + 18).'" text-anchor="middle" font-size="'.$size.'" fill="#222">-600</text>';
+        $out[] = '<text x="'.($ink ? $left - 8 : $left).'" y="'.($bottom + 18).'" text-anchor="'.($ink ? 'start' : 'middle').'" font-size="'.$size.'" fill="#222">-600</text>';
         $out[] = '<text x="'.$this->x(-300).'" y="'.($bottom + 18).'" text-anchor="middle" font-size="'.$size.'" fill="#222">-300</text>';
         $out[] = '<text x="'.$this->x(300).'" y="'.($bottom + 18).'" text-anchor="middle" font-size="'.$size.'" fill="#222">300 daPa</text>';
         $out[] = '<text x="'.($left - 8).'" y="'.($top - 10).'" font-size="'.$size.'" fill="#222">ml</text>';

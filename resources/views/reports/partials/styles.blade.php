@@ -34,7 +34,8 @@
     .oto-report .r-client-box .r-kv-label { color: #000; font-size: 1em; font-weight: 700; margin-right: 2.5mm; }
     .oto-report .r-client-box .r-kv-value { font-weight: 400; overflow-wrap: anywhere; }
     .oto-report .r-frame { border: 0.3mm solid #333; padding: 1.2mm 1.5mm 1.5mm; }
-    .oto-report .r-values { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3mm 4mm; padding: 0.5mm 4mm 0; font-size: 9pt; line-height: 1.25; }
+    .oto-report .r-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3mm 2mm; padding: 0.5mm 0 0; font-size: 9pt; line-height: 1.25; text-align: center; }
+    .oto-report .r-values .r-last { grid-column: 1 / -1; }
     .oto-report .r-plain { display: flex; flex-wrap: wrap; gap: 1mm 6mm; }
     .oto-report .r-kv-label { color: var(--r-muted); font-size: 0.85em; }
     .oto-report .r-kv-value { font-weight: 600; }
