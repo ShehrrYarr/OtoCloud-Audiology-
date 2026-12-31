@@ -10,7 +10,8 @@
         default => $p?->{$field},
     };
 @endphp
-<div class="{{ $o['style'] === 'card' ? 'r-card' : 'r-plain' }}" style="font-size:{{ $o['font_size'] }}pt">
+{{-- The box prints its fields under each other, or in two columns where the paper has little room. --}}
+<div class="{{ ['card' => 'r-card', 'box' => 'r-client-box'][$o['style']] ?? 'r-plain' }} {{ $o['style'] === 'box' && $block['h'] < 5.5 * count($o['fields']) ? 'is-low' : '' }}" style="font-size:{{ $o['font_size'] }}pt">
     @foreach ($o['fields'] as $field)
         <div class="r-kv">
             <span class="r-kv-label">{{ $labels[$field] }}</span>

@@ -10,7 +10,7 @@ it('keeps only known blocks and options with sane values', function () {
             'text' => str_repeat('A', 300), 'align' => 'diagonal', 'font_size' => 999, 'color' => 'red;x', 'evil' => '<script>',
         ]],
         ['id' => 'nope', 'type' => 'unknown_block'],
-        ['id' => 'ok', 'type' => 'audiogram', 'options' => ['ear' => 'left', 'overlays' => ['banana', 'hack'], 'tinted' => 'false']],
+        ['id' => 'ok', 'type' => 'audiogram', 'options' => ['ear' => 'left', 'overlays' => ['banana', 'hack'], 'tinted' => true]],
     ]]]], 7);
 
     $blocks = $layout['pages'][0]['blocks'];
@@ -22,7 +22,9 @@ it('keeps only known blocks and options with sane values', function () {
         ->and($blocks[0]['options'])->toMatchArray(['align' => 'left', 'font_size' => 40.0, 'color' => '#1f2937'])
         ->and($blocks[0]['options'])->not->toHaveKey('evil')
         ->and($blocks[1]['id'])->not->toBe('ok')
-        ->and($blocks[1]['options'])->toMatchArray(['ear' => 'left', 'overlays' => ['banana'], 'tinted' => false]);
+        ->and($blocks[1]['options'])->toMatchArray(['ear' => 'left', 'overlays' => ['banana']])
+        // Graphs on paper have no shading any more; older templates still carry the setting.
+        ->and($blocks[1]['options'])->not->toHaveKey('tinted');
 });
 
 it('only accepts image blocks pointing at the lab\'s own report assets', function () {

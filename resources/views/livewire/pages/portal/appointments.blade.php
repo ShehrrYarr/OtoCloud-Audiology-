@@ -1,6 +1,7 @@
 <?php
 
 use App\Portal\PortalAccess;
+use App\Support\ClinicClock;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -11,7 +12,7 @@ new #[Layout('layouts.app')] #[Title('My appointments')] class extends Component
     public function appointments()
     {
         return PortalAccess::patient()->appointments()->orderByDesc('scheduled_at')->get()
-            ->partition(fn ($a) => $a->scheduled_at->gte(now()->startOfDay()));
+            ->partition(fn ($a) => $a->scheduled_at->gte(ClinicClock::now()->startOfDay()));
     }
 }; ?>
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Gender;
+use App\Support\ClinicClock;
 use App\Support\Identifiers;
 use App\Tenancy\BelongsToLab;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -129,7 +130,7 @@ class Patient extends Model
 
     public function age(): ?int
     {
-        return $this->birth_date?->age;
+        return $this->birth_date ? (int) $this->birth_date->diffInYears(ClinicClock::now()) : null;
     }
 
     public function pictureUrl(): ?string

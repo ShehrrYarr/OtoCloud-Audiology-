@@ -6,6 +6,8 @@ use App\Models\AudiologySession;
 use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\TympanometryRecord;
+use App\Support\ClinicClock;
+use App\Support\PatientVisits;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -19,9 +21,16 @@ new #[Layout('layouts.app')] #[Title('Dashboard')] class extends Component {
             'patients' => Patient::count(),
             'sessions' => AudiologySession::count(),
             'tymps' => TympanometryRecord::count(),
-            'upcoming' => Appointment::where('scheduled_at', '>=', now())
+            'upcoming' => Appointment::where('scheduled_at', '>=', ClinicClock::now())
                 ->whereIn('status', [AppointmentStatus::Pending, AppointmentStatus::Confirmed])->count(),
         ];
+    }
+
+    /** Patients seen in each of the last 12 months, newest first. */
+    #[Computed]
+    public function months(): array
+    {
+        return PatientVisits::months();
     }
 
     #[Computed]
@@ -48,7 +57,7 @@ new #[Layout('layouts.app')] #[Title('Dashboard')] class extends Component {
     public function upcomingAppointments()
     {
         return Appointment::with('patient')
-            ->where('scheduled_at', '>=', now()->startOfDay())
+            ->where('scheduled_at', '>=', ClinicClock::now()->startOfDay())
             ->whereIn('status', [AppointmentStatus::Pending, AppointmentStatus::Confirmed])
             ->orderBy('scheduled_at')
             ->limit(6)
@@ -64,6 +73,30 @@ new #[Layout('layouts.app')] #[Title('Dashboard')] class extends Component {
         <div class="col-sm-6 col-xl-3"><x-stat-card label="Audiology sessions" :value="$this->stats['sessions']" icon="ri-line-chart-line" tone="danger" /></div>
         <div class="col-sm-6 col-xl-3"><x-stat-card label="Tympanograms" :value="$this->stats['tymps']" icon="ri-pulse-line" tone="info" /></div>
         <div class="col-sm-6 col-xl-3"><x-stat-card label="Upcoming appointments" :value="$this->stats['upcoming']" icon="ri-calendar-schedule-line" tone="success" /></div>
+    </div>
+
+    @php $most = max(1, ...array_column($this->months, 'seen')); @endphp
+    <div class="card mb-4">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <div class="flex-grow-1">
+                <h5 class="card-title mb-0">Patients per month</h5>
+                <p class="text-muted fs-13 mb-0">Everyone who came for a test, each person counted once a month. Click a month to see who.</p>
+            </div>
+            <a href="{{ route('lab.patient-list') }}" wire:navigate class="fs-13">Patient list</a>
+        </div>
+        <ul class="list-unstyled mb-0 py-2 oto-months">
+            @foreach ($this->months as $month)
+                <li wire:key="month-{{ $month['from'] }}">
+                    <a href="{{ route('lab.patient-list', ['from' => $month['from'], 'to' => $month['to']]) }}" wire:navigate class="oto-month"
+                       aria-label="{{ $month['label'] }}: {{ $month['seen'] }} {{ Str::plural('patient', $month['seen']) }}, {{ $month['new'] }} new">
+                        <span class="oto-month-name">{{ $month['label'] }}</span>
+                        <span class="oto-month-track"><span class="oto-month-bar" style="width: {{ round($month['seen'] / $most * 100, 1) }}%"></span></span>
+                        <span class="oto-month-total">{{ $month['seen'] }}</span>
+                        <span class="oto-month-new">{{ $month['new'] }} new</span>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
     </div>
 
     <div class="row g-4">

@@ -11,7 +11,9 @@ import { initBusy, withConfirmTracking } from './ux/busy';
 import { initDownloads } from './ux/downloads';
 import { initSaveStatus } from './ux/save-status';
 import { initConnection } from './ux/connection';
+import { initLaptopSwitch, laptopSwitch } from './ux/laptop-switch';
 import { initTransitions } from './ux/transitions';
+import { initNumberDashes } from './ux/number-dashes';
 import { initFieldErrors } from './ux/field-errors';
 import { initRequestErrors } from './ux/request-errors';
 
@@ -25,13 +27,16 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('reportDesigner', reportDesigner);
     window.Alpine.data('doctorPicker', doctorPicker);
     window.Alpine.data('abrMarks', abrMarks);
+    window.Alpine.data('laptopSwitch', laptopSwitch);
 });
 
 bootHeroziShell();
 initBusy();
 initDownloads();
 initSaveStatus();
+initLaptopSwitch();
 initConnection();
 initTransitions();
+initNumberDashes();
 initFieldErrors();
 initRequestErrors();

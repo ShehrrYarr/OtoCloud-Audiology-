@@ -6,6 +6,7 @@ use App\Enums\AppointmentStatus;
 use App\Enums\Ear;
 use App\Models\Patient;
 use App\Portal\PortalAccess;
+use App\Support\ClinicClock;
 use App\Support\Identifiers;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -23,7 +24,7 @@ new #[Layout('layouts.app')] #[Title('My hearing')] class extends Component {
     public function upcoming()
     {
         return $this->patient->appointments()
-            ->where('scheduled_at', '>=', now()->startOfDay())
+            ->where('scheduled_at', '>=', ClinicClock::now()->startOfDay())
             ->whereIn('status', [AppointmentStatus::Pending, AppointmentStatus::Confirmed])
             ->orderBy('scheduled_at')
             ->limit(3)

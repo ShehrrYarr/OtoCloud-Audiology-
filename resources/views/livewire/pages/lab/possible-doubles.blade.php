@@ -3,6 +3,7 @@
 use App\Models\PossibleDouble;
 use App\Offline\JoinClients;
 use App\Offline\Laptop;
+use App\Support\ClinicClock;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -63,7 +64,7 @@ new #[Layout('layouts.app')] #[Title('Possible doubles')] class extends Componen
                                     <dd class="col-8 mb-1 {{ $get($client) && $get($client) === $get($other) ? 'text-success fw-medium' : '' }}">{{ $get($client) ?: '—' }}</dd>
                                 @endforeach
                                 <dt class="col-4 text-muted fw-normal">Sessions</dt><dd class="col-8 mb-1">{{ $client->audiology_sessions_count }}</dd>
-                                <dt class="col-4 text-muted fw-normal">Registered</dt><dd class="col-8 mb-0">{{ $client->created_at->format('d M Y H:i') }}</dd>
+                                <dt class="col-4 text-muted fw-normal">Registered</dt><dd class="col-8 mb-0">{{ ClinicClock::show($client->created_at)->format('d M Y H:i') }}</dd>
                             </dl>
                             @unless (Laptop::is())
                                 <button type="button" class="btn btn-sm btn-primary"

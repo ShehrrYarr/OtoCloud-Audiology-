@@ -18,6 +18,7 @@ use App\Models\PatientJournal;
 use App\Models\TympanometryRecord;
 use App\Models\User;
 use App\Services\PersonIdGenerator;
+use App\Support\ClinicClock;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 
@@ -99,7 +100,7 @@ class DemoCaseload
 
     private function at(array $visit, int $slot = 0): Carbon
     {
-        return now()->subDays($visit['ago'])->setTime(9 + $slot % 7, ($slot * 20) % 60);
+        return ClinicClock::now()->subDays($visit['ago'])->setTime(9 + $slot % 7, ($slot * 20) % 60);
     }
 
     private function addVisit(Patient $patient, array $visit, ?User $admin, int $slot = 0, string $history = ''): void
@@ -243,7 +244,7 @@ class DemoCaseload
         foreach ($rows as [$name, $days, $hour, $minute, $type, $state, $notes]) {
             Appointment::create([
                 'patient_id' => $patients[$name]->id, 'service_type' => $type, 'status' => $state, 'notes' => $notes,
-                'scheduled_at' => now()->addDays($days)->setTime($hour, $minute),
+                'scheduled_at' => ClinicClock::now()->addDays($days)->setTime($hour, $minute),
             ]);
         }
 

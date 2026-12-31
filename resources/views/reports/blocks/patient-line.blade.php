@@ -4,7 +4,7 @@
     $age = $name = null;
     if ($p) {
         // Age on the day of the test, in months for babies.
-        $months = $p->birth_date ? (int) $p->birth_date->diffInMonths($date ?? now()) : null;
+        $months = $p->birth_date ? (int) $p->birth_date->diffInMonths($date ?? \App\Support\ClinicClock::now()) : null;
         $age = $months === null ? null : ($months < 24 ? $months.'m' : intdiv($months, 12).'y');
         // Adults get a title, unless the name was typed with one.
         $title = $months >= 18 * 12 ? ['male' => 'Mr. ', 'female' => 'Ms. '][$p->gender?->value] ?? '' : '';

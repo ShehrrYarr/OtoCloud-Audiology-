@@ -2,6 +2,7 @@
 
 namespace App\Reports;
 
+use App\Charts\Ink;
 use App\DeviceTests\DeviceResults;
 use App\Models\AudiologySession;
 use App\Models\Lab;
@@ -85,6 +86,12 @@ final class ReportContext
         $mime = \App\Support\LabFiles::disk()->mimeType($path) ?: 'image/png';
 
         return 'data:'.$mime.';base64,'.base64_encode(\App\Support\LabFiles::disk()->get($path));
+    }
+
+    /** Colour or solid black, as the clinic's printer needs. */
+    public function ink(): Ink
+    {
+        return Ink::forLab($this->lab);
     }
 
     public function setting(string $key, mixed $default = null): mixed

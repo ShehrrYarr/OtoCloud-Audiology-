@@ -28,6 +28,13 @@
     .oto-report table.r-table th.r-rowhead, .oto-report table.r-table td.r-rowhead { text-align: left; white-space: nowrap; }
     .oto-report .r-card { border: 0.3mm solid #9ca3af; border-radius: 3mm; padding: 1.5mm 3mm; display: flex; flex-wrap: wrap; gap: 1mm 8mm; height: 100%; align-content: center; }
     .oto-report .r-card .r-kv { display: flex; flex-direction: column; min-width: 25mm; }
+    /* The clinic's own report: a centred box with the client's details under each other. */
+    .oto-report .r-client-box { border: 0.3mm solid #333; border-radius: 2.5mm; padding: 1mm 5mm; height: 100%; display: grid; align-content: space-evenly; color: #000; }
+    .oto-report .r-client-box.is-low { grid-template-columns: auto auto; column-gap: 8mm; }
+    .oto-report .r-client-box .r-kv-label { color: #000; font-size: 1em; font-weight: 700; margin-right: 2.5mm; }
+    .oto-report .r-client-box .r-kv-value { font-weight: 400; overflow-wrap: anywhere; }
+    .oto-report .r-frame { border: 0.3mm solid #333; padding: 1.2mm 1.5mm 1.5mm; }
+    .oto-report .r-values { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3mm 4mm; padding: 0.5mm 4mm 0; font-size: 9pt; line-height: 1.25; }
     .oto-report .r-plain { display: flex; flex-wrap: wrap; gap: 1mm 6mm; }
     .oto-report .r-kv-label { color: var(--r-muted); font-size: 0.85em; }
     .oto-report .r-kv-value { font-weight: 600; }
@@ -75,6 +82,11 @@
     .oto-report .r-abr-tables .r-table th, .oto-report .r-abr-tables .r-table td { padding: 0.2mm 0.4mm; line-height: 1.15; white-space: nowrap; }
     .oto-report .r-abr-tables .r-table td { height: var(--r-cell); }
     .oto-report .r-abr-tables .r-two { font-size: 0.86em; line-height: 1.05; }
+    /* Black and white printer: nothing coloured or light grey, which would come out as dots. */
+    .oto-report.is-black, .oto-report .is-black { --r-text: #000; --r-muted: #000; --r-line: #555; --r-right: #000; --r-left: #000; }
+    .oto-report.is-black table.r-table th { background: #fff; font-weight: 700; }
+    .oto-report.is-black .r-pass, .oto-report.is-black .r-refer { color: #000; }
+    .oto-report.is-black .oto-rb-title > * { color: #000 !important; }
     .oto-report .r-legend td, .oto-report .r-legend th { padding: 0.2mm 1mm; text-align: center; }
     .oto-report .r-legend svg { width: 4.5mm; height: 4.5mm; display: inline-block; vertical-align: middle; }
 </style>

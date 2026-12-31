@@ -1,7 +1,7 @@
 @props(['model', 'id'])
 {{-- Birth date typed as dd/mm/yyyy, with the age beside it (resources/js/components/birth-date.js). ISO value. --}}
 <div wire:ignore
-     x-data="birthDate({ value: $wire.entangle('{{ $model }}'), today: @js(now()->format('Y-m-d')) })"
+     x-data="birthDate({ value: $wire.entangle('{{ $model }}'), today: @js(\App\Support\ClinicClock::today()) })"
      :class="{ 'has-problem': problem }"
      {{ $attributes->class(['oto-date-picker oto-birth-date']) }}>
     <div class="input-group">

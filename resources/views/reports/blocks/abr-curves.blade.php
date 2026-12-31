@@ -16,8 +16,8 @@
         @php
             $reading = $readings[$ear] ?? null;
         @endphp
-        <div class="r-col">
-            <div class="r-chart-title r-{{ $ear }}">{{ $earLabel }}</div>
+        <div class="r-col r-frame">
+            <div class="r-chart-title">{{ $earLabel }}</div>
             @if (! $reading)
                 <div class="r-center r-muted" style="padding-top:20mm">Not tested.</div>
             @else
@@ -25,9 +25,9 @@
                 <table class="r-facts">
                     <tr><td>Stimulus: <b>{{ AbrReading::STIMULI[$reading->stimulus()] ?? '—' }}</b></td><td>Polarity: <b>{{ $reading->polarity() ?? '—' }}</b></td></tr>
                     <tr><td>Rate: <b>{{ round($reading->rate(), 1) }} Hz</b></td><td>Averages: <b>{{ $reading->averages() }}</b></td></tr>
-                    <tr><td colspan="2">@if ($reading->isQuick()) Result: <b>{{ DeviceTest::RESULTS[$reading->result()] ?? '—' }}</b> · @endif Grey: normal range, {{ mb_strtolower(AbrNorms::AGES[$reading->ageGroup()]) }}</td></tr>
+                    <tr><td colspan="2">@if ($reading->isQuick()) Result: <b>{{ DeviceTest::RESULTS[$reading->result()] ?? '—' }}</b> · @endif Dashed boxes: normal range, {{ mb_strtolower(AbrNorms::AGES[$reading->ageGroup()]) }}</td></tr>
                 </table>
-                <div class="r-grow">{!! $reading->shown() === [] ? '' : (new AbrChart($reading, ['height' => $height]))->render() !!}</div>
+                <div class="r-grow">{!! $reading->shown() === [] ? '' : (new AbrChart($reading, ['height' => $height, 'ink' => $ctx->ink()]))->render() !!}</div>
             @endif
         </div>
     @endforeach

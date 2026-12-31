@@ -42,6 +42,7 @@ final class Navigation
                 ['title' => 'Reports', 'items' => [
                     ['label' => 'Print wizard', 'icon' => 'ri-printer-line', 'route' => 'lab.reports'],
                     ['label' => 'Report designer', 'icon' => 'ri-layout-masonry-line', 'route' => 'lab.report-designer'],
+                    ['label' => 'Patient list', 'icon' => 'ri-group-line', 'route' => 'lab.patient-list'],
                 ]],
                 ['title' => 'Lab', 'items' => [
                     ['label' => 'Lab settings', 'icon' => 'ri-settings-3-line', 'route' => 'lab.settings'],
@@ -87,7 +88,7 @@ final class Navigation
             ->map(fn ($route) => [...$mark($items[$route]), 'short' => $short[$route] ?? $items[$route]['label']])
             ->values()->all();
 
-        $reports = collect(['lab.reports', 'lab.report-designer'])
+        $reports = collect(['lab.reports', 'lab.report-designer', 'lab.patient-list'])
             ->filter(fn ($route) => $items->has($route))
             ->map(fn ($route) => $mark($items[$route]))
             ->values()->all();

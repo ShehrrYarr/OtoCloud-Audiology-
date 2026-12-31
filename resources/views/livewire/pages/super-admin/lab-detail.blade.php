@@ -8,6 +8,7 @@ use App\Models\Patient;
 use App\Models\ReportTemplate;
 use App\Models\User;
 use App\Services\StorageQuota;
+use App\Support\ClinicClock;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Computed;
@@ -57,7 +58,7 @@ new #[Layout('layouts.app')] class extends Component {
             return [
                 'patients' => Patient::count(),
                 'sessions' => AudiologySession::count(),
-                'sessions_30' => AudiologySession::where('session_datetime', '>=', now()->subDays(30))->count(),
+                'sessions_30' => AudiologySession::where('session_datetime', '>=', ClinicClock::now()->subDays(30))->count(),
                 'portal' => User::where('lab_id', $this->lab->id)->where('role', Role::Customer->value)->count(),
                 'templates' => ReportTemplate::count(),
                 'storage' => $quota->usedBytes($this->lab),
@@ -71,11 +72,11 @@ new #[Layout('layouts.app')] class extends Component {
     #[Computed]
     public function trend(): array
     {
-        $counts = app(TenantContext::class)->run($this->lab->id, fn () => AudiologySession::where('session_datetime', '>=', now()->startOfMonth()->subMonths(5))
+        $counts = app(TenantContext::class)->run($this->lab->id, fn () => AudiologySession::where('session_datetime', '>=', ClinicClock::now()->startOfMonth()->subMonths(5))
             ->get(['session_datetime'])
             ->countBy(fn ($s) => $s->session_datetime->format('Y-m')));
 
-        return collect(range(5, 0))->map(fn ($i) => now()->startOfMonth()->subMonths($i))
+        return collect(range(5, 0))->map(fn ($i) => ClinicClock::now()->startOfMonth()->subMonths($i))
             ->map(fn ($m) => ['label' => $m->format('M'), 'count' => $counts[$m->format('Y-m')] ?? 0])->all();
     }
 
@@ -93,7 +94,7 @@ new #[Layout('layouts.app')] class extends Component {
 @endphp
 
 <div>
-    <x-page-header :title="$lab->name" :subtitle="$lab->code.($lab->city ? ' · '.$lab->city : '').' · created '.$lab->created_at->format('d M Y')">
+    <x-page-header :title="$lab->name" :subtitle="$lab->code.($lab->city ? ' · '.$lab->city : '').' · created '.ClinicClock::show($lab->created_at)->format('d M Y')">
         <a href="{{ route('ops.labs') }}" wire:navigate class="btn btn-light"><i class="ri-arrow-left-line me-1"></i>Labs</a>
         <a href="{{ route('ops.labs', ['edit' => $lab->id]) }}" wire:navigate class="btn btn-light"><i class="ri-pencil-line me-1"></i>Edit</a>
         <a href="{{ route('shop.login', ['lab' => $lab->slug]) }}" target="_blank" rel="noopener" class="btn btn-light"><i class="ri-external-link-line me-1"></i>Sign-in page</a>
@@ -197,7 +198,7 @@ new #[Layout('layouts.app')] class extends Component {
                         <tbody>
                             @forelse ($this->activity as $log)
                                 <tr wire:key="act-{{ $log->id }}">
-                                    <td class="text-nowrap text-muted fs-13">{{ $log->created_at->format('d M H:i') }}</td>
+                                    <td class="text-nowrap text-muted fs-13">{{ ClinicClock::show($log->created_at)->format('d M H:i') }}</td>
                                     <td><code class="fs-12">{{ $log->action }}</code></td>
                                     <td class="oto-cell-wrap">
                                         {{ $log->description }}

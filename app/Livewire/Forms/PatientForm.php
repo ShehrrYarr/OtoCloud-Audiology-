@@ -6,6 +6,7 @@ use App\Enums\Gender;
 use App\Models\Patient;
 use App\Services\PersonIdGenerator;
 use App\Support\ClientOptions;
+use App\Support\ClinicClock;
 use App\Support\Identifiers;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
@@ -68,7 +69,7 @@ class PatientForm extends Form
                     }
                 },
             ],
-            'birth_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:1900-01-01'],
+            'birth_date' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:'.ClinicClock::today(), 'after_or_equal:1900-01-01'],
             'gender' => ['required', new Enum(Gender::class)],
             'mobile' => ['nullable', 'string', 'max:20', fn ($a, $v, $fail) => $v && ! Identifiers::isValidMobile($v) ? $fail('Enter a mobile number like 0300-1234567.') : null],
             'email' => ['nullable', 'email', 'max:255'],

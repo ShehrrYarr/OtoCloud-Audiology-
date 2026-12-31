@@ -12,15 +12,15 @@
         'overlays' => $o['overlays'],
         'hide_unmasked' => $o['hide_unmasked'],
         'offset_bone' => $o['offset_bone'],
-        'tinted' => $o['tinted'],
+        'ink' => $ctx->ink(),
         'scale' => $scale,
         'id' => 'r'.$block['id'].\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(5)),
     ]);
     $pta = $o['show_pta'] ? HearingLossGrade::forEar($ctx->points, $o['ear'] === 'right' ? Ear::Right : Ear::Left, $scale) : null;
 @endphp
-<div class="r-col">
+<div class="r-col r-frame">
     @if ($o['show_title'])
-        <div class="r-chart-title {{ $o['ear'] === 'right' ? 'r-right' : 'r-left' }}">{{ $o['ear'] === 'right' ? 'Right/FF1' : 'Left/FF2' }}</div>
+        <div class="r-chart-title">{{ $o['ear'] === 'right' ? 'Right/FF1' : 'Left/FF2' }}</div>
     @endif
     <div class="r-grow">{!! $chart->render() !!}</div>
     @if ($pta)

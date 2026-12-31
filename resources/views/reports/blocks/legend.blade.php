@@ -28,7 +28,7 @@
                     @foreach ([false, true] as $masked)
                         <td>
                             @if (! ($curve !== CurveType::HL && $conduction === Conduction::FreeField))
-                                <svg viewBox="-12 -12 24 24" aria-hidden="true">{!! AudiogramChart::glyph($ear, $conduction, $curve, $masked) !!}</svg>
+                                <svg viewBox="-12 -12 24 24" aria-hidden="true">{!! $ctx->ink()->finish(AudiogramChart::glyph($ear, $conduction, $curve, $masked)) !!}</svg>
                             @endif
                         </td>
                     @endforeach

@@ -8,6 +8,7 @@ use App\Offline\HistoryList;
 use App\Offline\Laptop;
 use App\Offline\Package;
 use App\Services\AuditLogger;
+use App\Support\ClinicClock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Computed;
@@ -171,7 +172,7 @@ new #[Layout('layouts.app')] #[Title('Offline')] class extends Component {
                     <div class="card-body oto-steps">
                         <section>
                             <h6 class="fw-semibold">1. Choose the offline PIN</h6>
-                            <p class="text-muted fs-14">Staff type these 6 digits to open OtoCloud on the laptop. {{ $this->clinic->pin_hash ? 'A PIN is set ('.$this->clinic->pin_set_at->format('d M Y').'). You can change it at any time.' : 'No PIN is set yet.' }}</p>
+                            <p class="text-muted fs-14">Staff type these 6 digits to open OtoCloud on the laptop. {{ $this->clinic->pin_hash ? 'A PIN is set ('.ClinicClock::show($this->clinic->pin_set_at)->format('d M Y').'). You can change it at any time.' : 'No PIN is set yet.' }}</p>
                             <form wire:submit="savePin" class="row g-2 align-items-start" novalidate>
                                 <div class="col-sm-4">
                                     <label class="form-label" for="o-pin">{{ $this->clinic->pin_hash ? 'New PIN' : 'PIN' }}</label>
@@ -225,6 +226,14 @@ new #[Layout('layouts.app')] #[Title('Offline')] class extends Component {
                             <h6 class="fw-semibold">4. Wait for the first download</h6>
                             <p class="text-muted fs-14 mb-0">The laptop copies all clients, tests, reports and pictures of your clinic. After that it is ready.</p>
                         </section>
+                        <section x-data="laptopSwitch">
+                            <h6 class="fw-semibold">5. Switch by itself when the internet stops</h6>
+                            <p class="text-muted fs-14">Turn this on in the browser of the clinic's laptop only. On other computers there is no OtoCloud to switch to.</p>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="o-switch" :checked="on" x-on:change="toggle()">
+                                <label class="form-check-label" for="o-switch">This computer is the clinic's laptop</label>
+                            </div>
+                        </section>
                     </div>
                 </div>
             </div>
@@ -252,7 +261,8 @@ new #[Layout('layouts.app')] #[Title('Offline')] class extends Component {
                         <h5 class="card-title mb-3">Every day</h5>
                         <ul class="ps-3 mb-0 oto-guide">
                             <li><strong>With internet:</strong> work here on the website as usual. The laptop copies every change by itself.</li>
-                            <li><strong>Without internet:</strong> open <span class="font-monospace text-break">{{ $link }}</span> in the laptop's browser (or the OtoCloud icon on the desktop) and enter the PIN. This also works after the laptop was switched off.</li>
+                            <li><strong>The internet stops:</strong> the website moves to the laptop's own OtoCloud after 5 seconds, and you enter the PIN. If something isn't saved yet, the page stays open and shows a button instead.</li>
+                            <li><strong>You can also open it yourself:</strong> <span class="font-monospace text-break">{{ $link }}</span> in the laptop's browser, or the OtoCloud icon on the desktop. This also works after the laptop was switched off.</li>
                             <li><strong>Internet is back:</strong> your entries are sent by themselves. A message then offers to continue on the website.</li>
                             <li><strong>OtoCloud Helper:</strong> it sends ABR and OAE tests to the website, and to the laptop when there is no internet.</li>
                             <li><strong>Client numbers:</strong> clients registered on the laptop get numbers from 501, so no number is given twice.</li>
@@ -281,7 +291,7 @@ new #[Layout('layouts.app')] #[Title('Offline')] class extends Component {
                                 @php $row = $list->row($entry); @endphp
                                 <tr wire:key="history-{{ $entry->id }}">
                                     <td><div class="fw-medium">{{ $list->name($entry) }}: {{ $list->field($entry) }}</div><div class="fs-12 text-muted">{{ $list->owner($entry, $row) }}</div></td>
-                                    <td class="oto-cell-wrap">{{ $list->value($entry, $entry->old_value) }}<div class="fs-12 text-muted">{{ $entry->old_from === 'laptop' ? 'Laptop' : 'Website' }}, {{ $entry->old_changed_at->format('d M H:i') }}</div></td>
+                                    <td class="oto-cell-wrap">{{ $list->value($entry, $entry->old_value) }}<div class="fs-12 text-muted">{{ $entry->old_from === 'laptop' ? 'Laptop' : 'Website' }}, {{ ClinicClock::show($entry->old_changed_at)->format('d M H:i') }}</div></td>
                                     <td class="oto-cell-wrap">{{ $list->value($entry, $entry->kept_value) }}</td>
                                     <td class="text-end">
                                         @if ($entry->restored_at) <span class="text-muted fs-13">Put back</span>

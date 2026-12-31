@@ -64,6 +64,7 @@ export default function datePicker({ value, timepicker = false, maxDate = null, 
 
             // Server-side changes (e.g. another client loaded) flow back into the calendar.
             this.$watch('value', (next) => {
+                if (!this.picker) return; // already closed, e.g. by opening another session
                 const current = toIso(this.picker.selectedDates[0], timepicker);
                 if (next === current) return;
                 this.syncing = true;

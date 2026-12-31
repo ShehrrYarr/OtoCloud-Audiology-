@@ -38,7 +38,7 @@ class TympanogramChart
 
     /**
      * @param  'right'|'left'  $side
-     * @param  array{id?: string, normative_box?: bool, tinted?: bool}  $options
+     * @param  array{id?: string, normative_box?: bool, tinted?: bool, ink?: Ink|null}  $options  'ink': drawn for paper
      */
     public function __construct(
         private string $side,
@@ -98,32 +98,39 @@ class TympanogramChart
         $w = self::W;
         $h = self::H;
         $out = [];
+        /** @var Ink|null $ink */
+        $ink = $this->options['ink'] ?? null;
+        // On paper like the clinic's own report: no frame around the plot, an even dark grid.
+        [$gridLine, $gridDash] = $ink ? ['#777', ''] : ['#bdbdbd', ' stroke-dasharray="2 3"'];
+        $size = $ink ? 13.5 : 12;
 
         $out[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {$w} {$h}\" class=\"oto-tympanogram\" role=\"img\" aria-label=\"".ucfirst($this->side).' ear tympanogram" font-family="Arial, Helvetica, sans-serif">';
-        $out[] = "<defs><linearGradient id=\"{$id}-bg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"{$tint}\" stop-opacity=\"".(($this->options['tinted'] ?? true) ? '0.75' : '0').'"/></linearGradient></defs>';
-        $out[] = "<rect x=\"{$left}\" y=\"{$top}\" width=\"{$pw}\" height=\"{$ph}\" fill=\"url(#{$id}-bg)\" stroke=\"#3d3d3d\" stroke-width=\"1.2\"/>";
+        if (! $ink) {
+            $out[] = "<defs><linearGradient id=\"{$id}-bg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"{$tint}\" stop-opacity=\"".(($this->options['tinted'] ?? true) ? '0.75' : '0').'"/></linearGradient></defs>';
+        }
+        $out[] = "<rect x=\"{$left}\" y=\"{$top}\" width=\"{$pw}\" height=\"{$ph}\" fill=\"".($ink ? '#fff' : "url(#{$id}-bg)")."\" stroke=\"".($ink ? 'none' : '#3d3d3d')."\" stroke-width=\"1.2\"/>";
 
         // Horizontal grid at whole ml, labelled on both sides like the Diagnostic Suite.
         foreach ([0, 1, 2, 3] as $ml) {
             $y = $this->y($ml);
-            $stroke = $ml === 0 ? '#3d3d3d' : '#bdbdbd';
+            $stroke = $ml === 0 ? '#3d3d3d' : $gridLine;
             $out[] = "<line x1=\"{$left}\" y1=\"{$y}\" x2=\"{$right}\" y2=\"{$y}\" stroke=\"{$stroke}\" stroke-width=\"".($ml === 0 ? 1.1 : 0.8).'"/>';
-            $out[] = '<text x="'.($left - 8).'" y="'.($y + 4)."\" text-anchor=\"end\" font-size=\"12\" fill=\"#222\">{$ml}</text>";
-            $out[] = '<text x="'.($right + 8).'" y="'.($y + 4)."\" font-size=\"12\" fill=\"#222\">{$ml}</text>";
+            $out[] = '<text x="'.($left - 8).'" y="'.($y + 4)."\" text-anchor=\"end\" font-size=\"{$size}\" fill=\"#222\">{$ml}</text>";
+            $out[] = '<text x="'.($right + 8).'" y="'.($y + 4)."\" font-size=\"{$size}\" fill=\"#222\">{$ml}</text>";
         }
 
         foreach ([-300, 300] as $p) {
             $x = $this->x($p);
-            $out[] = "<line x1=\"{$x}\" y1=\"{$top}\" x2=\"{$x}\" y2=\"{$bottom}\" stroke=\"#9e9e9e\" stroke-width=\"0.8\" stroke-dasharray=\"2 3\"/>";
+            $out[] = "<line x1=\"{$x}\" y1=\"{$top}\" x2=\"{$x}\" y2=\"{$bottom}\" stroke=\"".($ink ? $gridLine : '#9e9e9e')."\" stroke-width=\"0.8\"{$gridDash}/>";
         }
         $x0 = $this->x(0);
         $out[] = "<line x1=\"{$x0}\" y1=\"{$top}\" x2=\"{$x0}\" y2=\"{$bottom}\" stroke=\"#3d3d3d\" stroke-width=\"1.1\"/>";
 
-        $out[] = '<text x="'.$left.'" y="'.($bottom + 18).'" text-anchor="middle" font-size="12" fill="#222">-600</text>';
-        $out[] = '<text x="'.$this->x(-300).'" y="'.($bottom + 18).'" text-anchor="middle" font-size="12" fill="#222">-300</text>';
-        $out[] = '<text x="'.$this->x(300).'" y="'.($bottom + 18).'" text-anchor="middle" font-size="12" fill="#222">300 daPa</text>';
-        $out[] = '<text x="'.($left - 8).'" y="'.($top - 10).'" font-size="12" fill="#222">ml</text>';
-        $out[] = '<text x="'.($right - 4).'" y="'.($top - 10).'" font-size="12" fill="#222">ml</text>';
+        $out[] = '<text x="'.$left.'" y="'.($bottom + 18).'" text-anchor="middle" font-size="'.$size.'" fill="#222">-600</text>';
+        $out[] = '<text x="'.$this->x(-300).'" y="'.($bottom + 18).'" text-anchor="middle" font-size="'.$size.'" fill="#222">-300</text>';
+        $out[] = '<text x="'.$this->x(300).'" y="'.($bottom + 18).'" text-anchor="middle" font-size="'.$size.'" fill="#222">300 daPa</text>';
+        $out[] = '<text x="'.($left - 8).'" y="'.($top - 10).'" font-size="'.$size.'" fill="#222">ml</text>';
+        $out[] = '<text x="'.($right - 4).'" y="'.($top - 10).'" font-size="'.$size.'" fill="#222">ml</text>';
 
         if ($this->options['normative_box'] ?? true) {
             [$p1, $p2] = Jerger::NORMAL_PRESSURE;
@@ -144,7 +151,8 @@ class TympanogramChart
             $out[] = "<polyline points=\"{$points}\" fill=\"none\" stroke=\"{$color}\" stroke-width=\"1.6\" stroke-linejoin=\"round\">{$peak}</polyline>";
         }
 
-        if ($this->record?->volume_ml !== null) {
+        // On paper the volume is written below the graph instead of this dark bar.
+        if (! $ink && $this->record?->volume_ml !== null) {
             $vx = $this->x(self::VOLUME_BAR_P) - 6;
             $vy = $this->y((float) $this->record->volume_ml);
             $vh = max(0, $this->y(0) - $vy);
@@ -153,6 +161,6 @@ class TympanogramChart
 
         $out[] = '</svg>';
 
-        return implode('', $out);
+        return $ink?->finish(implode('', $out)) ?? implode('', $out);
     }
 }

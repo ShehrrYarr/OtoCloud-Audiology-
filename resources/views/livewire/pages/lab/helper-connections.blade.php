@@ -3,6 +3,7 @@
 use App\Models\HelperConnection;
 use App\Offline\Laptop;
 use App\Services\AuditLogger;
+use App\Support\ClinicClock;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -123,7 +124,7 @@ new #[Layout('layouts.app')] #[Title('Sentiero')] class extends Component {
                     @forelse ($this->connections as $connection)
                         <tr wire:key="connection-{{ $connection->id }}">
                             <td class="fw-medium">{{ $connection->name }}</td>
-                            <td>{{ $connection->created_at->format('d M Y') }}</td>
+                            <td>{{ ClinicClock::show($connection->created_at)->format('d M Y') }}</td>
                             <td>{{ $connection->last_used_at?->diffForHumans() ?? 'Never' }}</td>
                             <td class="text-end">
                                 <button type="button" @class(['btn btn-sm btn-light text-danger', 'd-none' => Laptop::is()]) aria-label="Disconnect {{ $connection->name }}"

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Lab;
 use App\Models\Patient;
+use App\Support\ClinicClock;
 use Illuminate\Support\Carbon;
 
 /**
@@ -21,7 +22,7 @@ class PersonIdGenerator
     public function next(Lab|int $lab, ?Carbon $date = null): string
     {
         $labId = $lab instanceof Lab ? $lab->id : $lab;
-        $prefix = ($date ?? now())->format('dmy');
+        $prefix = ($date ?? ClinicClock::now())->format('dmy');
 
         $taken = Patient::withoutGlobalScopes()
             ->where('lab_id', $labId)

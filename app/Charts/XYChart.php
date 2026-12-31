@@ -32,6 +32,24 @@ class XYChart
         private array $options = [],
     ) {}
 
+    /** The same graph drawn for paper. */
+    public function forPaper(Ink $ink): self
+    {
+        $copy = clone $this;
+        $copy->options['ink'] = $ink;
+        if ($ink === Ink::Black && count($this->series) > 1) {
+            // Without colours, lines are told apart by their dashes.
+            $dashes = [null, '10 3', '8 3 2 3', '5 5', '12 3 2 3 2 3'];
+            foreach ($copy->series as $i => $series) {
+                if (! isset($series['dash'])) {
+                    $copy->series[$i]['dash'] = array_shift($dashes);
+                }
+            }
+        }
+
+        return $copy;
+    }
+
     public function x(float $value): float
     {
         $axis = $this->axes['x'];
@@ -107,7 +125,7 @@ class XYChart
                 $base = $this->y((float) $series['area_to']);
                 $first = $this->x((float) $points->first()[0]);
                 $last = $this->x((float) $points->last()[0]);
-                $out[] = "<polygon points=\"{$first},{$base} ".$coords->implode(' ')." {$last},{$base}\" fill=\"{$color}\" fill-opacity=\"0.18\" stroke=\"none\"/>";
+                $out[] = "<polygon points=\"{$first},{$base} ".$coords->implode(' ')." {$last},{$base}\" fill=\"{$color}\" fill-opacity=\"".(isset($this->options['ink']) ? 0 : 0.18)."\" stroke=\"none\"/>";
             }
 
             if ($points->count() > 1 && ($series['line'] ?? true)) {
@@ -123,7 +141,9 @@ class XYChart
         $out[] = $this->legend();
         $out[] = '</svg>';
 
-        return implode("\n", array_filter($out));
+        $drawing = implode("\n", array_filter($out));
+
+        return isset($this->options['ink']) ? $this->options['ink']->finish(str_replace('#d5d5d5', '#999', $drawing)) : $drawing;
     }
 
     private function marker(string $type, float $x, float $y, string $color): string
@@ -195,7 +215,7 @@ class XYChart
         return new self(
             self::frequencyAxes(500, 10000, ['y' => ['min' => -20, 'max' => 40, 'step' => 10, 'label' => 'dB SPL']]),
             [
-                ['label' => 'Noise floor', 'color' => '#8d8d8d', 'marker' => 'none', 'area_to' => -20, 'points' => $bands->map(fn ($r, $f) => [$f, $r['noise'] ?? null])->values()->all()],
+                ['label' => 'Noise floor', 'color' => '#8d8d8d', 'dash' => '2 3', 'marker' => 'none', 'area_to' => -20, 'points' => $bands->map(fn ($r, $f) => [$f, $r['noise'] ?? null])->values()->all()],
                 ['label' => 'DP '.($ear === 'right' ? 'Right' : 'Left'), 'color' => $color, 'marker' => $ear === 'right' ? 'circle' : 'x', 'points' => $bands->map(fn ($r, $f) => [$f, $r['dp'] ?? null])->values()->all()],
             ],
             ['title' => ucfirst($ear).' DP-gram'],

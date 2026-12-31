@@ -56,7 +56,7 @@ class AudiogramChart
     /**
      * @param  'right'|'left'  $side
      * @param  Collection<int, AudiogramPoint>  $points  all points of the session (filtered here)
-     * @param  array{title?: string, hf?: bool, overlays?: list<string>, hide_unmasked?: bool, offset_bone?: bool, id?: string, tinted?: bool, scale?: HearingScale}  $options
+     * @param  array{title?: string, hf?: bool, overlays?: list<string>, hide_unmasked?: bool, offset_bone?: bool, id?: string, tinted?: bool, scale?: HearingScale, ink?: Ink|null}  $options  'ink': drawn for paper
      */
     public function __construct(
         private string $side,
@@ -130,9 +130,12 @@ class AudiogramChart
         $h = self::H;
 
         $svg = [];
-        $svg[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {$w} {$h}\" class=\"oto-audiogram\" role=\"img\" aria-labelledby=\"{$id}-title\" font-family=\"Arial, Helvetica, sans-serif\">";
+        // On paper all frequencies are written below the graph, so the strip above it is left out.
+        $view = $this->ink() ? '0 30 '.$w.' '.($h - 30) : "0 0 {$w} {$h}";
+        $svg[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{$view}\" class=\"oto-audiogram\" role=\"img\" aria-labelledby=\"{$id}-title\" font-family=\"Arial, Helvetica, sans-serif\">";
         $svg[] = "<title id=\"{$id}-title\">{$title} audiogram</title>";
-        $svg[] = $this->defs($id, $ear);
+        // No gradient on paper: printers turn even a faint one into dots.
+        $svg[] = $this->ink() ? '' : $this->defs($id, $ear);
         $svg[] = $this->frame($id);
 
         foreach ($this->options['overlays'] ?? [] as $overlay) {
@@ -145,11 +148,17 @@ class AudiogramChart
             };
         }
 
-        $svg[] = $this->grid($hf);
+        $svg[] = $this->ink() ? $this->paperGrid($hf) : $this->grid($hf);
         $svg[] = $this->series();
         $svg[] = '</svg>';
+        $drawing = implode("\n", array_filter($svg));
 
-        return implode("\n", array_filter($svg));
+        return $this->ink()?->finish($drawing) ?? $drawing;
+    }
+
+    private function ink(): ?Ink
+    {
+        return $this->options['ink'] ?? null;
     }
 
     private function defs(string $id, string $ear): string
@@ -179,7 +188,7 @@ class AudiogramChart
         $pw = self::W - self::LEFT - self::RIGHT;
         $ph = self::H - self::TOP - self::BOTTOM;
 
-        return "<rect x=\"{$x}\" y=\"{$y}\" width=\"{$pw}\" height=\"{$ph}\" fill=\"url(#{$id}-bg)\" stroke=\"#3d3d3d\" stroke-width=\"1.2\"/>";
+        return "<rect x=\"{$x}\" y=\"{$y}\" width=\"{$pw}\" height=\"{$ph}\" fill=\"".($this->ink() ? '#fff' : "url(#{$id}-bg)")."\" stroke=\"#3d3d3d\" stroke-width=\"1.2\"/>";
     }
 
     private function grid(bool $hf): string
@@ -226,6 +235,37 @@ class AudiogramChart
 
         $out[] = '<text x="'.($left + 8).'" y="'.($bottom - 8).'" font-size="13" fill="#222">dB HL</text>';
         $out[] = '<text x="'.($right - 8).'" y="'.($top + 18).'" text-anchor="end" font-size="13" fill="#222">kHz</text>';
+
+        return '<g class="oto-grid">'.implode('', $out).'</g>';
+    }
+
+    /** The clinic's own report: an even dark grid, and the frequencies below it in two rows. */
+    private function paperGrid(bool $hf): string
+    {
+        $out = [];
+        $top = self::TOP;
+        $bottom = self::H - self::BOTTOM;
+        $left = self::LEFT;
+        $right = $this->plotRight();
+        $line = fn (float $x1, float $y1, float $x2, float $y2) => "<line x1=\"{$x1}\" y1=\"{$y1}\" x2=\"{$x2}\" y2=\"{$y2}\" stroke=\"#555\" stroke-width=\"0.7\"/>";
+        $text = fn (float $x, float $y, string $label, string $anchor = 'middle', float $size = 13.5) => "<text x=\"{$x}\" y=\"{$y}\" text-anchor=\"{$anchor}\" font-size=\"{$size}\" fill=\"#000\">{$label}</text>";
+        $name = fn (int $f) => preg_replace('/^0(?=\.)/', '', (string) ($f / 1000));
+
+        for ($db = self::MIN_DB; $db <= self::MAX_DB; $db += 10) {
+            $out[] = $line($left, $this->y($db), $right, $this->y($db));
+            $out[] = $text($left - 6, $this->y($db) + 4.5, (string) $db, 'end');
+        }
+        foreach (self::frequencies($hf) as $f) {
+            $x = $this->x($f);
+            $out[] = $line($x, $top, $x, $bottom);
+            if ($f <= 8000) {
+                $out[] = $text($x, $bottom + (in_array($f, [1000, 2000, 4000, 8000], true) ? 31 : 16), $name($f));
+            } elseif (in_array($f, [10000, 12500, 16000, 20000], true)) {
+                $out[] = $text($x, $bottom + 16, $name($f), size: 10);
+            }
+        }
+        $out[] = $text($left + 6, $this->y(0) - 7, 'dB HL', 'start');
+        $out[] = $text($right - 5, $bottom - 7, 'kHz', 'end');
 
         return '<g class="oto-grid">'.implode('', $out).'</g>';
     }
@@ -401,7 +441,7 @@ class AudiogramChart
         foreach ($scale->bands(self::MIN_DB, self::MAX_DB) as [$from, $to, $label]) {
             $y = $this->y($from);
             $h = $this->y($to) - $y;
-            $fill = self::SEVERITY_FILLS[$label] ?? '#f5f5f5';
+            $fill = $this->ink() ? '#ffffff' : self::SEVERITY_FILLS[$label] ?? '#f5f5f5';
             $out[] = "<rect x=\"{$left}\" y=\"{$y}\" width=\"{$width}\" height=\"{$h}\" fill=\"{$fill}\" opacity=\"0.85\"/>";
             // Thin bands (ASHA "Slight" is 10 dB) still fit a 10px label.
             $out[] = '<text x="'.($this->plotRight() - 6).'" y="'.($y + $h / 2 + 4).'" text-anchor="end" font-size="10" fill="#777" font-style="italic">'.$label.'</text>';
@@ -418,7 +458,7 @@ class AudiogramChart
         $lower = [[6000, 42], [4000, 50], [3000, 53], [2000, 56], [1000, 58], [500, 60], [250, 55]];
         $points = collect([...$upper, ...$lower])->map(fn ($p) => $this->x($p[0]).','.$this->y($p[1]))->implode(' ');
 
-        return "<g class=\"oto-overlay-banana\"><polygon points=\"{$points}\" fill=\"#f6d365\" fill-opacity=\"0.45\" stroke=\"#e0a800\" stroke-opacity=\"0.6\"/>"
+        return "<g class=\"oto-overlay-banana\"><polygon points=\"{$points}\" fill=\"#f6d365\" fill-opacity=\"".($this->ink() ? 0 : 0.45)."\" stroke=\"#e0a800\" stroke-opacity=\"0.6\"/>"
             .'<text x="'.$this->x(1000).'" y="'.$this->y(40).'" text-anchor="middle" font-size="10" fill="#8a6d1f">speech</text></g>';
     }
 

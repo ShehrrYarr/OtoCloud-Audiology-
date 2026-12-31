@@ -129,7 +129,7 @@ it('writes page 1 like the clinic does', function () {
         ->and(($this->pages)())->toContain('abr_curves', 'abr_tables', 'teoae_curves');
 
     $html = $this->get(route('lab.reports.preview', [$this->session, 'template' => 'clinical']))->assertOk()->getContent();
-    expect($html)->toContain('AUDITORY BRAINSTEM RESPONSE', '6.00 / 0.400', '4.9 kΩ', '1800/0', '41 nV', 'Auropalpebral Reflexes', 'class="r-note"', 'Grey: normal range, adult');
+    expect($html)->toContain('AUDITORY BRAINSTEM RESPONSE', '6.00 / 0.400', '4.9 kΩ', '1800/0', '41 nV', 'Auropalpebral Reflexes', 'class="r-note"', 'Dashed boxes: normal range, adult');
 });
 
 it('leaves out the reflex row until it was tested', function () {

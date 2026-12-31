@@ -318,7 +318,7 @@ new #[PageLayout('layouts.app')] class extends Component {
                     <div class="col-lg-8 col-xxl-9">
                         <div class="oto-designer-viewport" x-ref="viewport" x-on:pointerdown.self="selectedId = null" tabindex="0" role="region" aria-label="Report page">
                             <div class="oto-designer-sizer" :style="`width:${pageSize[0] * scale}px;height:${pageSize[1] * scale}px`" x-on:pointerdown.self="selectedId = null">
-                                <div class="oto-report oto-page oto-designer-page" x-ref="page"
+                                <div class="oto-report oto-page oto-designer-page {{ \App\Charts\Ink::forLab(auth()->user()->lab) === \App\Charts\Ink::Black ? 'is-black' : '' }}" x-ref="page"
                                      :class="{ 'is-landscape': layout.orientation === 'landscape', 'show-grid': showGrid }"
                                      :style="`transform: scale(${zoom});`"
                                      x-on:dragover.prevent="$event.dataTransfer.dropEffect = 'copy'"

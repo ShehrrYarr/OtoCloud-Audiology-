@@ -5,6 +5,7 @@ use App\Enums\ServiceType;
 use App\Models\Appointment;
 use App\Models\Patient;
 use App\Services\AuditLogger;
+use App\Support\ClinicClock;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -48,8 +49,8 @@ new #[Layout('layouts.app')] #[Title('Appointments')] class extends Component {
     public function appointments()
     {
         return Appointment::with('patient')
-            ->when($this->view === 'upcoming', fn ($q) => $q->where('scheduled_at', '>=', now()->startOfDay())->orderBy('scheduled_at'))
-            ->when($this->view === 'past', fn ($q) => $q->where('scheduled_at', '<', now()->startOfDay())->orderByDesc('scheduled_at'))
+            ->when($this->view === 'upcoming', fn ($q) => $q->where('scheduled_at', '>=', ClinicClock::now()->startOfDay())->orderBy('scheduled_at'))
+            ->when($this->view === 'past', fn ($q) => $q->where('scheduled_at', '<', ClinicClock::now()->startOfDay())->orderByDesc('scheduled_at'))
             ->when($this->view === 'all', fn ($q) => $q->orderByDesc('scheduled_at'))
             ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->when(trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q
@@ -91,7 +92,7 @@ new #[Layout('layouts.app')] #[Title('Appointments')] class extends Component {
     {
         $this->resetForm();
         $this->patient_id = $patientId;
-        $this->scheduled_at = now()->addDay()->setTime(10, 0)->format('Y-m-d\TH:i');
+        $this->scheduled_at = ClinicClock::now()->addDay()->setTime(10, 0)->format('Y-m-d\TH:i');
         $this->dispatch('open-modal', name: 'appointment');
     }
 

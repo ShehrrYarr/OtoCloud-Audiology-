@@ -501,7 +501,7 @@ new #[Layout('layouts.app')] class extends Component {
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="af-phone">Phone</label>
-                        <input id="af-phone" type="text" wire:model="admin.phone" class="form-control">
+                        <input id="af-phone" type="text" data-dashes="phone" wire:model="admin.phone" class="form-control">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="af-password">Password @if (! $editingId)<span class="text-danger">*</span>@endif</label>

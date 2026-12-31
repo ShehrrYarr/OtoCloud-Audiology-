@@ -4,6 +4,7 @@ use App\Enums\JournalEntryType;
 use App\Models\Patient;
 use App\Models\PatientJournal;
 use App\Services\AuditLogger;
+use App\Support\ClinicClock;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -113,7 +114,7 @@ new class extends Component {
     {
         $this->reset('editingId', 'title', 'body', 'visible_to_patient');
         $this->entry_type = JournalEntryType::Note->value;
-        $this->recorded_at = now()->format('Y-m-d\TH:i');
+        $this->recorded_at = ClinicClock::now()->format('Y-m-d\TH:i');
         $this->resetValidation();
     }
 }; ?>

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Lab\PatientListController;
 use App\Http\Controllers\Lab\ReportController;
 use App\Http\Controllers\Ops\ImpersonationController;
 use App\Http\Controllers\Portal\ReportController as PortalReportController;
@@ -89,8 +90,14 @@ Route::prefix('{lab}')->where(['lab' => Lab::slugRoutePattern()])->middleware('s
         // Reports
         Volt::route('/reports', 'pages.lab.reports')->name('reports');
         Volt::route('/report-designer', 'pages.lab.report-designer')->name('report-designer');
+        Route::post('/reports/paper', [ReportController::class, 'paper'])->name('reports.paper');
         Route::get('/reports/{session}/preview', [ReportController::class, 'preview'])->name('reports.preview');
         Route::get('/reports/{session}/pdf', [ReportController::class, 'pdf'])->middleware('throttle:30,1')->name('reports.pdf');
+
+        // Patients per month, with filters, on paper and as an Excel file
+        Volt::route('/patient-list', 'pages.lab.patient-list')->name('patient-list');
+        Route::get('/patient-list/print', [PatientListController::class, 'print'])->name('patient-list.print');
+        Route::get('/patient-list/excel', [PatientListController::class, 'excel'])->middleware('throttle:20,1')->name('patient-list.excel');
 
         Volt::route('/settings', 'pages.lab.settings')->name('settings');
         Volt::route('/settings/doctors', 'pages.lab.doctors')->name('doctors');

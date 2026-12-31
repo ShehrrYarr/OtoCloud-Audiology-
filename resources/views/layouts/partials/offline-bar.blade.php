@@ -1,3 +1,4 @@
+{{-- The #oto-laptop in the link tells the website that this computer can switch by itself (laptop-switch.js). --}}
 {{-- On a clinic's laptop: where you are working, and what is not on the website yet (asked every 10 s). --}}
 <div class="oto-offline-bar mb-3" role="status"
      x-data="{
@@ -16,7 +17,7 @@
         <span x-show="s?.online && s?.waiting" x-cloak>Sending <span x-text="s?.waiting"></span> to the website…</span>
         <span x-show="s?.online && !s?.waiting" x-cloak>Everything is sent.</span>
     </span>
-    <a x-show="s?.website" x-cloak :href="s?.website" class="btn btn-sm btn-success ms-auto">Continue on the website</a>
+    <a x-show="s?.website" x-cloak :href="s?.website + '#oto-laptop'" class="btn btn-sm btn-success ms-auto">Continue on the website</a>
     <span x-show="s && s.days >= {{ \App\Offline\Laptop::REMIND_AFTER_DAYS }}" x-cloak class="oto-offline-late">
         <span x-show="s?.days < {{ \App\Offline\Laptop::DAYS }}">No contact with the website for <span x-text="s?.days"></span> days. Please connect to the internet once, so that nothing is lost.</span>
         <span x-show="s?.days >= {{ \App\Offline\Laptop::DAYS }}">{{ \App\Offline\OfflineTooLong::MESSAGE }}</span>

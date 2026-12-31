@@ -869,11 +869,22 @@ html.oto-conn-shown body { padding-top: 2.6rem; }
 
 /* ---------- Working without internet (app/Offline) ---------- */
 .oto-conn-offline a { color: #fff; font-weight: 600; text-decoration: underline; margin-left: .35rem; }
+.oto-conn-link { background: none; border: 0; padding: 0; margin-left: .6rem; color: inherit; font: inherit; text-decoration: underline; }
 .oto-offline-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; padding: .45rem .85rem; border-radius: .5rem; font-size: .8125rem; background: var(--bs-info-bg-subtle); color: var(--bs-body-color); border: 1px solid var(--bs-info-border-subtle); }
 .oto-offline-late { flex-basis: 100%; font-weight: 600; color: var(--bs-danger-text-emphasis); }
 .oto-pin { letter-spacing: .6em; padding-inline-start: 1.35em; }
 .oto-steps section + section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--bs-border-color); }
 .oto-guide li + li { margin-top: .6rem; }
+
+/* ---------- Dashboard: patients per month ---------- */
+.oto-month { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 2.75rem 4.25rem; align-items: center; gap: .75rem; padding: .3rem 1.25rem; color: var(--bs-body-color); text-decoration: none; }
+.oto-month:hover { background: var(--bs-tertiary-bg); color: var(--bs-body-color); }
+.oto-month:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.oto-month-track { display: block; height: 14px; }
+.oto-month-bar { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--bs-primary); }
+.oto-month-total { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.oto-month-new { font-size: .8125rem; color: var(--bs-secondary-color); white-space: nowrap; }
+@media (max-width: 575.98px) { .oto-month { grid-template-columns: 4.25rem minmax(0, 1fr) 2rem 3.75rem; gap: .5rem; padding-inline: 1rem; } }
 
 /* ---------- Page transitions (resources/js/ux/transitions.js) ---------- */
 [data-page-content] { transition: opacity .12s ease; }

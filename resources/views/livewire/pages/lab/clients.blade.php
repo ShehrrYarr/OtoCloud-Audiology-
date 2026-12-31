@@ -6,6 +6,7 @@ use App\Models\Patient;
 use App\Services\AuditLogger;
 use App\Services\PortalAccountManager;
 use App\Support\ClientOptions;
+use App\Support\ClinicClock;
 use App\Support\DoctorNames;
 use App\Support\Identifiers;
 use Illuminate\Support\Facades\Storage;
@@ -492,6 +493,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
                                     <label for="{{ $field }}" class="col-sm-4 col-form-label text-sm-end py-0">{{ $label }}</label>
                                     <div class="col-sm-8">
                                         <input type="{{ $field === 'email' ? 'email' : 'text' }}" id="{{ $field }}" wire:model="form.{{ $field }}" placeholder="{{ $placeholder }}"
+                                               @if ($field !== 'email') data-dashes="{{ $field }}" inputmode="{{ $field === 'cnic' ? 'numeric' : 'tel' }}" autocomplete="off" @endif
                                                class="form-control @error('form.'.$field) is-invalid @enderror">
                                         @error('form.'.$field) <div class="invalid-feedback">{{ $message }}</div> @enderror
                                     </div>
@@ -578,7 +580,7 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
 
                             @if ($current)
                                 <div class="border-top pt-4 mt-4 fs-13 text-muted">
-                                    <div>Added {{ $current->created_at->format('d M Y') }}</div>
+                                    <div>Added {{ ClinicClock::show($current->created_at)->format('d M Y') }}</div>
                                     <div>Age {{ $current->age() }} · {{ $current->gender->label() }}</div>
                                 </div>
                             @endif

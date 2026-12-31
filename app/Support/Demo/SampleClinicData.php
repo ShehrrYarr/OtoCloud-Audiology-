@@ -22,6 +22,7 @@ use App\Models\PatientJournal;
 use App\Models\TympanometryRecord;
 use App\Models\User;
 use App\Services\PortalAccountManager;
+use App\Support\ClinicClock;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 
@@ -264,7 +265,7 @@ class SampleClinicData
             'entry_type' => JournalEntryType::Note,
             'title' => 'Client registered',
             'body' => 'Case history taken. Referred by '.($row['profile'] === 'aswad' ? 'paediatrician' : 'self').'.',
-            'recorded_at' => $row['session_at'] ? Carbon::parse($row['session_at'])->subMinutes(20) : now(),
+            'recorded_at' => $row['session_at'] ? Carbon::parse($row['session_at'])->subMinutes(20) : ClinicClock::now(),
         ]);
 
         if ($row['profile'] && $row['profile'] !== 'normal') {
@@ -289,7 +290,7 @@ class SampleClinicData
         Appointment::create([
             'patient_id' => $patient->id,
             'service_type' => [ServiceType::FullAudiometry, ServiceType::HearingAidFitting, ServiceType::Tympanometry, ServiceType::Consultation, ServiceType::HearingScreening][$index],
-            'scheduled_at' => now()->addDays($index + 1)->setTime(10 + $index, 0),
+            'scheduled_at' => ClinicClock::now()->addDays($index + 1)->setTime(10 + $index, 0),
             'status' => $index % 2 === 0 ? AppointmentStatus::Confirmed : AppointmentStatus::Pending,
             'notes' => $index === 0 ? 'Post-treatment re-test.' : null,
         ]);

@@ -4,6 +4,7 @@ use App\Enums\SessionStatus;
 use App\Models\AudiologySession;
 use App\Models\Patient;
 use App\Services\AuditLogger;
+use App\Support\ClinicClock;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -108,7 +109,7 @@ new #[Layout('layouts.app')] class extends Component {
         $session = AudiologySession::create([
             'patient_id' => $this->patientId,
             'protocol_name' => $this->test === 'imp' ? 'Tymp 226' : 'Diagnostic Suite',
-            'session_datetime' => now(),
+            'session_datetime' => ClinicClock::now(),
             'examiner_name' => $this->defaultExaminer(),
             'status' => SessionStatus::Draft,
         ]);

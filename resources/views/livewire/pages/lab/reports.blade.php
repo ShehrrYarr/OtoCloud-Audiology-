@@ -3,6 +3,7 @@
 use App\Diagnostics\Catalog;
 use App\Models\AudiologySession;
 use App\Models\Patient;
+use App\Offline\Laptop;
 use App\Reports\BlockCatalog;
 use App\Reports\ClinicalReport;
 use App\Reports\TemplateRepository;
@@ -22,9 +23,9 @@ new #[Layout('layouts.app')] class extends Component {
     #[Url(as: 'template')]
     public string $templateKey = '';
 
-    /** Clinical report only: letterhead paper, printed header and footer, or neither. */
-    #[Url(except: 'letterhead')]
-    public string $paper = 'letterhead';
+    /** Clinical report only: letterhead paper, printed header and footer, or neither. Starts with the one used last. */
+    #[Url]
+    public string $paper = '';
 
     public string $search = '';
 
@@ -45,7 +46,7 @@ new #[Layout('layouts.app')] class extends Component {
         if (! $templates->find($lab, $this->templateKey)) {
             $this->templateKey = $templates->defaultKey($lab);
         }
-        $this->paper = ClinicalReport::paper($this->paper);
+        $this->paper = ClinicalReport::paper($this->paper, $lab);
     }
 
     public function rendering($view): void
@@ -113,6 +114,13 @@ new #[Layout('layouts.app')] class extends Component {
     public function updatedPaper(): void
     {
         $this->paper = ClinicalReport::paper($this->paper);
+        $lab = auth()->user()->lab;
+        // A laptop that was offline for too long can still print, but remembers nothing new.
+        if ($lab->setting('reports.paper') !== $this->paper && ! Laptop::isExpired()) {
+            $settings = $lab->settings_json ?? [];
+            data_set($settings, 'reports.paper', $this->paper);
+            $lab->update(['settings_json' => $settings]);
+        }
     }
 
     /** Address parameters for the preview and the PDF. */

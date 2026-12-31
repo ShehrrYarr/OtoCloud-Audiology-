@@ -2,6 +2,7 @@
 
 namespace App\Reports;
 
+use App\Charts\Ink;
 use App\Models\AudiologySession;
 use App\Models\Lab;
 use App\Reports\Pdf\PdfRenderer;
@@ -14,12 +15,13 @@ final class ReportBuilder
         private PdfRenderer $pdf,
     ) {}
 
-    public function html(AudiologySession $session, array $template, bool $forPdf = false, array $toolbar = [], ?string $paper = null): string
+    public function html(AudiologySession $session, array $template, bool $forPdf = false, array $toolbar = [], ?string $paper = null, ?array $margins = null): string
     {
         $context = ReportContext::forSession($session, embedAssets: $forPdf);
         $dynamic = $template['dynamic'] ?? false;
-        $paper = $dynamic ? ClinicalReport::paper($paper) : null;
-        $layout = $dynamic ? ClinicalReport::layout($context, $paper) : $template['layout'];
+        $paper = $dynamic ? ClinicalReport::paper($paper, $context->lab) : null;
+        $margins = $dynamic ? $margins ?? ClinicalReport::margins($context->lab, $paper) : null;
+        $layout = $dynamic ? ClinicalReport::layout($context, $paper, $margins) : $template['layout'];
         $context->pageCount = count($layout['pages']);
 
         $pages = [];
@@ -45,13 +47,20 @@ final class ReportBuilder
             'papers' => $dynamic ? ($toolbar['papers'] ?? []) : [],
             'paper' => $paper,
             'flow' => str_contains(implode('', $pages), 'class="r-flow"'),
-            'letterhead' => $paper === 'letterhead' ? ClinicalReport::margins($context->lab, $paper) : null,
+            'black' => $context->ink() === Ink::Black,
+            'letterhead' => $paper === 'letterhead' ? $margins : null,
+            // Where the content starts and ends, when the clinic may move it (null in the patient portal).
+            'edges' => $dynamic && isset($toolbar['edges_url']) && ClinicalReport::hasMovableMargins($paper) ? [
+                'margins' => $margins, 'default' => ClinicalReport::defaultMargins($paper), 'range' => ClinicalReport::MARGIN_RANGE,
+                'room' => Layout::size('portrait', $layout['size'])[1] - ClinicalReport::MIN_CONTENT,
+            ] : null,
+            'edgesUrl' => $toolbar['edges_url'] ?? null,
         ])->render();
     }
 
-    public function pdf(AudiologySession $session, array $template, ?string $paper = null): string
+    public function pdf(AudiologySession $session, array $template, ?string $paper = null, ?array $margins = null): string
     {
-        return $this->pdf->render($this->html($session, $template, forPdf: true, paper: $paper), $template['layout']['orientation'], ($template['dynamic'] ?? false) ? ClinicalReport::size(Lab::findOrFail($session->lab_id)) : 'a4');
+        return $this->pdf->render($this->html($session, $template, forPdf: true, paper: $paper, margins: $margins), $template['layout']['orientation'], ($template['dynamic'] ?? false) ? ClinicalReport::size(Lab::findOrFail($session->lab_id)) : 'a4');
     }
 
     public function filename(AudiologySession $session, array $template): string

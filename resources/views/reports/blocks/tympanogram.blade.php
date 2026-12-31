@@ -6,25 +6,20 @@
     $type = $record?->type();
     $chart = new TympanogramChart($o['ear'], $record, [
         'normative_box' => $o['normative_box'] && $probe === 226,
-        'tinted' => $o['tinted'],
+        'ink' => $ctx->ink(),
         'id' => 't'.$block['id'].\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(5)),
     ]);
 @endphp
-<div class="r-col">
+<div class="r-col r-frame">
     @if ($o['show_title'])
-        <div class="r-chart-title {{ $o['ear'] === 'right' ? 'r-right' : 'r-left' }}">{{ ucfirst($o['ear']) }} · Tymp {{ $probe }} Hz</div>
+        <div class="r-chart-title">Tymp {{ $probe }} Hz {{ ucfirst($o['ear']) }}</div>
     @endif
     <div class="r-grow">{!! $chart->render() !!}</div>
     @if ($o['show_values'])
-        <table class="r-table" style="font-size:7.5pt;margin-top:0.8mm">
-            <tr><th>Volume</th><th>Pressure</th><th>Compliance</th><th>Gradient</th><th>Type</th></tr>
-            <tr>
-                <td>{{ $record?->volume_ml !== null ? $record->volume_ml.' ml' : '—' }}</td>
-                <td>{{ $record?->pressure_dapa !== null ? $record->pressure_dapa.' daPa' : '—' }}</td>
-                <td>{{ $record?->compliance_ml !== null ? $record->compliance_ml.' ml' : '—' }}</td>
-                <td>{{ $record?->gradient_dapa !== null ? $record->gradient_dapa.' daPa' : '—' }}</td>
-                <td><strong>{{ $type ?? '—' }}</strong></td>
-            </tr>
-        </table>
+        <div class="r-values">
+            @foreach (['Volume' => [$record?->volume_ml, 'ml'], 'Pressure' => [$record?->pressure_dapa, 'daPa'], 'Compliance' => [$record?->compliance_ml, 'ml'], 'Gradient' => [$record?->gradient_dapa, 'daPa'], 'Type' => [$type, '']] as $label => [$value, $unit])
+                <div>{{ $label }}: <b>{{ $value === null ? '—' : trim("{$value} {$unit}") }}</b></div>
+            @endforeach
+        </div>
     @endif
 </div>

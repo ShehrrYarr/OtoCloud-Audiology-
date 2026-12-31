@@ -100,7 +100,7 @@ final class BlockCatalog
                     'person_id' => 'Person ID', 'first_name' => 'First name', 'last_name' => 'Last name', 'gender' => 'Gender',
                     'birth_date' => 'Birth date', 'age' => 'Age', 'mobile' => 'Mobile', 'cnic' => 'CNIC',
                 ], 'default' => ['person_id', 'first_name', 'last_name', 'gender']],
-                'style' => ['type' => 'select', 'label' => 'Style', 'options' => ['card' => 'Rounded card', 'plain' => 'Plain'], 'default' => 'card'],
+                'style' => ['type' => 'select', 'label' => 'Style', 'options' => ['card' => 'Rounded card, in one row', 'box' => 'Box, under each other', 'plain' => 'Plain'], 'default' => 'card'],
                 ...$text(9),
             ]],
             'referral' => ['label' => 'Referred by', 'group' => 'general', 'icon' => 'ri-stethoscope-line', 'w' => 190, 'h' => 5, 'options' => [
@@ -179,7 +179,6 @@ final class BlockCatalog
                 'hf' => ['type' => 'select', 'label' => 'Graph type', 'options' => ['auto' => 'As in session', 'standard' => '125 Hz – 8 kHz', 'hf' => 'Extended to 20 kHz'], 'default' => 'auto'],
                 'hide_unmasked' => ['type' => 'bool', 'label' => 'Hide unmasked where masked exist', 'default' => false],
                 'offset_bone' => ['type' => 'bool', 'label' => 'Offset bone symbols', 'default' => false],
-                'tinted' => ['type' => 'bool', 'label' => 'Tinted background', 'default' => true],
                 'show_pta' => ['type' => 'bool', 'label' => 'PTA & grade under chart', 'default' => false],
                 'scale' => self::SCALE,
             ]],
@@ -207,7 +206,6 @@ final class BlockCatalog
                 'show_title' => ['type' => 'bool', 'label' => 'Show title', 'default' => true],
                 'normative_box' => ['type' => 'bool', 'label' => 'Normal range box', 'default' => true],
                 'show_values' => ['type' => 'bool', 'label' => 'Values under chart', 'default' => true],
-                'tinted' => ['type' => 'bool', 'label' => 'Tinted background', 'default' => true],
             ]],
             'tymp_table' => ['label' => 'Tymp values', 'group' => 'imp', 'icon' => 'ri-table-2', 'w' => 190, 'h' => 18, 'options' => [
                 'probe' => self::PROBE,

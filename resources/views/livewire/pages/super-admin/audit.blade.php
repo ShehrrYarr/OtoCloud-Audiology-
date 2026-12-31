@@ -2,6 +2,7 @@
 
 use App\Models\AuditLog;
 use App\Models\Lab;
+use App\Support\ClinicClock;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -63,8 +64,8 @@ new #[Layout('layouts.app')] #[Title('Audit log')] class extends Component {
             ->when($term !== '', fn ($q) => $q->where(fn ($q) => $q->where('description', 'like', "%{$term}%")
                 ->orWhere('ip_address', 'like', "%{$term}%")
                 ->orWhereHas('user', fn ($q) => $q->where('name', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%"))))
-            ->when($this->from !== '', fn ($q) => $q->whereDate('created_at', '>=', $this->from))
-            ->when($this->to !== '', fn ($q) => $q->whereDate('created_at', '<=', $this->to))
+            ->when(\App\Support\PatientVisits::day($this->from), fn ($q, $day) => $q->where('created_at', '>=', ClinicClock::startOf($day)))
+            ->when(\App\Support\PatientVisits::day($this->to), fn ($q, $day) => $q->where('created_at', '<', ClinicClock::startOf($day)->addDay()))
             ->when($this->supportOnly, fn ($q) => $q->whereNotNull('impersonator_id'))
             ->latest('created_at')->latest('id') // both, to use the (lab_id|action, created_at) indexes
             ->paginate(25);
@@ -115,7 +116,7 @@ new #[Layout('layouts.app')] #[Title('Audit log')] class extends Component {
                 <tbody>
                     @forelse ($this->logs as $log)
                         <tr wire:key="log-{{ $log->id }}">
-                            <td class="text-nowrap fs-13" title="{{ $log->created_at->toIso8601String() }}">{{ $log->created_at->format('d M Y H:i:s') }}</td>
+                            <td class="text-nowrap fs-13" title="{{ ClinicClock::show($log->created_at)->toIso8601String() }}">{{ ClinicClock::show($log->created_at)->format('d M Y H:i:s') }}</td>
                             <td class="fs-13">{{ $log->lab ? $log->lab->code : '—' }}</td>
                             <td class="fs-13">
                                 {{ $log->user?->name ?? 'System' }}

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SessionStatus;
+use App\Support\ClinicClock;
 use App\Tenancy\BelongsToLab;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -47,7 +48,7 @@ class AudiologySession extends Model
     {
         $born = $this->patient?->birth_date;
 
-        return $born ? (int) $born->diffInYears($this->session_datetime ?? now()) : null;
+        return $born ? (int) $born->diffInYears($this->session_datetime ?? ClinicClock::now()) : null;
     }
 
     public function patient(): BelongsTo

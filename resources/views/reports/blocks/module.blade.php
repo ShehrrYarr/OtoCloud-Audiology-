@@ -66,13 +66,13 @@
             {{-- Tables keep their natural height; the chart takes whatever height is left in the block. --}}
             <div class="r-grow" style="margin-bottom:1mm">
                 @if ($chartType === 'speech')
-                    {!! XYChart::speech($data)->render() !!}
+                    {!! XYChart::speech($data)->forPaper($ctx->ink())->render() !!}
                 @else
                     <div class="r-grid-2 r-grid-fill" style="width:100%;height:100%;{{ count($ears) > 1 ? '' : 'grid-template-columns:1fr' }}">
                         @foreach ($ears as $ear => $earLabel)
                             <div class="r-col">
                                 <div class="r-center r-{{ $ear }}" style="font-weight:700">{{ $earLabel }}</div>
-                                <div class="r-grow">{!! $chartType === 'dpgram' ? XYChart::dpgram($data, $ear)->render() : XYChart::rem($data, $ear)->render() !!}</div>
+                                <div class="r-grow">{!! $chartType === 'dpgram' ? XYChart::dpgram($data, $ear)->forPaper($ctx->ink())->render() : XYChart::rem($data, $ear)->forPaper($ctx->ink())->render() !!}</div>
                             </div>
                         @endforeach
                     </div>

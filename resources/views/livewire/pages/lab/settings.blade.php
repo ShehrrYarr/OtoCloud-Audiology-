@@ -1,5 +1,6 @@
 <?php
 
+use App\Charts\Ink;
 use App\Enums\HearingScale;
 use App\Models\Lab;
 use App\Reports\ClinicalReport;
@@ -35,6 +36,8 @@ new #[Layout('layouts.app')] class extends Component {
 
     public string $paper_size = 'letter';
 
+    public string $ink = 'colour';
+
     public string $letterhead_top = '';
 
     public string $letterhead_bottom = '';
@@ -62,6 +65,7 @@ new #[Layout('layouts.app')] class extends Component {
             'signatory_title' => (string) $lab->setting('reports.signatory_title'),
             'default_template' => $templates->defaultKey($lab),
             'paper_size' => ClinicalReport::size($lab),
+            'ink' => Ink::forLab($lab)->value,
             'letterhead_top' => (string) $lab->setting('reports.letterhead_top', ClinicalReport::LETTERHEAD_TOP),
             'letterhead_bottom' => (string) $lab->setting('reports.letterhead_bottom', ClinicalReport::LETTERHEAD_BOTTOM),
             'categories' => implode("\n", ClientOptions::categories($lab)),
@@ -98,11 +102,12 @@ new #[Layout('layouts.app')] class extends Component {
             'signatory_title' => ['nullable', 'string', 'max:80'],
             'default_template' => ['required', 'string'],
             'paper_size' => ['required', Rule::in(array_keys(ClinicalReport::SIZES))],
+            'ink' => ['required', Rule::enum(Ink::class)],
             'letterhead_top' => ['required', 'numeric', 'between:5,70'],
             'letterhead_bottom' => ['required', 'numeric', 'between:5,90'],
             'categories' => ['nullable', 'string', 'max:2000'],
             'hearing_scale' => ['required', Rule::enum(HearingScale::class)],
-        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale', 'paper_size' => 'paper size', 'letterhead_top' => 'header space', 'letterhead_bottom' => 'footer space']);
+        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale', 'paper_size' => 'paper size', 'ink' => 'printing', 'letterhead_top' => 'header space', 'letterhead_bottom' => 'footer space']);
 
         if (! $this->templates->firstWhere('key', $data['default_template'])) {
             $this->addError('default_template', 'Choose one of your templates.');
@@ -126,6 +131,7 @@ new #[Layout('layouts.app')] class extends Component {
         data_set($settings, 'reports.signatory_title', $data['signatory_title'] ?: null);
         data_set($settings, 'reports.default_template', $data['default_template']);
         data_set($settings, 'reports.paper_size', $data['paper_size']);
+        data_set($settings, 'reports.ink', $data['ink']);
         data_set($settings, 'reports.letterhead_top', (float) $data['letterhead_top']);
         data_set($settings, 'reports.letterhead_bottom', (float) $data['letterhead_bottom']);
         $settings['client_categories'] = $categories;
@@ -275,9 +281,19 @@ new #[Layout('layouts.app')] class extends Component {
                             </select>
                             @error('default_template') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="s-ink">Printing</label>
+                            <select id="s-ink" wire:model="ink" class="form-select @error('ink') is-invalid @enderror" aria-describedby="s-ink-help">
+                                @foreach (Ink::cases() as $choice)
+                                    <option value="{{ $choice->value }}" wire:key="ink-{{ $choice->value }}">{{ $choice->label() }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text" id="s-ink-help">Choose black and white if your clinic has no colour printer. Graphs have a white background in both.</div>
+                            @error('ink') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
                         <div class="col-12">
                             <div class="fw-medium mb-1">Letterhead paper</div>
-                            <p class="text-muted fs-13 mb-2">Space the clinical report leaves blank for your printed header and footer. Measure it on your paper with a ruler.</p>
+                            <p class="text-muted fs-13 mb-2">Space the clinical report leaves blank for your printed header and footer. Measure it on your paper with a ruler, or drag the two lines in the print preview.</p>
                             <div class="row g-3">
                                 <div class="col-md-4">
                                     <label class="form-label" for="s-paper-size">Paper size</label>

@@ -2,6 +2,12 @@
 
 return [
     /*
+    | The clinics' time zone, for every time staff and patients see (App\Support\ClinicClock).
+    | Leave app.timezone on UTC: the sync with the clinics' laptops relies on it.
+    */
+    'timezone' => env('OTOCLOUD_TIMEZONE', 'Asia/Karachi'),
+
+    /*
     | Credentials used by the database seeders and `php artisan demo:reset`.
     | Development/test values only — set real ones in production .env.
     */

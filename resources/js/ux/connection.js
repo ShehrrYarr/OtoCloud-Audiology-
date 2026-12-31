@@ -10,8 +10,13 @@
  *
  * Offline: a red banner while the browser is offline or requests can't reach
  * the server at all; it clears on the next successful request or `online` event.
+ *
+ * On the clinic's offline laptop (laptop-switch.js) the page then moves to OtoCloud on
+ * that laptop after 5 seconds, unless something isn't saved or the user chooses to stay.
+ * There the server is also asked every 20 s, so a dead connection is noticed without a click.
  */
 import { onLivewire } from './livewire-hooks';
+import { canSwitch, hasUnsaved, laptopLink, onLaptop } from './laptop-switch';
 
 const SLOW_MS = 3000;
 const VERY_SLOW_MS = 8000;
@@ -20,12 +25,12 @@ const WINDOW = 5;
 const SLOW_NEEDED = 3;
 const FAST_NEEDED = 3;
 const SNOOZE_MS = 10 * 60 * 1000;
+const SWITCH_SECONDS = 5;
+const HEARTBEAT_MS = 20000;
 const SNOOZE_KEY = 'otocloud:slow-banner-snoozed-until';
 
 // OtoCloud on a clinic's laptop needs no internet, so the browser's own "offline" says nothing there.
-const onLaptop = () => !!document.querySelector('meta[name=oto-laptop]');
-
-const state = { samples: [], slowByTiming: false, offline: !navigator.onLine && !onLaptop() };
+const state = { samples: [], slowByTiming: false, offline: !navigator.onLine && !onLaptop(), stay: false };
 
 const MESSAGES = {
     offline: {
@@ -41,8 +46,39 @@ const MESSAGES = {
 /** Clinics with an offline laptop are pointed to it. */
 function offlineText() {
     if (onLaptop()) return '<strong>OtoCloud on this laptop is not answering.</strong> Open OtoCloud from the desktop icon.';
-    const link = document.querySelector('meta[name=oto-laptop-link]')?.content;
-    return MESSAGES.offline.text + (link ? ` <a href="${link}">Continue on the clinic's laptop</a>` : '');
+    const link = laptopLink();
+    if (!link) return MESSAGES.offline.text;
+    if (!canSwitch()) return `${MESSAGES.offline.text} <a href="${link}">Continue on the clinic's laptop</a>`;
+
+    const open = `<a href="${link}" data-conn-open>Continue on the laptop</a>`;
+    if (state.stay) return `${MESSAGES.offline.text} ${open}`;
+    if (hasUnsaved()) return `<strong>No internet.</strong> Something on this page isn't saved yet, so it stays open. ${open}`;
+    return `<strong>No internet.</strong> OtoCloud on this laptop opens now<span aria-hidden="true"> (<span data-conn-seconds>${SWITCH_SECONDS}</span>)</span>. `
+        + `${open} <button type="button" class="oto-conn-link" data-conn-stay data-no-busy>Stay here</button>`;
+}
+
+let switchTimer = 0;
+
+/** Counts down while the banner offers it; asks the website once more before leaving. */
+function startSwitch() {
+    clearInterval(switchTimer);
+    let left = SWITCH_SECONDS;
+    switchTimer = setInterval(async () => {
+        const seconds = document.querySelector('#oto-connection [data-conn-seconds]');
+        if (!state.offline || !seconds || document.hidden) return clearInterval(switchTimer);
+        if (hasUnsaved()) {
+            clearInterval(switchTimer);
+            return render(true);
+        }
+        left -= 1;
+        seconds.textContent = String(Math.max(0, left));
+        if (left > 0) return;
+        clearInterval(switchTimer);
+        if (await reachable(3000)) return setOffline(false);
+        // Someone may have typed or pressed "Stay here" during that last question.
+        if (state.stay || !state.offline || hasUnsaved()) return render(true);
+        window.location.assign(laptopLink());
+    }, 1000);
 }
 
 function networkHintSlow() {
@@ -70,6 +106,12 @@ function banner() {
         el.setAttribute('role', 'status');
         el.setAttribute('aria-live', 'polite');
         el.addEventListener('click', (event) => {
+            if (event.target.closest('[data-conn-stay]')) {
+                state.stay = true;
+                clearInterval(switchTimer);
+                render(true);
+                return;
+            }
             if (!event.target.closest('[data-conn-dismiss]')) return;
             sessionStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
             render();
@@ -79,10 +121,10 @@ function banner() {
     return el;
 }
 
-function render() {
+function render(force = false) {
     const kind = current();
     const el = banner();
-    if (el.dataset.kind === (kind ?? '')) return;
+    if (force !== true && el.dataset.kind === (kind ?? '')) return;
     el.dataset.kind = kind ?? '';
     document.documentElement.classList.toggle('oto-conn-shown', !!kind);
     if (!kind) {
@@ -94,6 +136,7 @@ function render() {
     el.innerHTML = `<i class="${icon}" aria-hidden="true"></i><span>${text}</span>`
         + (kind === 'slow' ? '<button type="button" class="btn-close btn-close-sm" data-conn-dismiss data-no-busy aria-label="Dismiss"></button>' : '');
     el.className = `oto-conn oto-conn-${kind} is-shown`;
+    if (el.querySelector('[data-conn-seconds]')) startSwitch();
 }
 
 function record(ms) {
@@ -117,19 +160,39 @@ function probe() {
     clearTimeout(probeTimer);
     if (!state.offline) return;
     probeTimer = setTimeout(async () => {
-        try {
-            // The app may live under a sub-path (e.g. /oca), so ask its own health check.
-            const base = document.querySelector('meta[name=app-base]')?.content ?? '';
-            const response = await fetch(`${base}/up`, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' });
-            if (response.ok) return setOffline(false);
-        } catch { /* still offline */ }
+        if (await reachable()) return setOffline(false);
         probe();
     }, 10000);
+}
+
+/** Does the website answer? The app may live under a sub-path, so its own health check is asked. */
+async function reachable(timeout = 8000) {
+    try {
+        const base = document.querySelector('meta[name=app-base]')?.content ?? '';
+        const response = await fetch(`${base}/up`, {
+            method: 'HEAD', cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(timeout),
+        });
+        return response.ok;
+    } catch {
+        return false;
+    }
+}
+
+/** On the clinic's laptop: Wi-Fi that is connected but has no internet is only noticed by asking. */
+function heartbeat() {
+    setTimeout(async () => {
+        if (canSwitch() && !state.offline && !document.hidden && !(await reachable())) {
+            await new Promise((done) => setTimeout(done, 2000));
+            if (!(await reachable())) setOffline(true);
+        }
+        heartbeat();
+    }, HEARTBEAT_MS);
 }
 
 function setOffline(offline) {
     if (state.offline === offline) return;
     state.offline = offline;
+    state.stay = false;
     probe();
     render();
 }
@@ -165,6 +228,10 @@ export function initConnection() {
         delete banner().dataset.kind; // the body was swapped: rebuild the banner
         render();
     });
+
+    // Only the tab in front moves; another one does when it is looked at.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && state.offline) render(true); });
+    heartbeat();
 
     window.addEventListener('online', () => setOffline(false));
     window.addEventListener('offline', () => { if (!onLaptop()) setOffline(true); });

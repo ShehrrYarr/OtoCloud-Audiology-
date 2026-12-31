@@ -340,7 +340,7 @@ new #[Layout('layouts.app')] #[Title('Referring doctors')] class extends Compone
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="d-phone">Phone</label>
-                        <input id="d-phone" type="tel" wire:model="form.phone" class="form-control @error('form.phone') is-invalid @enderror" placeholder="0300-1234567">
+                        <input id="d-phone" type="tel" data-dashes="phone" wire:model="form.phone" class="form-control @error('form.phone') is-invalid @enderror" placeholder="0300-1234567">
                         @error('form.phone') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-md-6">

@@ -32,10 +32,10 @@ class AbrChart
 
     private array $levels;
 
-    /** @param  array{width?: int, height?: int, interactive?: bool, norms?: bool}  $options */
+    /** @param  array{width?: int, height?: int, interactive?: bool, norms?: bool, ink?: Ink|null}  $options  'ink': drawn for paper */
     public function __construct(private AbrReading $reading, private array $options = [])
     {
-        $this->options += ['width' => 460, 'height' => 480, 'interactive' => false, 'norms' => true];
+        $this->options += ['width' => 460, 'height' => 480, 'interactive' => false, 'norms' => true, 'ink' => null];
         $shown = $reading->shown();
         $this->levels = array_values(array_unique(array_map(fn (AbrTrace $t) => $t->level, $shown)));
         $this->options['height'] = min($this->options['height'], self::TOP + self::BOTTOM + self::TALLEST_ROW * max(1, count($this->levels)));
@@ -76,7 +76,7 @@ class AbrChart
 
         for ($ms = 0; $ms <= $this->reading->windowMs(); $ms += 2) {
             $x = $this->x($ms);
-            $out[] = "<line x1=\"{$x}\" y1=\"".(self::TOP - 14)."\" x2=\"{$x}\" y2=\"{$bottom}\" stroke=\"#d5d9de\" stroke-width=\"0.8\"/>";
+            $out[] = "<line x1=\"{$x}\" y1=\"".(self::TOP - 14)."\" x2=\"{$x}\" y2=\"{$bottom}\" stroke=\"".($this->options['ink'] ? '#999' : '#d5d9de')."\" stroke-width=\"0.8\"/>";
             $out[] = "<text x=\"{$x}\" y=\"".($bottom + 14)."\" text-anchor=\"middle\" font-size=\"11\" fill=\"#333\">{$ms}</text>";
         }
         $out[] = '<line x1="'.self::LEFT."\" y1=\"{$bottom}\" x2=\"{$right}\" y2=\"{$bottom}\" stroke=\"#333\" stroke-width=\"1\"/>";
@@ -118,7 +118,9 @@ class AbrChart
         $out[] = $this->scaleBar($right);
         $out[] = '</svg>';
 
-        return implode("\n", array_filter($out));
+        $drawing = implode("\n", array_filter($out));
+
+        return $this->options['ink']?->finish($drawing) ?? $drawing;
     }
 
     private function middle(int $row): float
@@ -134,7 +136,9 @@ class AbrChart
                 if ($range = $this->reading->normal($wave, $level)) {
                     [$from, $to] = array_map($this->x(...), $range);
                     $height = min($this->row * 0.86, 70);
-                    $out .= "<rect class=\"oto-abr-norm\" data-norm=\"{$wave}\" x=\"{$from}\" y=\"".round($this->middle($i) - $height / 2, 2).'" width="'.round($to - $from, 2).'" height="'.round($height, 2).'" fill="#8a929c" fill-opacity="0.24"/>';
+                    $out .= "<rect class=\"oto-abr-norm\" data-norm=\"{$wave}\" x=\"{$from}\" y=\"".round($this->middle($i) - $height / 2, 2).'" width="'.round($to - $from, 2).'" height="'.round($height, 2).'" '
+                        // Grey areas would hide the curves on a black and white print.
+                        .($this->options['ink'] ? 'fill="none" stroke="#666" stroke-width="0.9" stroke-dasharray="4 3"/>' : 'fill="#8a929c" fill-opacity="0.24"/>');
                 }
             }
         }
