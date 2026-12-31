@@ -212,7 +212,7 @@ new #[Layout('layouts.app')] #[Title('Offline')] class extends Component {
                                         <button type="button" class="btn btn-light" wire:click="done">Done</button>
                                     </div>
                                 </div>
-                            @elseif ($this->clinic->set_up_at)
+                            @elseif ($this->clinic->hasLaptop())
                                 <button type="button" class="btn btn-outline-primary"
                                         x-on:click="otoConfirm('Set up another laptop?', 'Each clinic has one offline laptop. When the new one is connected, the old one stops syncing. First make sure that the old one shows no entries waiting to be sent.', 'Make setup code').then(ok => ok && $wire.makeCode())">
                                     <i class="ri-key-2-line me-1" aria-hidden="true"></i>Replace the laptop
@@ -221,6 +221,7 @@ new #[Layout('layouts.app')] #[Title('Offline')] class extends Component {
                                 <button type="button" class="btn btn-primary" wire:click="makeCode" @disabled(! $this->clinic->pin_hash)><i class="ri-key-2-line me-1" aria-hidden="true"></i>Make setup code</button>
                                 @if (! $this->clinic->pin_hash) <span class="text-muted fs-13 ms-2">Choose the PIN first.</span> @endif
                             @endif
+                            <p class="text-muted fs-13 mt-3 mb-0">Does OtoCloud on the laptop show another clinic? On its PIN page, choose "Use this laptop for another clinic" first.</p>
                         </section>
                         <section>
                             <h6 class="fw-semibold">4. Wait for the first download</h6>
@@ -241,7 +242,7 @@ new #[Layout('layouts.app')] #[Title('Offline')] class extends Component {
                 <div class="card mb-4">
                     <div class="card-body">
                         <h5 class="card-title mb-3">Your laptop</h5>
-                        @if ($this->clinic->set_up_at)
+                        @if ($this->clinic->hasLaptop())
                             @php $late = ! $this->clinic->last_sync_at || $this->clinic->last_sync_at->lt(now()->subDays(Laptop::REMIND_AFTER_DAYS)); @endphp
                             <dl class="row mb-0">
                                 <dt class="col-5 text-muted fw-normal">Computer</dt><dd class="col-7 text-break">{{ $this->clinic->laptop_name }}</dd>

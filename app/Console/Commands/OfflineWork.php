@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Offline\Laptop;
+use App\Offline\LeaveClinic;
 use App\Offline\SyncProblem;
 use App\Offline\SyncRunner;
 use App\Offline\Updater;
@@ -21,7 +22,7 @@ class OfflineWork extends Command
 
     private const EVERY_SECONDS = 30;
 
-    public function handle(Updater $updater): int
+    public function handle(Updater $updater, LeaveClinic $leave): int
     {
         if (! Laptop::is()) {
             $this->error('This only runs on a clinic\'s laptop.');
@@ -35,7 +36,11 @@ class OfflineWork extends Command
             if (Laptop::get('token')) {
                 Laptop::put(['sync_requested' => false]);
                 $this->round();
-                $updater->fetch();
+                if (LeaveClinic::isUnderWay()) {
+                    $leave->finish();
+                } else {
+                    $updater->fetch();
+                }
             }
             for ($i = 0; ! $this->option('once') && $i < self::EVERY_SECONDS; $i++) {
                 sleep(1);

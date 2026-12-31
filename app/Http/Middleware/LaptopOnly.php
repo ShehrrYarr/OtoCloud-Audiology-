@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Offline\Laptop;
+use App\Offline\LeaveClinic;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -41,6 +42,10 @@ class LaptopOnly
         }
         $lab = $ready ? Laptop::lab() : null;
         if ($ready && ($request->is('setup', ...self::WEBSITE_PAGES) || $request->path() === $lab?->slug)) {
+            return redirect()->route('laptop.pin');
+        }
+        // The clinic is being taken off this laptop: nothing new is started.
+        if ($ready && ! $request->is('pin') && LeaveClinic::isUnderWay()) {
             return redirect()->route('laptop.pin');
         }
 

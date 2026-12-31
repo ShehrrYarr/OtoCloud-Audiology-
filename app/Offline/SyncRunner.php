@@ -43,7 +43,7 @@ class SyncRunner
             // The same number as on the website, because file names contain it.
             $lab = Lab::find($answer['lab']['id']) ?? (new Lab)->forceFill(['id' => $answer['lab']['id']]);
             $this->log->quietly(fn () => $lab->forceFill(collect($answer['lab'])->only('slug', 'code', 'name')->all())->saveQuietly());
-            Laptop::put(['address' => rtrim($address, '/'), 'token' => Crypt::encryptString($answer['token']), 'cursor' => '0:0', 'since' => 0, 'ready' => false, 'left' => null]);
+            Laptop::put(['address' => rtrim($address, '/'), 'token' => Crypt::encryptString($answer['token']), 'cursor' => '0:0', 'since' => 0, 'ready' => false, 'left' => null, 'clinic_removed' => false]);
             $this->learn($answer);
         });
     }
@@ -64,6 +64,10 @@ class SyncRunner
                 throw new SyncProblem('OtoCloud on this laptop is being updated. It syncs again after that.', 'update');
             }
 
+            // Until every picture is through as well, also when this round is cut off in the middle.
+            if (Laptop::waiting()) {
+                Laptop::put(['files_open' => true]);
+            }
             $sent = $this->push($lab);
             $received = $this->pull($lab);
             if ($sent || $received || ! Laptop::isReady() || Laptop::get('files_open')) {

@@ -26,6 +26,7 @@ Route::prefix('offline')->name('offline.')->group(function () {
         Route::post('/push', [OfflineSyncController::class, 'push'])->name('push');
         Route::get('/pull', [OfflineSyncController::class, 'pull'])->name('pull');
         Route::post('/done', [OfflineSyncController::class, 'done'])->name('done');
+        Route::post('/leave', [OfflineSyncController::class, 'leave'])->name('leave');
         Route::post('/files/missing', [OfflineSyncController::class, 'missingFiles'])->name('files.missing');
         Route::post('/files', [OfflineSyncController::class, 'takeFile'])->name('files.take');
         Route::get('/files/{path}', [OfflineSyncController::class, 'sendFile'])->where('path', 'labs/.+')->name('files.send');

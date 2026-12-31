@@ -133,6 +133,16 @@ class OfflineSyncController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** The laptop has everything sent and removed this clinic, to be set up for another one. */
+    public function leave(Request $request, AuditLogger $audit): JsonResponse
+    {
+        $clinic = $this->clinic($request);
+        $audit->log('offline.laptop_left', $clinic->lab, 'Offline laptop taken off this clinic: '.$clinic->laptop_name, labId: $clinic->lab_id);
+        $clinic->disconnectLaptop();
+
+        return response()->json(['ok' => true]);
+    }
+
     /** Which of these pictures does the website not have yet? */
     public function missingFiles(Request $request): JsonResponse
     {

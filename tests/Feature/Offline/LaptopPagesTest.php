@@ -172,7 +172,7 @@ it('lets the super admin set and reset the PIN', function () {
 
 it('puts an older value back from the history', function () {
     $patient = ($this->patient)(['address' => 'Old street']);
-    $this->clinic->update(['set_up_at' => now(), 'last_sync_at' => now(), 'laptop_name' => 'RECEPTION']);
+    $this->clinic->update(['set_up_at' => now(), 'last_sync_at' => now(), 'laptop_name' => 'RECEPTION', 'token_hash' => hash('sha256', 'x')]);
     app()->forgetInstance(ChangeLog::class);
     ($this->admin)();
     $patient->update(['address' => 'New street']);

@@ -154,7 +154,7 @@ new #[Layout('layouts.app')] class extends Component {
                     <div class="card-body">
                         <h5 class="card-title mb-3">Offline laptop</h5>
                         <p class="text-muted fs-14 mb-3">
-                            @if ($this->offline->set_up_at)
+                            @if ($this->offline->hasLaptop())
                                 {{ $this->offline->laptop_name }}, last sync {{ $this->offline->last_sync_at?->diffForHumans() ?? 'not finished yet' }}.
                             @else
                                 Not set up. The clinic finds the installer under Lab settings, Offline.

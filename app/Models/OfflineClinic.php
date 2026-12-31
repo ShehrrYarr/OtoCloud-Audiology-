@@ -86,4 +86,15 @@ class OfflineClinic extends Model
 
         return $token;
     }
+
+    public function hasLaptop(): bool
+    {
+        return $this->token_hash !== null;
+    }
+
+    /** The laptop is used for another clinic now. "set_up_at" stays: changes are still noted for the next laptop. */
+    public function disconnectLaptop(): void
+    {
+        $this->update(['token_hash' => null, 'laptop_name' => null, 'laptop_version' => null, 'last_sync_at' => null]);
+    }
 }

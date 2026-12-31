@@ -46,6 +46,9 @@ class extends Component {
 
 <div>
     @if (! $this->connected())
+        @if (Laptop::get('clinic_removed'))
+            <div class="alert alert-success" role="status">The clinic was removed from this laptop. You can set it up for another clinic now.</div>
+        @endif
         <form wire:submit="connect" class="form-custom" novalidate>
             <div class="mb-4">
                 <label class="form-label" for="setup-code">Setup code</label>
