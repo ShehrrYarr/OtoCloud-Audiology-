@@ -32,7 +32,7 @@ final class BlockCatalog
     private const EAR = ['type' => 'select', 'label' => 'Ear', 'options' => ['right' => 'Right', 'left' => 'Left']];
 
     /** Hearing-loss scale for PTA grades and severity bands; 'lab' follows Lab settings. */
-    private const SCALE = ['type' => 'select', 'label' => 'Hearing-loss scale', 'options' => ['lab' => 'Lab default', 'bsa' => 'BSA', 'who' => 'WHO', 'asha' => 'ASHA'], 'default' => 'lab'];
+    private const SCALE = ['type' => 'select', 'label' => 'Hearing-loss scale', 'options' => ['lab' => 'Lab default', 'clinic' => 'Clinic', 'bsa' => 'BSA', 'who' => 'WHO', 'asha' => 'ASHA'], 'default' => 'lab'];
 
     private const PROBE = ['type' => 'select', 'label' => 'Probe tone', 'options' => ['226' => '226 Hz', '678' => '678 Hz', '1000' => '1000 Hz'], 'default' => '226'];
 

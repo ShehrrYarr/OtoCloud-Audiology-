@@ -334,13 +334,19 @@ final class WrittenReport
                 : 'Raised thresholds at '.$this->frequencies($raised).'. Not enough thresholds for a pure tone average.'];
         }
 
+        $grade = HearingLossGrade::forEar($this->ctx->points, $ear, $scale);
+        $regions = $grade['regions'];
+
         $text = match (true) {
             $raised === [] => 'Hearing threshold levels are within normal range.',
+            $loss['normal'] && $scale->usesRange() => 'Hearing threshold levels are within normal range from 250 Hz to 4 kHz, with raised thresholds at '.$this->frequencies($raised).'.',
             $loss['normal'] => 'Pure tone average is within normal limits, with raised thresholds at '.$this->frequencies($raised).'.',
-            default => $scale->grade($loss['ac'])[0].($loss['type'] ? " {$loss['type']}" : '').' hearing loss.'.($loss['bone_tested'] ? '' : ' Bone conduction not tested.'),
+            // "Moderately severe high frequency sensorineural hearing loss.", "Mild to moderate hearing loss at mid and high frequencies."
+            default => $grade['grade'].(count($regions) === 1 ? " {$regions[0]} frequency" : '').($loss['type'] ? " {$loss['type']}" : '').' hearing loss'
+                .(count($regions) > 1 ? ' at '.implode(' and ', $regions).' frequencies' : '').'.'.($loss['bone_tested'] ? '' : ' Bone conduction not tested.'),
         };
 
-        $values = "AC {$loss['ac']} dB HL (average of {$scale->rangeLabel(true)}, {$scale->label()})";
+        $values = "AC {$loss['ac']} dB HL (average of {$scale->rangeLabel(true)}".($scale->usesRange() ? '' : ", {$scale->label()}").')';
         if ($loss['bc'] !== null) {
             $values .= " · BC {$loss['bc']} dB HL · gap {$loss['gap']} dB";
             if ($loss['frequencies'] !== $scale->frequencies()) {

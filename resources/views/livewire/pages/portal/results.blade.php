@@ -149,8 +149,8 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                                         <div class="text-center mt-2">
                                             @if ($pta['pta'] !== null)
                                                 <span class="fw-semibold">{{ $pta['pta'] }} dB HL</span>
-                                                <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }} ms-1">{{ $pta['grade'] }} ({{ $pta['scale'] }})</span>
-                                                <div class="fs-13 text-muted mt-1">{{ PortalAccess::gradeHelp($pta['grade']) }}</div>
+                                                <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }} ms-1">{{ $pta['label'] }}</span>
+                                                <div class="fs-13 text-muted mt-1">{{ PortalAccess::gradeHelp($pta['help']) }}</div>
                                             @endif
                                         </div>
                                     </div>
@@ -160,7 +160,7 @@ new #[Layout('layouts.app')] #[Title('My results')] class extends Component {
                             <details class="mt-3 fs-13 text-muted">
                                 <summary class="text-body">How to read an audiogram</summary>
                                 <p class="mt-2 mb-1">Each mark is the quietest sound you could hear at that pitch. Pitch goes from low (left) to high (right); loudness goes from quiet (top) to loud (bottom).</p>
-                                <p class="mb-0">Marks near the top mean better hearing. The average uses {{ $scale->rangeLabel(true) }} and is graded with the {{ $scale->fullName() }} scale.</p>
+                                <p class="mb-0">Marks near the top mean better hearing. The average uses {{ $scale->rangeLabel(true) }}{{ $scale->usesRange() ? '. The degree, such as "Mild to moderate", goes from your best to your weakest mark in that range.' : ' and is graded with the '.$scale->fullName().' scale.' }}</p>
                             </details>
                         @else
                             <p class="text-muted mb-0">No audiogram was recorded in this test.</p>

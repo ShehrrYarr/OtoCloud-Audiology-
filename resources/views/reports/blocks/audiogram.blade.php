@@ -16,6 +16,8 @@
         'scale' => $scale,
         'id' => 'r'.$block['id'].\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(5)),
     ]);
+    // A long degree gets its own line, for both ears, so that the graphs stay the same height.
+    $long = collect([Ear::Right, Ear::Left])->contains(fn (Ear $ear) => mb_strlen((string) HearingLossGrade::forEar($ctx->points, $ear, $scale)['label']) > 45);
     $pta = $o['show_pta'] ? HearingLossGrade::forEar($ctx->points, $o['ear'] === 'right' ? Ear::Right : Ear::Left, $scale) : null;
 @endphp
 <div class="r-col r-frame">
@@ -26,9 +28,9 @@
     @if ($pta)
         <div class="r-center" style="font-size:8pt;margin-top:0.5mm">
             @if ($pta['pta'] !== null)
-                PTA <strong>{{ $pta['pta'] }} dB HL</strong> · {{ $pta['grade'] }} ({{ $pta['scale'] }})
+                PTA <strong>{{ $pta['pta'] }} dB HL</strong>{!! $long ? '<br>' : ' · ' !!}{{ $pta['label'] }}
             @else
-                <span class="r-muted">PTA: not enough thresholds</span>
+                <span class="r-muted">PTA: not enough thresholds</span>{!! $long ? '<br>&nbsp;' : '' !!}
             @endif
         </div>
     @endif

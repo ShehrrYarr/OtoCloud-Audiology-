@@ -44,7 +44,7 @@ new #[Layout('layouts.app')] class extends Component {
 
     public string $categories = '';
 
-    public string $hearing_scale = 'bsa';
+    public string $hearing_scale = 'clinic';
 
     public $logo;
 
@@ -320,7 +320,7 @@ new #[Layout('layouts.app')] class extends Component {
 
                     <hr class="my-4">
                     <h6 class="fw-semibold mb-1">Audiogram</h6>
-                    <p class="text-muted fs-13">Scale used to grade the pure-tone average and draw the "Severity areas" overlay on reports and in the patient portal. Each person can view another scale on the AUD screen.</p>
+                    <p class="text-muted fs-13">Scale used for the degree of hearing loss and to draw the "Severity areas" overlay on reports and in the patient portal. Each person can view another scale on the AUD screen.</p>
                     <div class="row g-3">
                         <div class="col-md-8">
                             <label class="form-label" for="s-scale">Hearing-loss scale</label>

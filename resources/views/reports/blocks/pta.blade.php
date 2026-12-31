@@ -9,7 +9,7 @@
     @foreach ($ears as $label => $pta)
         <span class="{{ $label === 'Right' ? 'r-right' : 'r-left' }}">
             <strong>{{ $label }}</strong>:
-            <span style="color:var(--r-text)">{{ $pta['pta'] !== null ? 'PTA '.$pta['pta'].' dB HL — '.$pta['grade'].' ('.$pta['scale'].')' : 'PTA not available' }}</span>
+            <span style="color:var(--r-text)">{{ $pta['pta'] !== null ? 'PTA '.$pta['pta'].' dB HL — '.$pta['label'] : 'PTA not available' }}</span>
         </span>
     @endforeach
 </div>

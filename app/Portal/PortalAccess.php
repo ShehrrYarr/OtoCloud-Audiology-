@@ -36,12 +36,13 @@ class PortalAccess
         return self::sessions()->whereKey($id)->firstOr(fn () => abort(404));
     }
 
-    /** Plain-language explanation of a hearing grade (BSA, WHO or ASHA), for patients. */
+    /** Plain-language explanation of a hearing grade for patients (the 'help' of HearingLossGrade::forEar). */
     public static function gradeHelp(?string $grade): ?string
     {
         return match ($grade) {
             'Normal hearing' => 'You can hear quiet sounds and conversation without difficulty.',
             'Slight' => 'Very quiet sounds and soft speech may be missed, especially at a distance.',
+            'Partial' => 'You hear some pitches well, but others only when they are louder.',
             'Mild' => 'Quiet speech and conversation in noise may be hard to follow.',
             'Moderate' => 'Normal conversation can be hard to follow, especially in noise.',
             'Moderately severe' => 'Most conversation is difficult without hearing support.',

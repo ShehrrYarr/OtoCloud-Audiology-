@@ -515,17 +515,19 @@ it('saves counseling overlays and chart options on the session', function () {
         ->offset_bone->toBeTrue();
 });
 
-it('grades the PTA with BSA by default and says when 0.25 kHz is missing', function () {
+it('grades the PTA with the clinic degrees by default and says when 0.25 kHz is missing', function () {
     $session = newSession($this->patient);
-    $aud = Volt::test('suite.audiometry', ['session' => $session])->assertSet('scale', 'bsa');
+    $aud = Volt::test('suite.audiometry', ['session' => $session])->assertSet('scale', 'clinic');
     foreach ([500 => 30, 1000 => 35, 2000 => 40, 4000 => 45] as $f => $db) {
         $aud->call('storePoint', airPoint(['frequency_hz' => $f, 'db_hl' => $db]));
     }
 
-    $aud->assertSee('BSA PTA needs air thresholds at 0.25 kHz')->assertSee('Right/FF1')->assertSee('Left/FF2');
+    $aud->assertSee('Clinic PTA needs air thresholds at 0.25 kHz')->assertSee('Right/FF1')->assertSee('Left/FF2');
 
     $aud->call('storePoint', airPoint(['frequency_hz' => 250, 'db_hl' => 25]))
-        ->assertSee('35 dB HL')->assertSee('Mild (BSA)');
+        ->assertSee('35 dB HL')->assertSee('Mild to moderate');
+
+    $aud->set('scale', 'bsa')->assertSee('Mild (BSA)');
 });
 
 it('switches to WHO or ASHA and remembers the choice for this user only', function () {

@@ -75,8 +75,8 @@ new class extends Component {
 
     public bool $showTable = false;
 
-    /** Hearing-loss scale for the PTA grade and severity bands; remembered per user. */
-    public string $scale = 'bsa';
+    /** Hearing-loss scale for the degree and severity bands; remembered per user. */
+    public string $scale = 'clinic';
 
     /**
      * Undo history, oldest first (at most HISTORY steps), and the redo list.
@@ -840,7 +840,7 @@ new class extends Component {
                                 <div class="d-flex flex-wrap justify-content-center gap-2 mt-1 fs-13">
                                     @if ($pta['pta'] !== null)
                                         <span class="badge bg-light text-body">PTA<sub>{{ $pta['range'] }}</sub> {{ $pta['pta'] }} dB HL</span>
-                                        <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['grade'] }} ({{ $pta['scale'] }})</span>
+                                        <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}-subtle text-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['label'] }}</span>
                                     @else
                                         <span class="text-muted fs-12">{{ $pta['scale'] }} PTA needs air thresholds at {{ HearingLossGrade::describeMissing($pta['missing']) }}</span>
                                     @endif

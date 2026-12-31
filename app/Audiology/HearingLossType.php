@@ -15,9 +15,11 @@ use Illuminate\Support\Collection;
  *   AC raised, BC raised, gap < 10 dB    sensorineural
  *   AC raised, BC raised, gap >= 10 dB   mixed
  *
- * "Normal" is the normal limit of the chosen scale (BSA 20, ASHA 15 dB HL).
+ * "Normal" is the normal limit of the chosen scale (Clinic 25, BSA 20, ASHA 15 dB HL).
  * AC is the scale's own PTA; BC and the gap are averaged over the PTA
- * frequencies tested in both, at least three. Anything that fits no rule gets
+ * frequencies tested in both, at least three. On the Clinic scale only the
+ * frequencies with a raised AC count, so a loss of the high frequencies gets
+ * the type it has there; with one or two of them, all must be tested. Anything that fits no rule gets
  * no type and a reason for the clinician to review it.
  */
 final class HearingLossType
@@ -35,16 +37,20 @@ final class HearingLossType
         $pta = HearingLossGrade::forEar($points, $ear, $scale)['pta'];
         $air = HearingLossGrade::thresholds($points, $ear, Conduction::Air);
         $bone = HearingLossGrade::thresholds($points, $ear, Conduction::Bone);
-        $shared = array_values(array_filter($scale->frequencies(), fn (int $f) => $air->has($f) && $bone->has($f)));
+        $raised = $scale->usesRange() ? HearingLossGrade::raised($points, $ear, $scale)->keys()->all() : [];
+        // In-between frequencies such as 3 kHz decide only when nothing else is raised.
+        $compare = $raised === [] ? $scale->frequencies() : (array_intersect($scale->frequencies(), $raised) ?: $raised);
+        $needed = min(self::MIN_FREQUENCIES, count($compare));
+        $shared = array_values(array_filter($compare, fn (int $f) => $air->has($f) && $bone->has($f)));
 
         $result = ['ac' => $pta, 'bc' => null, 'gap' => null, 'frequencies' => $shared, 'bone_tested' => $bone->isNotEmpty(),
-            'normal' => $pta === null ? null : $scale->isNormal($pta), 'type' => null, 'review' => null];
+            'normal' => $pta === null ? null : ($scale->usesRange() ? $raised === [] : $scale->isNormal($pta)), 'type' => null, 'review' => null];
 
         if ($pta === null) {
             return $result;
         }
 
-        if (count($shared) < self::MIN_FREQUENCIES) {
+        if (count($shared) < $needed) {
             $result['review'] = $result['bone_tested'] && ! $result['normal']
                 ? 'Bone conduction was tested at too few frequencies to tell the type.' : null;
 

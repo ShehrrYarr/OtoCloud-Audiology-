@@ -30,13 +30,24 @@ it('updates clinic details and report defaults', function () {
         ->and($lab->code)->toBe('HLC');
 });
 
-it('defaults to the BSA scale and saves another lab-wide', function () {
-    $page = Volt::test('pages.lab.settings')->assertSet('hearing_scale', 'bsa')->assertSee('British Society of Audiology (2018)');
+it('defaults to the clinic degrees and saves another lab-wide', function () {
+    $page = Volt::test('pages.lab.settings')->assertSet('hearing_scale', 'clinic')->assertSee('British Society of Audiology (2018)');
 
     $page->set('hearing_scale', 'asha')->call('save')->assertHasNoErrors();
     expect($this->lab->fresh()->setting('audiogram.hearing_scale'))->toBe('asha');
 
     $page->set('hearing_scale', 'nhs')->call('save')->assertHasErrors('hearing_scale');
+});
+
+it('moves labs and people from BSA to the clinic degrees and leaves WHO and ASHA alone', function () {
+    $migration = require database_path('migrations/2026_12_31_000200_use_clinic_hearing_scale.php');
+    $this->lab->update(['settings_json' => ['audiogram' => ['hearing_scale' => 'bsa'], 'categories' => ['One']]]);
+    auth()->user()->forceFill(['hearing_scale' => 'asha'])->save();
+    $migration->up();
+    expect($this->lab->fresh()->settings_json)->toBe(['audiogram' => ['hearing_scale' => 'clinic'], 'categories' => ['One']])
+        ->and(auth()->user()->fresh()->hearing_scale)->toBe('asha');
+    $migration->down();
+    expect($this->lab->fresh()->setting('audiogram.hearing_scale'))->toBe('bsa');
 });
 
 it('rejects an unknown default template', function () {

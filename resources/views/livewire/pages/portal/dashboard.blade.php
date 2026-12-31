@@ -79,12 +79,12 @@ new #[Layout('layouts.app')] #[Title('My hearing')] class extends Component {
                                         <div class="d-flex align-items-center mb-2">
                                             <span class="badge bg-{{ $color }}-subtle text-{{ $color }} me-2">{{ $label }}</span>
                                             @if ($pta['grade'])
-                                                <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['grade'] }} ({{ $pta['scale'] }})</span>
+                                                <span class="badge bg-{{ $pta['tone'] === 'orange' ? 'warning' : $pta['tone'] }}">{{ $pta['label'] }}</span>
                                             @endif
                                         </div>
                                         @if ($pta['pta'] !== null)
                                             <div class="fs-3 fw-semibold">{{ $pta['pta'] }} <span class="fs-6 text-muted fw-normal">dB HL average</span></div>
-                                            <p class="text-muted fs-13 mb-0">{{ PortalAccess::gradeHelp($pta['grade']) }}</p>
+                                            <p class="text-muted fs-13 mb-0">{{ PortalAccess::gradeHelp($pta['help']) }}</p>
                                         @else
                                             <p class="text-muted mb-0">No average for this ear in this test.</p>
                                         @endif

@@ -24,7 +24,7 @@ it('shows the latest result with a plain-language grade', function () {
     $this->get(route('portal.dashboard'))
         ->assertSee('Latest hearing test')
         ->assertSee('34')
-        ->assertSee('Mild (BSA)')
+        ->assertSee('Mild')
         ->assertSee('Quiet speech and conversation in noise may be hard to follow.');
 });
 

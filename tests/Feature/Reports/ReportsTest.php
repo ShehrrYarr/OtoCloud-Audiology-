@@ -158,7 +158,7 @@ it('renders blocks for the designer canvas', function () {
         ->call('renderBlocks', [['id' => 'abc', 'type' => 'pta', 'x' => 0, 'y' => 0, 'w' => 190, 'h' => 8, 'options' => []]], 0, 1)
         ->effects['returns'][0];
 
-    expect($html)->toHaveKey('abc')->and($html['abc'])->toContain('34 dB HL — Mild (BSA)');
+    expect($html)->toHaveKey('abc')->and($html['abc'])->toContain('34 dB HL — Mild');
 });
 
 it('grades PTA blocks with the lab default or the block\'s own scale', function () {
@@ -167,6 +167,7 @@ it('grades PTA blocks with the lab default or the block\'s own scale', function 
         ->effects['returns'][0]['p'];
 
     expect($render(['scale' => 'who']))->toContain('33.8 dB HL — Mild (WHO)')
+        ->and($render(['scale' => 'bsa']))->toContain('34 dB HL — Mild (BSA)')
         ->and($render(['scale' => 'asha']))->toContain('33.8 dB HL — Mild (ASHA)');
 
     $this->lab->update(['settings_json' => ['audiogram' => ['hearing_scale' => 'who']]]);

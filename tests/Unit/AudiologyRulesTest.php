@@ -31,6 +31,41 @@ it('grades a pure-tone average with the ASHA bands', function (float $pta, strin
     [55, 'Moderate'], [56, 'Moderately severe'], [70, 'Moderately severe'], [71, 'Severe'], [90, 'Severe'], [91, 'Profound'],
 ]);
 
+it('names the degree from the mildest to the worst threshold', function (array $levels, string $degree, ?string $label = null) {
+    $ear = HearingLossGrade::forEar(earPoints(array_combine([250, 500, 1000, 2000, 4000], $levels)), Ear::Right);
+    expect($ear['grade'])->toBe($degree)->and($ear['label'])->toBe($label ?? $degree);
+})->with([
+    'normal up to 25' => [[25, 25, 25, 25, 25], 'Normal hearing'],
+    'mild' => [[26, 30, 40, 40, 40], 'Mild'],
+    'mild to moderate' => [[30, 35, 40, 41, 55], 'Mild to moderate'],
+    'mild to moderately severe, nothing moderate' => [[30, 30, 40, 60, 70], 'Mild to moderately severe'],
+    'mild to moderate to moderately severe' => [[30, 40, 50, 60, 70], 'Mild to moderate to moderately severe'],
+    'mild to severe' => [[30, 40, 50, 60, 90], 'Mild to moderate to severe'],
+    'mild to profound' => [[30, 40, 50, 60, 95], 'Mild to moderately severe to profound'],
+    'moderate' => [[41, 45, 50, 55, 55], 'Moderate'],
+    'moderate to moderately severe' => [[41, 45, 50, 55, 70], 'Moderate to moderately severe'],
+    'moderate to severe' => [[45, 50, 60, 70, 90], 'Moderate to severe'],
+    'moderate to profound' => [[45, 50, 60, 70, 'NR'], 'Moderate to severe to profound'],
+    'moderately severe' => [[56, 60, 60, 65, 70], 'Moderately severe'],
+    'moderately severe to severe' => [[56, 60, 60, 65, 71], 'Moderately severe to severe'],
+    'moderately severe to profound' => [[56, 60, 60, 65, 95], 'Moderately severe to profound'],
+    'severe' => [[71, 75, 80, 85, 90], 'Severe'],
+    'severe to profound' => [[71, 75, 80, 85, 120], 'Severe to profound'],
+    'profound' => [[91, 95, 100, 'NR', 'NR'], 'Profound'],
+    'rising curve, same order' => [[80, 70, 50, 45, 45], 'Moderate to severe'],
+    'high only' => [[10, 10, 15, 20, 60], 'Moderately severe', 'Moderately severe, high frequencies'],
+    'mid and high' => [[10, 20, 30, 40, 50], 'Mild to moderate', 'Mild to moderate, mid and high frequencies'],
+    'low only' => [[50, 40, 20, 10, 10], 'Mild to moderate', 'Mild to moderate, low frequencies'],
+    'low and high' => [[30, 30, 20, 10, 40], 'Mild', 'Mild, low and high frequencies'],
+]);
+
+it('counts the frequencies between, but not 6 and 8 kHz, for the degree', function () {
+    $levels = level(20);
+    expect(HearingLossGrade::forEar(earPoints($levels + [125 => 60, 6000 => 80, 8000 => 90]), Ear::Right)['label'])->toBe('Normal hearing')
+        ->and(HearingLossGrade::forEar(earPoints($levels + [3000 => 45]), Ear::Right)['label'])->toBe('Moderate, high frequencies')
+        ->and(HearingLossType::forEar(earPoints($levels + [3000 => 45], $levels + [3000 => 40]), Ear::Right))->type->toBe('sensorineural')->frequencies->toBe([3000]);
+});
+
 it('averages each scale\'s own frequencies', function () {
     $points = collect([250 => 10, 500 => 20, 1000 => 30, 2000 => 40, 4000 => 60])->map(fn ($db, $f) => new AudiogramPoint([
         'ear' => Ear::Right, 'conduction' => Conduction::Air, 'curve_type' => CurveType::HL, 'masked' => false, 'frequency_hz' => $f, 'db_hl' => $db,
@@ -70,6 +105,9 @@ it('tells the type of loss from AC, BC and the gap', function (HearingScale $sca
     'normal' => [HearingScale::Bsa, 20, 15, null],
     'conductive' => [HearingScale::Bsa, 45, 20, 'conductive'],
     'conductive, gap exactly 10' => [HearingScale::Bsa, 25, 15, 'conductive'],
+    'clinic: 25 dB bone is normal' => [HearingScale::Clinic, 50, 25, 'conductive'],
+    'clinic: 26 dB bone is raised' => [HearingScale::Clinic, 50, 26, 'mixed'],
+    'clinic: 25 dB air is normal' => [HearingScale::Clinic, 25, 20, null],
     'sensorineural' => [HearingScale::Bsa, 50, 45, 'sensorineural'],
     'mixed, gap exactly 10' => [HearingScale::Bsa, 50, 40, 'mixed'],
     'ASHA: 20 dB bone is already raised' => [HearingScale::Asha, 45, 20, 'mixed'],
