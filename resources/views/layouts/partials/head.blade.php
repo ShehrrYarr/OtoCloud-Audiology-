@@ -39,6 +39,7 @@
 <link rel="stylesheet" href="{{ asset('assets/css/icons.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/libs/sweetalert2/sweetalert2.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/libs/air-datepicker/air-datepicker.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/libs/choices.js/public/assets/styles/choices.min.css') }}">
 <link rel="stylesheet" href="{{ asset('assets/css/bootstrap.min.css') }}" id="bootstrap-style">
 <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}" id="app-style">
 <link rel="stylesheet" href="{{ asset('assets/css/custom.min.css') }}" id="custom-style">
@@ -47,6 +48,7 @@
 <script src="{{ asset('assets/libs/simplebar/simplebar.min.js') }}" defer></script>
 <script src="{{ asset('assets/libs/sweetalert2/sweetalert2.min.js') }}" defer></script>
 <script src="{{ asset('assets/libs/air-datepicker/air-datepicker.js') }}" defer></script>
+<script src="{{ asset('assets/libs/choices.js/public/assets/scripts/choices.min.js') }}" defer></script>
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 @stack('head')

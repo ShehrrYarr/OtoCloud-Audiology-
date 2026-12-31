@@ -597,12 +597,8 @@ new #[Layout('layouts.app')] #[Title('Clients & Journal')] class extends Compone
         <div class="card-header d-flex flex-wrap align-items-center gap-3">
             <h5 class="card-title mb-0 flex-grow-1">Client list</h5>
             @if ($this->referringDoctors->isNotEmpty() || $doctorFilter !== '')
-                <select wire:model.live="doctorFilter" class="form-select" style="max-width: 240px" aria-label="Filter by referring doctor">
-                    <option value="">All referrers</option>
-                    @foreach ($this->referringDoctors as $doctor)
-                        <option value="{{ $doctor->id }}" wire:key="filter-doctor-{{ $doctor->id }}">{{ $doctor->name }}{{ $doctor->archived_at ? ' (archived)' : '' }}</option>
-                    @endforeach
-                </select>
+                <x-search-select model="doctorFilter" id="client-doctor-filter" aria-label="Filter by referring doctor" search="Search doctors…" style="width: 260px"
+                                 :options="['' => 'All referrers'] + $this->referringDoctors->mapWithKeys(fn ($d) => [$d->id => $d->name.($d->archived_at ? ' (archived)' : '')])->all()" />
             @endif
             <div class="form-icon" style="min-width: 280px">
                 <input type="search" id="client-search" aria-label="Search clients" wire:model.live.debounce.300ms="search" class="form-control form-control-icon"

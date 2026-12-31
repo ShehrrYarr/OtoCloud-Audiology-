@@ -6,6 +6,7 @@ import confirmAction from './components/confirm';
 import audiometer from './components/audiometer';
 import reportDesigner from './components/report-designer';
 import doctorPicker from './components/doctor-picker';
+import searchSelect from './components/search-select';
 import abrMarks from './components/abr-marks';
 import { initBusy, withConfirmTracking } from './ux/busy';
 import { initDownloads } from './ux/downloads';
@@ -26,6 +27,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('audiometer', audiometer);
     window.Alpine.data('reportDesigner', reportDesigner);
     window.Alpine.data('doctorPicker', doctorPicker);
+    window.Alpine.data('searchSelect', searchSelect);
     window.Alpine.data('abrMarks', abrMarks);
     window.Alpine.data('laptopSwitch', laptopSwitch);
 });

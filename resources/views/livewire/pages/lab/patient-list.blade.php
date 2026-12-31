@@ -78,9 +78,11 @@ new #[Layout('layouts.app')] #[Title('Patient list')] class extends Component {
     }
 
     #[Computed]
-    public function doctors()
+    public function doctors(): array
     {
-        return Doctor::query()->orderByRaw('archived_at is not null')->orderBy('search_key')->get(['id', 'name', 'archived_at']);
+        return ['' => 'All doctors', PatientVisits::NO_DOCTOR => 'Without a doctor']
+            + Doctor::query()->orderByRaw('archived_at is not null')->orderBy('search_key')->get(['id', 'name', 'archived_at'])
+                ->mapWithKeys(fn (Doctor $d) => [$d->id => $d->name.($d->archived_at ? ' (archived)' : '')])->all();
     }
 }; ?>
 
@@ -109,14 +111,8 @@ new #[Layout('layouts.app')] #[Title('Patient list')] class extends Component {
                     <x-date-picker model="to" id="pl-to" wire:key="pl-to" live />
                 </div>
                 <div class="col-xl-6">
-                    <label class="form-label" for="pl-doctor">Referring doctor</label>
-                    <select id="pl-doctor" wire:model.live="doctor" class="form-select">
-                        <option value="">All doctors</option>
-                        <option value="{{ PatientVisits::NO_DOCTOR }}">Without a doctor</option>
-                        @foreach ($this->doctors as $choice)
-                            <option value="{{ $choice->id }}" wire:key="pl-doctor-{{ $choice->id }}">{{ $choice->name }}{{ $choice->archived_at ? ' (archived)' : '' }}</option>
-                        @endforeach
-                    </select>
+                    <label class="form-label" for="pl-doctor" id="pl-doctor-label">Referring doctor</label>
+                    <x-search-select model="doctor" id="pl-doctor" label="pl-doctor-label" search="Search doctors…" :options="$this->doctors" />
                 </div>
                 <div class="col-12">
                     <fieldset>

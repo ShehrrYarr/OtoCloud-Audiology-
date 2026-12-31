@@ -87,6 +87,18 @@ it('shows the list and opens a patient from it', function () {
         ->call('clear')->assertSee('Amber Sample')->assertSee('2 patients');
 });
 
+it('offers every doctor in a searchable dropdown', function () {
+    Doctor::create(['lab_id' => $this->lab->id, 'name' => 'Dr. Archived Example', 'archived_at' => now()]);
+    $other = $this->createLab(['code' => 'OTH']);
+    app(App\Tenancy\TenantContext::class)->run($other->id, fn () => Doctor::create(['lab_id' => $other->id, 'name' => 'Dr. Other Clinic']));
+
+    $this->get(route('lab.patient-list'))->assertOk()
+        ->assertSee('choices.min.js', false)->assertSee('x-data="searchSelect(', false)
+        ->assertSeeInOrder(['All doctors', 'Without a doctor', 'Dr. Test Referrer', 'Dr. Archived Example (archived)'])
+        ->assertDontSee('Dr. Other Clinic');
+    $this->get(route('lab.clients'))->assertOk()->assertSee('id="client-doctor-filter"', false)->assertSee('All referrers');
+});
+
 it('prints the list and downloads it for Excel', function () {
     $this->get(route('lab.patient-list.print', ['doctor' => $this->doctor->id]))
         ->assertOk()->assertSee('Referred by Dr. Test Referrer')->assertSee('Amber Sample')->assertDontSee('Bilal Sample')->assertSee('Patients per doctor');
