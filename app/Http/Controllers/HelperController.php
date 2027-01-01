@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\DeviceTests\DeviceTestInbox;
 use App\DeviceTests\DeviceTestRules;
+use App\DeviceTests\HelperProgram;
 use App\Offline\Laptop;
 use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
-/** The two requests the OtoCloud Helper makes. Answers never contain client data. */
+/** The requests the OtoCloud Helper makes. Answers never contain client data. */
 class HelperController extends Controller
 {
     /** Is this connection code good, and whose is it? */
@@ -18,7 +20,15 @@ class HelperController extends Controller
         // moved_marks, curve_view: the helper sends what was changed there only where it is stored and drawn.
         return response()->json(['lab' => $request->attributes->get('helper')->lab->name, 'moved_marks' => true, 'curve_view' => true,
             // The helper prefers the website and uses the laptop only without internet.
-            'place' => Laptop::is() ? 'laptop' : 'website']);
+            ...(Laptop::is() ? ['place' => 'laptop'] : ['place' => 'website', 'program' => HelperProgram::current()?->offer()])]);
+    }
+
+    /** The newest Helper, which updates itself with it. Only on the website. */
+    public function program(): Response
+    {
+        $program = HelperProgram::current() ?? abort(404);
+
+        return response()->download($program->path(), 'OtoCloudHelper.exe');
     }
 
     /** Takes a few tests and says for each: filed, waiting, already (known) or refused. */

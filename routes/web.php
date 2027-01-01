@@ -106,6 +106,7 @@ Route::prefix('{lab}')->where(['lab' => Lab::slugRoutePattern()])->middleware('s
         // Sentiero: tests sent by the OtoCloud Helper, and the computers that may send them
         Volt::route('/device-tests', 'pages.lab.device-tests')->name('device-tests');
         Volt::route('/settings/sentiero', 'pages.lab.helper-connections')->name('helper');
+        Route::get('/settings/sentiero/helper', \App\Http\Controllers\Lab\HelperProgramController::class)->middleware('throttle:20,1')->name('helper.program');
 
         // Working without internet: PIN, the laptop and its installer, and what the sync found
         Volt::route('/settings/offline', 'pages.lab.offline')->name('offline');

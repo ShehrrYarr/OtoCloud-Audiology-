@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['throttle:60,1', AuthenticateHelper::class])->prefix('helper')->name('helper.')->group(function () {
     Route::get('/', [HelperController::class, 'show'])->name('show');
     Route::post('/tests', [HelperController::class, 'store'])->name('tests');
+    Route::get('/program', [HelperController::class, 'program'])->name('program');
 });
 
 /*

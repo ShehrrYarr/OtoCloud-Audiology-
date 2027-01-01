@@ -52,7 +52,7 @@ it('knows the lab of a connection code and stores only its hash', function () {
     expect($this->code)->toStartWith(url('/api/helper').'#otc_');
     expect(HelperConnection::withoutGlobalScopes()->first()->getAttributes())->not->toContain($this->token);
 
-    $this->withToken($this->token)->getJson('/api/helper')->assertOk()->assertExactJson(['lab' => $this->lab->name, 'moved_marks' => true, 'curve_view' => true, 'place' => 'website']);
+    $this->withToken($this->token)->getJson('/api/helper')->assertOk()->assertExactJson(['lab' => $this->lab->name, 'moved_marks' => true, 'curve_view' => true, 'place' => 'website', 'program' => null]);
     expect(HelperConnection::withoutGlobalScopes()->first()->last_used_at)->not->toBeNull();
 });
 
@@ -386,4 +386,47 @@ it('makes a code that is shown once and can be withdrawn', function () {
     $this->actingAs($this->adminOf($this->lab));
     Volt::test('pages.lab.helper-connections')->call('disconnect', HelperConnection::where('name', 'Room 2')->sole()->id);
     $this->withToken(Str::after($code, '#'))->getJson('/api/helper')->assertUnauthorized();
+});
+
+// ---- the Helper program: download and its own updates ----
+
+it('offers the Helper to lab admins and to the Helper itself, never to the demo lab, patients or a laptop', function () {
+    $dir = storage_path('framework/testing/helper-'.Str::random(6));
+    mkdir($dir, 0777, true);
+    config(['otocloud.helper_dir' => $dir]);
+    $page = route('lab.helper', ['lab' => $this->lab->slug]);
+    $file = route('lab.helper.program', ['lab' => $this->lab->slug]);
+    $helper = fn (string $path = '') => $this->withToken($this->token)->getJson('/api/helper'.$path);
+
+    // Nothing there, and half an upload.
+    file_put_contents("$dir/OtoCloudHelper.exe", 'prog');
+    file_put_contents("$dir/manifest.json", json_encode($manifest = ['version' => '2027.01.02.1', 'file' => 'OtoCloudHelper.exe', 'sha256' => hash('sha256', 'program'), 'size' => 7]));
+    $helper()->assertOk()->assertJson(['program' => null]);
+    $helper('/program')->assertNotFound();
+    $this->actingAs($this->lab->admin);
+    $this->get($page)->assertOk()->assertSee('not available here yet')->assertDontSee('Download Helper');
+    $this->get($file)->assertNotFound();
+
+    file_put_contents("$dir/OtoCloudHelper.exe", 'program');
+    clearstatcache();
+    $helper()->assertOk()->assertJson(['program' => ['version' => '2027.01.02.1', 'sha256' => $manifest['sha256'], 'size' => 7]]);
+    expect($helper('/program')->assertOk()->assertDownload('OtoCloudHelper.exe')->getFile()->getContent())->toBe('program');
+    $this->withToken('otc_wrong')->getJson('/api/helper/program')->assertUnauthorized();
+    $this->get($page)->assertSee('Download Helper')->assertSee('2027.01.02.1');
+    $this->get($file)->assertOk()->assertDownload('OtoCloudHelper.exe');
+
+    $this->actingAs($this->createCustomer($this->lab, ['email' => 'p@example.test']))->get($file)->assertForbidden();
+    app('auth')->forgetGuards();
+    $this->get($file)->assertRedirect();
+
+    $this->lab->update(['is_active' => false]);
+    $helper('/program')->assertForbidden()->assertJson(['closed' => true]);
+    $this->lab->update(['is_active' => true, 'is_demo' => true]);
+    $this->actingAs($this->lab->admin->fresh());
+    $this->get($page)->assertOk()->assertDontSee('Download Helper');
+    $this->get($file)->assertNotFound();
+
+    config(['otocloud.offline.laptop' => true]);
+    expect(App\DeviceTests\HelperProgram::current())->toBeNull();
+    Illuminate\Support\Facades\File::deleteDirectory($dir);
 });

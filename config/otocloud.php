@@ -39,6 +39,9 @@ return [
         'edge_path' => env('PDF_EDGE_PATH'),
     ],
 
+    // Website: where the OtoCloud Helper for download is kept (default storage/app/helper).
+    'helper_dir' => env('OTOCLOUD_HELPER_DIR'),
+
     /*
     | Clinic laptops that work without internet (app/Offline). The same code runs on the website
     | and on a laptop; only the laptop program's own .env sets OTOCLOUD_LAPTOP.

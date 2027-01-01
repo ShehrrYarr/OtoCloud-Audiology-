@@ -1,5 +1,6 @@
 <?php
 
+use App\DeviceTests\HelperProgram;
 use App\Models\HelperConnection;
 use App\Offline\Laptop;
 use App\Services\AuditLogger;
@@ -20,6 +21,12 @@ new #[Layout('layouts.app')] #[Title('Sentiero')] class extends Component {
     public function connections()
     {
         return HelperConnection::orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function program(): ?HelperProgram
+    {
+        return HelperProgram::current();
     }
 
     public function safe(): bool
@@ -84,8 +91,26 @@ new #[Layout('layouts.app')] #[Title('Sentiero')] class extends Component {
         </div>
     @endif
 
+    @unless ($this->demo() || Laptop::is())
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">1. Put the OtoCloud Helper on the computer</h5>
+                <p class="text-muted fs-14">Open this page on the Windows computer that the Sentiero is connected to, download the Helper and open it. Windows may say that the publisher is unknown: choose "More info", then "Run anyway". You only do this once. After that, the Helper gets new versions by itself.</p>
+                @if ($this->program)
+                    <a href="{{ route('lab.helper.program') }}" class="btn btn-primary" download><i class="ri-download-2-line me-1" aria-hidden="true"></i>Download Helper</a>
+                    <span class="text-muted fs-13 ms-2">Version {{ $this->program->version }}, {{ Number::fileSize($this->program->size) }}</span>
+                @else
+                    <div class="alert alert-secondary mb-0">The Helper is not available here yet. Please contact the OtoCloud team.</div>
+                @endif
+            </div>
+        </div>
+    @endunless
+
     <div class="card mb-0">
         <div class="card-header">
+            @unless ($this->demo() || Laptop::is())
+                <h5 class="card-title mb-3">2. Connect it with a code</h5>
+            @endunless
             @if ($this->demo())
                 <div class="alert alert-info mb-0">
                     <i class="ri-information-line me-1" aria-hidden="true"></i>
