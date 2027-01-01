@@ -27,7 +27,8 @@ class AuthenticateHelper
         // Only for this request: the lab context is put back afterwards.
         return $this->tenant->run($connection->lab_id, function () use ($request, $next, $connection) {
             if ($problem = $connection->lab->accessProblem()) {
-                return response()->json(['message' => $problem], 403);
+                // closed: the helper then stops showing tests as well, until the clinic is open again.
+                return response()->json(['message' => $problem, 'closed' => true], 403);
             }
 
             $connection->update(['last_used_at' => now()]);

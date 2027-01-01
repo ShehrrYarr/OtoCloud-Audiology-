@@ -4,6 +4,7 @@ use App\Models\AudiologySession;
 use App\Models\AuditLog;
 use App\Models\Lab;
 use App\Models\Patient;
+use App\Support\ClinicClock;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -34,7 +35,7 @@ new #[Layout('layouts.app')] #[Title('Platform dashboard')] class extends Compon
     #[Computed]
     public function expiring()
     {
-        return Lab::whereNotNull('subscription_ends_at')->whereDate('subscription_ends_at', '<=', today()->addDays(30))->orderBy('subscription_ends_at')->get();
+        return Lab::whereNotNull('subscription_ends_at')->whereDate('subscription_ends_at', '<=', ClinicClock::now()->addDays(30))->orderBy('subscription_ends_at')->get();
     }
 
     #[Computed]
@@ -59,8 +60,8 @@ new #[Layout('layouts.app')] #[Title('Platform dashboard')] class extends Compon
             <i class="ri-time-line fs-5"></i>
             <span class="fw-medium">Subscriptions to renew:</span>
             @foreach ($this->expiring as $exp)
-                <a href="{{ route('ops.labs.show', $exp) }}" wire:navigate wire:key="exp-{{ $exp->id }}" class="badge {{ $exp->subscription_ends_at->endOfDay()->isPast() ? 'bg-danger' : 'bg-warning text-dark' }}">
-                    {{ $exp->code }} · {{ $exp->subscription_ends_at->endOfDay()->isPast() ? 'ended' : 'ends' }} {{ $exp->subscription_ends_at->format('d M') }}
+                <a href="{{ route('ops.labs.show', $exp) }}" wire:navigate wire:key="exp-{{ $exp->id }}" class="badge {{ $exp->subscriptionEnded() ? 'bg-danger' : 'bg-warning text-dark' }}">
+                    {{ $exp->code }} · {{ $exp->subscriptionEnded() ? 'ended' : 'ends' }} {{ $exp->subscription_ends_at->format('d M') }}
                 </a>
             @endforeach
         </div>

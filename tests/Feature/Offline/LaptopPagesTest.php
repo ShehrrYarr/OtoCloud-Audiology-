@@ -83,26 +83,68 @@ it('does not open a suspended clinic', function () {
     Volt::test('pages.offline.pin')->set('pin', '274918')->call('login')->assertHasErrors('pin')->assertNoRedirect();
 });
 
-it('lets you view and print but not save after 30 days without internet', function () {
+it('closes after 30 days without internet and opens again after one contact', function () {
     $patient = ($this->patient)(['first_name' => 'Known']);
     $code = app(TenantContext::class)->run($this->lab->id, fn () => HelperConnection::issue('Laptop'));
+    $helper = fn () => $this->withToken(Str::after($code, '#'))->getJson('/api/helper');
     ($this->laptop)(['last_contact_ms' => now()->subDays(29)->valueOf()]);
     ($this->admin)();
     $patient->update(['first_name' => 'Allowed']);
+    $this->get(route('lab.clients', ['lab' => $this->lab->slug]))->assertOk()->assertSee('Allowed')->assertSee('After 30 days OtoCloud closes on this laptop');
+    $helper()->assertOk();
 
     ($this->laptop)(['last_contact_ms' => now()->subDays(30)->valueOf()]);
-    $this->get(route('lab.clients', ['lab' => $this->lab->slug]))->assertOk()->assertSee('Allowed');
-    $this->get(route('laptop.status'))->assertOk()->assertJson(['days' => 30]);
     expect(fn () => $patient->update(['first_name' => 'Too late']))->toThrow(App\Offline\OfflineTooLong::class);
-    expect(fn () => $patient->delete())->toThrow(App\Offline\OfflineTooLong::class);
-    $this->withToken(Str::after($code, '#'))->postJson('/api/helper/tests', ['tests' => [['id' => 'x']]])
-        ->assertForbidden()->assertJsonPath('message', App\Offline\OfflineTooLong::MESSAGE);
-    Auth::logout();
-    Volt::test('pages.offline.pin')->set('pin', '274918')->call('login')->assertHasNoErrors()->assertRedirect();
-    // Setting the clock back does not help.
+    $helper()->assertForbidden()->assertExactJson(['message' => App\Offline\OfflineTooLong::MESSAGE, 'closed' => true]);
+    ($this->admin)();
+    $this->get(route('lab.clients', ['lab' => $this->lab->slug]))->assertRedirect();
+    expect(Auth::check())->toBeFalse();
+    Volt::test('pages.offline.pin')->assertSee('closed here until you connect');
+    Volt::test('pages.offline.pin')->set('pin', '274918')->call('login')->assertHasErrors('pin')->assertNoRedirect();
+
+    // Setting the clock back does not help, a contact with the website does.
     Laptop::put(['latest_seen_ms' => now()->valueOf()]);
     $this->travel(-20)->days();
     expect(Laptop::isExpired())->toBeTrue();
+    ($this->laptop)(['latest_seen_ms' => now()->valueOf()]);
+    Volt::test('pages.offline.pin')->set('pin', '274918')->call('login')->assertHasNoErrors()->assertRedirect();
+    $helper()->assertOk();
+});
+
+it('stops without internet when the subscription ends, also when the clock is set back', function () {
+    $this->travelTo('2027-03-10 08:00:00');
+    $this->lab->forceFill(['subscription_ends_at' => '2027-03-15'])->saveQuietly();
+    $code = app(TenantContext::class)->run($this->lab->id, fn () => HelperConnection::issue('Laptop'));
+    $helper = fn () => $this->withToken(Str::after($code, '#'))->getJson('/api/helper');
+    ($this->laptop)();
+    $pin = fn () => Volt::test('pages.offline.pin')->set('pin', '274918')->call('login');
+
+    $this->travelTo('2027-03-15 18:59:00'); // 23:59 in Pakistan
+    Laptop::noteTime(0);
+    $pin()->assertHasNoErrors()->assertRedirect();
+    $this->travelTo('2027-03-15 19:00:00');
+    Laptop::noteTime(0);
+    $this->get(route('lab.dashboard', ['lab' => $this->lab->slug]))->assertRedirect();
+    expect(Auth::check())->toBeFalse();
+
+    foreach (['2027-03-15 19:01:00', '2027-03-11 08:00:00'] as $clock) {
+        $this->travelTo($clock);
+        $pin()->assertHasErrors('pin')->assertNoRedirect();
+        $helper()->assertForbidden()->assertJson(['closed' => true]);
+    }
+
+    $this->lab->forceFill(['subscription_ends_at' => '2028-03-15'])->saveQuietly();
+    $pin()->assertHasNoErrors()->assertRedirect();
+});
+
+it('counts the time the laptop runs, also when its clock is set back every day', function () {
+    ($this->laptop)();
+    Laptop::put(['latest_seen_ms' => now()->valueOf()]);
+    $this->travel(-3)->days();
+    foreach (range(1, 30) as $day) {
+        Laptop::noteTime(86_400_000);
+    }
+    expect(Laptop::daysWithoutContact())->toBe(30)->and(Laptop::isExpired())->toBeTrue();
 });
 
 it('tells the helper where it is', function () {

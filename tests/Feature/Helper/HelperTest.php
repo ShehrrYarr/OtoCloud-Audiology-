@@ -67,7 +67,7 @@ it('refuses missing, wrong and withdrawn codes', function () {
 
 it('refuses a suspended lab', function () {
     $this->lab->update(['is_active' => false]);
-    ($this->send)(abrTest())->assertForbidden();
+    ($this->send)(abrTest())->assertForbidden()->assertJson(['closed' => true]);
 });
 
 it('takes no patient data over an unprotected connection', function () {

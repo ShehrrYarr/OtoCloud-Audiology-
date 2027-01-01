@@ -267,7 +267,7 @@ new #[Layout('layouts.app')] #[Title('Offline')] class extends Component {
                             <li><strong>Internet is back:</strong> your entries are sent by themselves. A message then offers to continue on the website.</li>
                             <li><strong>OtoCloud Helper:</strong> it sends ABR and OAE tests to the website, and to the laptop when there is no internet.</li>
                             <li><strong>Client numbers:</strong> clients registered on the laptop get numbers from 501, so no number is given twice.</li>
-                            <li><strong>Connect at least once a week.</strong> Entries that are not sent yet exist only on the laptop and are lost if it breaks. After {{ Laptop::DAYS }} days without internet you can only view and print.</li>
+                            <li><strong>Connect at least once a week.</strong> Entries that are not sent yet exist only on the laptop and are lost if it breaks. After {{ Laptop::DAYS }} days without internet OtoCloud closes on the laptop. Connect it once and it opens again.</li>
                             <li><strong>Protect the laptop:</strong> it holds patient data. Use a Windows password and turn on disk encryption (Windows Settings, search for "encryption").</li>
                         </ul>
                     </div>

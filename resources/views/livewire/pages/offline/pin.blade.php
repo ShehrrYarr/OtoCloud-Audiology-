@@ -116,7 +116,8 @@ new #[Layout('layouts.auth')] class extends Component {
 }; ?>
 
 <div>
-    @if (session('status'))
+    @php $closed = LeaveClinic::isUnderWay() ? null : Laptop::lab()?->accessProblem(); @endphp
+    @if (session('status') && session('status') !== $closed)
         <div class="alert alert-warning" role="status">{{ session('status') }}</div>
     @endif
 
@@ -147,6 +148,9 @@ new #[Layout('layouts.auth')] class extends Component {
             <div class="alert alert-warning" role="alert">{{ $problem }}</div>
         @elseif ((Laptop::get('error')['kind'] ?? null) === 'disconnected')
             <div class="alert alert-warning" role="alert">{{ Laptop::get('error')['message'] }} What you enter here does not reach the website.</div>
+        @endif
+        @if ($closed && ! $errors->has('pin'))
+            <div class="alert alert-warning" role="alert">{{ $closed }}</div>
         @endif
         <form wire:submit="login" novalidate>
             <label class="form-label d-block text-center" for="pin">6-digit PIN</label>

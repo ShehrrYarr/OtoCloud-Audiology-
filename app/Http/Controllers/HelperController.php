@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\DeviceTests\DeviceTestInbox;
 use App\DeviceTests\DeviceTestRules;
 use App\Offline\Laptop;
-use App\Offline\OfflineTooLong;
 use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,8 +26,6 @@ class HelperController extends Controller
     {
         $request->validate(['tests' => ['required', 'array', 'list', 'max:10']]);
         $connection = $request->attributes->get('helper');
-        // The helper knows 403 as "not allowed now" and shows the message.
-        abort_if(Laptop::isExpired(), 403, OfflineTooLong::MESSAGE);
 
         $results = [];
         foreach ($request->input('tests') as $test) {

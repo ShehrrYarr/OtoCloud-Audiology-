@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use App\Offline\Laptop;
+use App\Offline\OfflineTooLong;
+use App\Support\ClinicClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -102,12 +105,20 @@ class Lab extends Model
         $query->where('is_active', true);
     }
 
-    /** Why the lab's users cannot work right now (suspended / subscription ended), or null. */
+    /** The last day is included. Days change at midnight in Pakistan, not in UTC. */
+    public function subscriptionEnded(): bool
+    {
+        return $this->subscription_ends_at !== null
+            && $this->subscription_ends_at->toDateString() < (Laptop::is() ? Laptop::today() : ClinicClock::today());
+    }
+
+    /** Why the lab's users cannot work right now (suspended, subscription ended, laptop offline for too long), or null. */
     public function accessProblem(): ?string
     {
         return match (true) {
             ! $this->is_active => 'Your lab account is suspended. Please contact the OtoCloud team.',
-            $this->subscription_ends_at !== null && $this->subscription_ends_at->endOfDay()->isPast() => 'Your lab\'s OtoCloud subscription has ended. Please contact the OtoCloud team to renew it.',
+            $this->subscriptionEnded() => 'Your lab\'s OtoCloud subscription has ended. Please contact the OtoCloud team to renew it.',
+            Laptop::isExpired() => OfflineTooLong::MESSAGE,
             default => null,
         };
     }

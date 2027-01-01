@@ -19,7 +19,7 @@
     </span>
     <a x-show="s?.website" x-cloak :href="s?.website + '#oto-laptop'" class="btn btn-sm btn-success ms-auto">Continue on the website</a>
     <span x-show="s && s.days >= {{ \App\Offline\Laptop::REMIND_AFTER_DAYS }}" x-cloak class="oto-offline-late">
-        <span x-show="s?.days < {{ \App\Offline\Laptop::DAYS }}">No contact with the website for <span x-text="s?.days"></span> days. Please connect to the internet once, so that nothing is lost.</span>
+        <span x-show="s?.days < {{ \App\Offline\Laptop::DAYS }}">No contact with the website for <span x-text="s?.days"></span> days. Please connect to the internet once, so that nothing is lost. After {{ \App\Offline\Laptop::DAYS }} days OtoCloud closes on this laptop until you do.</span>
         <span x-show="s?.days >= {{ \App\Offline\Laptop::DAYS }}">{{ \App\Offline\OfflineTooLong::MESSAGE }}</span>
     </span>
 </div>

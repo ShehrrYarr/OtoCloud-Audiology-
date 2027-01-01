@@ -6,6 +6,7 @@ use App\Models\Lab;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\ClinicClock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -80,10 +81,10 @@ new #[Layout('layouts.app')] class extends Component {
             ->when($term !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', "%{$term}%")
                 ->orWhere('code', 'like', "%{$term}%")->orWhere('city', 'like', "%{$term}%")
                 ->orWhereHas('admin', fn ($q) => $q->where('email', 'like', "%{$term}%"))))
-            ->when($this->status === 'active', fn ($q) => $q->where('is_active', true)->where(fn ($q) => $q->whereNull('subscription_ends_at')->orWhereDate('subscription_ends_at', '>=', today())))
+            ->when($this->status === 'active', fn ($q) => $q->where('is_active', true)->where(fn ($q) => $q->whereNull('subscription_ends_at')->orWhereDate('subscription_ends_at', '>=', ClinicClock::today())))
             ->when($this->status === 'suspended', fn ($q) => $q->where('is_active', false))
-            ->when($this->status === 'expired', fn ($q) => $q->whereDate('subscription_ends_at', '<', today()))
-            ->when($this->status === 'expiring', fn ($q) => $q->whereBetween('subscription_ends_at', [today(), today()->addDays(30)]))
+            ->when($this->status === 'expired', fn ($q) => $q->whereDate('subscription_ends_at', '<', ClinicClock::today()))
+            ->when($this->status === 'expiring', fn ($q) => $q->whereDate('subscription_ends_at', '>=', ClinicClock::today())->whereDate('subscription_ends_at', '<=', ClinicClock::now()->addDays(30)))
             ->when($this->status === 'demo', fn ($q) => $q->where('is_demo', true))
             ->when($this->planFilter !== '', fn ($q) => $this->planFilter === 'none' ? $q->whereNull('plan_id') : $q->where('plan_id', $this->planFilter))
             ->orderBy('name')
@@ -358,7 +359,7 @@ new #[Layout('layouts.app')] class extends Component {
                             <td>
                                 <div>{{ $row->plan?->name ?? '—' }}</div>
                                 @if ($row->subscription_ends_at)
-                                    <div @class(['fs-12', 'text-danger' => $row->subscription_ends_at->endOfDay()->isPast(), 'text-warning' => ! $row->subscription_ends_at->endOfDay()->isPast() && $row->subscription_ends_at->lte(today()->addDays(30)), 'text-muted' => $row->subscription_ends_at->gt(today()->addDays(30))])>
+                                    <div @class(['fs-12', 'text-danger' => $row->subscriptionEnded(), 'text-warning' => ! $row->subscriptionEnded() && $row->subscription_ends_at->lte(ClinicClock::now()->addDays(30)), 'text-muted' => $row->subscription_ends_at->gt(today()->addDays(30))])>
                                         until {{ $row->subscription_ends_at->format('d M Y') }}
                                     </div>
                                 @endif
@@ -374,7 +375,7 @@ new #[Layout('layouts.app')] class extends Component {
                             <td>
                                 @if (! $row->is_active)
                                     <span class="badge bg-danger-subtle text-danger">Suspended</span>
-                                @elseif ($row->subscription_ends_at?->endOfDay()->isPast())
+                                @elseif ($row->subscriptionEnded())
                                     <span class="badge bg-danger-subtle text-danger">Expired</span>
                                 @else
                                     <span class="badge bg-success-subtle text-success">Active</span>

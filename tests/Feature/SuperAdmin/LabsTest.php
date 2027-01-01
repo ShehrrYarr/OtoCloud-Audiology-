@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\ClinicClock;
 use App\Enums\Role;
 use App\Models\AuditLog;
 use App\Models\Lab;
@@ -103,7 +104,7 @@ it('suspends a lab, which signs its users out, then reactivates it', function ()
 
 it('blocks labs whose subscription has ended', function () {
     $lab = $this->createLab(['code' => 'HLC']);
-    $lab->update(['subscription_ends_at' => today()->subDay()]);
+    $lab->update(['subscription_ends_at' => ClinicClock::now()->subDay()]);
 
     $this->post(route('logout'));
     $this->onShop($lab->fresh());
@@ -113,7 +114,25 @@ it('blocks labs whose subscription has ended', function () {
         ->call('loginAdmin')
         ->assertHasErrors(['email'])->assertSee('subscription has ended');
 
-    $lab->update(['subscription_ends_at' => today()]);
+    $lab->update(['subscription_ends_at' => ClinicClock::today()]);
+    expect($lab->fresh()->hasAccess())->toBeTrue();
+});
+
+it('ends a subscription at midnight in Pakistan and lists it as ended from then on', function () {
+    $lab = $this->createLab(['code' => 'HLC', 'name' => 'Ending Clinic']);
+    $lab->update(['subscription_ends_at' => '2027-03-15']);
+    $listed = fn (string $status) => str_contains(Volt::test('pages.super-admin.labs')->set('status', $status)->html(), 'Ending Clinic');
+
+    $this->travelTo('2027-03-15 18:59:00'); // 23:59 in Pakistan
+    expect($lab->fresh()->hasAccess())->toBeTrue()->and($listed('active'))->toBeTrue()->and($listed('expiring'))->toBeTrue()->and($listed('expired'))->toBeFalse();
+    $this->get(route('ops.dashboard'))->assertSee('ends 15 Mar');
+
+    $this->travelTo('2027-03-15 19:00:00'); // 00:00 in Pakistan
+    expect($lab->fresh()->accessProblem())->toContain('subscription has ended')
+        ->and($listed('active'))->toBeFalse()->and($listed('expiring'))->toBeFalse()->and($listed('expired'))->toBeTrue();
+    $this->get(route('ops.dashboard'))->assertSee('ended 15 Mar');
+
+    $lab->update(['subscription_ends_at' => '2028-03-15']);
     expect($lab->fresh()->hasAccess())->toBeTrue();
 });
 

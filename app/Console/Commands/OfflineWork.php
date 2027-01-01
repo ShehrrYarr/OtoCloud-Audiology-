@@ -32,8 +32,12 @@ class OfflineWork extends Command
 
         // Started again every hour by the laptop program, so it never grows old.
         $until = time() + 3600;
+        $last = hrtime(true);
         do {
             if (Laptop::get('token')) {
+                $now = hrtime(true);
+                Laptop::noteTime(intdiv($now - $last, 1_000_000));
+                $last = $now;
                 Laptop::put(['sync_requested' => false]);
                 $this->round();
                 if (LeaveClinic::isUnderWay()) {
@@ -60,7 +64,7 @@ class OfflineWork extends Command
             $result = app(SyncRunner::class)->run();
             $this->line("Sent {$result['sent']}, received {$result['received']}.");
         } catch (SyncProblem $e) {
-            Laptop::put(['error' => ['kind' => $e->kind, 'message' => $e->getMessage()], 'latest_seen_ms' => max(Laptop::nowMs(), (int) Laptop::get('latest_seen_ms', 0))]);
+            Laptop::put(['error' => ['kind' => $e->kind, 'message' => $e->getMessage()]]);
             $this->line($e->getMessage());
         } catch (Throwable $e) {
             report($e);
