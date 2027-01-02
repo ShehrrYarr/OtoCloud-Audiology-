@@ -6,6 +6,7 @@ import historyChecks from './components/history-checks';
 import confirmAction from './components/confirm';
 import audiometer from './components/audiometer';
 import reportDesigner from './components/report-designer';
+import frameDesigner from './components/frame-designer';
 import doctorPicker from './components/doctor-picker';
 import searchSelect from './components/search-select';
 import abrMarks from './components/abr-marks';
@@ -28,6 +29,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('historyChecks', historyChecks);
     window.Alpine.data('audiometer', audiometer);
     window.Alpine.data('reportDesigner', reportDesigner);
+    window.Alpine.data('frameDesigner', frameDesigner);
     window.Alpine.data('doctorPicker', doctorPicker);
     window.Alpine.data('searchSelect', searchSelect);
     window.Alpine.data('abrMarks', abrMarks);

@@ -38,10 +38,6 @@ new #[Layout('layouts.app')] class extends Component {
 
     public string $ink = 'colour';
 
-    public string $letterhead_top = '';
-
-    public string $letterhead_bottom = '';
-
     public string $categories = '';
 
     public string $hearing_scale = 'clinic';
@@ -66,8 +62,6 @@ new #[Layout('layouts.app')] class extends Component {
             'default_template' => $templates->defaultKey($lab),
             'paper_size' => ClinicalReport::size($lab),
             'ink' => Ink::forLab($lab)->value,
-            'letterhead_top' => (string) $lab->setting('reports.letterhead_top', ClinicalReport::LETTERHEAD_TOP),
-            'letterhead_bottom' => (string) $lab->setting('reports.letterhead_bottom', ClinicalReport::LETTERHEAD_BOTTOM),
             'categories' => implode("\n", ClientOptions::categories($lab)),
             'hearing_scale' => HearingScale::forLab($lab)->value,
         ]);
@@ -103,21 +97,12 @@ new #[Layout('layouts.app')] class extends Component {
             'default_template' => ['required', 'string'],
             'paper_size' => ['required', Rule::in(array_keys(ClinicalReport::SIZES))],
             'ink' => ['required', Rule::enum(Ink::class)],
-            'letterhead_top' => ['required', 'numeric', 'between:5,70'],
-            'letterhead_bottom' => ['required', 'numeric', 'between:5,90'],
             'categories' => ['nullable', 'string', 'max:2000'],
             'hearing_scale' => ['required', Rule::enum(HearingScale::class)],
-        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale', 'paper_size' => 'paper size', 'ink' => 'printing', 'letterhead_top' => 'header space', 'letterhead_bottom' => 'footer space']);
+        ], [], ['default_template' => 'default template', 'hearing_scale' => 'hearing-loss scale', 'paper_size' => 'paper size', 'ink' => 'printing']);
 
         if (! $this->templates->firstWhere('key', $data['default_template'])) {
             $this->addError('default_template', 'Choose one of your templates.');
-
-            return;
-        }
-
-        $free = \App\Reports\Layout::size('portrait', $data['paper_size'])[1] - $data['letterhead_top'] - $data['letterhead_bottom'];
-        if ($free < ClinicalReport::MIN_CONTENT) {
-            $this->addError('letterhead_bottom', 'Header and footer space leave only '.floor($free).' mm for the results. At least '.ClinicalReport::MIN_CONTENT.' mm is needed.');
 
             return;
         }
@@ -132,8 +117,16 @@ new #[Layout('layouts.app')] class extends Component {
         data_set($settings, 'reports.default_template', $data['default_template']);
         data_set($settings, 'reports.paper_size', $data['paper_size']);
         data_set($settings, 'reports.ink', $data['ink']);
-        data_set($settings, 'reports.letterhead_top', (float) $data['letterhead_top']);
-        data_set($settings, 'reports.letterhead_bottom', (float) $data['letterhead_bottom']);
+        // Smaller paper has less room: the blank spaces chosen in the print preview must still leave enough for results.
+        $lab->settings_json = $settings;
+        foreach (['letterhead', 'plain'] as $paper) {
+            $set = ClinicalReport::margins($lab, $paper);
+            $fits = ClinicalReport::fitMargins($lab, ...$set);
+            if ($fits != $set) {
+                data_set($settings, "reports.{$paper}_top", $fits[0]);
+                data_set($settings, "reports.{$paper}_bottom", $fits[1]);
+            }
+        }
         $settings['client_categories'] = $categories;
         data_set($settings, 'audiogram.hearing_scale', $data['hearing_scale']);
 
@@ -292,8 +285,8 @@ new #[Layout('layouts.app')] class extends Component {
                             @error('ink') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12">
-                            <div class="fw-medium mb-1">Letterhead paper</div>
-                            <p class="text-muted fs-13 mb-2">Space the clinical report leaves blank for your printed header and footer. Measure it on your paper with a ruler, or drag the two lines in the print preview.</p>
+                            <div class="fw-medium mb-1">Paper, header and footer</div>
+                            <p class="text-muted fs-13 mb-2">Design what prints above and below your results under <strong>Header &amp; footer</strong>. For paper with a printed letterhead, choose "Letterhead paper" when you print, and drag the two lines in the preview to where your results start and end.</p>
                             <div class="row g-3">
                                 <div class="col-md-4">
                                     <label class="form-label" for="s-paper-size">Paper size</label>
@@ -304,16 +297,9 @@ new #[Layout('layouts.app')] class extends Component {
                                     </select>
                                     @error('paper_size') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                 </div>
-                                @foreach (['letterhead_top' => 'Header space', 'letterhead_bottom' => 'Footer space'] as $field => $label)
-                                    <div class="col-md-4" wire:key="lh-{{ $field }}">
-                                        <label class="form-label" for="s-{{ $field }}">{{ $label }}</label>
-                                        <div class="input-group has-validation">
-                                            <input id="s-{{ $field }}" type="number" min="5" max="{{ $field === 'letterhead_top' ? 70 : 90 }}" step="1" wire:model="{{ $field }}" class="form-control @error($field) is-invalid @enderror">
-                                            <span class="input-group-text">mm</span>
-                                            @error($field) <div class="invalid-feedback">{{ $message }}</div> @enderror
-                                        </div>
-                                    </div>
-                                @endforeach
+                                <div class="col-md-8 d-flex align-items-end">
+                                    <a href="{{ route('lab.header-footer') }}" wire:navigate class="btn btn-light"><i class="ri-layout-top-2-line me-1"></i>Design the header and footer</a>
+                                </div>
                             </div>
                         </div>
                     </div>

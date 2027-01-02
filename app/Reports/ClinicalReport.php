@@ -5,6 +5,7 @@ namespace App\Reports;
 use App\Diagnostics\Catalog;
 use App\Models\Lab;
 use App\Models\Patient;
+use App\Reports\Frame\Frame;
 
 /**
  * The clinical report: page 1 with the written results, then one page for each
@@ -13,11 +14,12 @@ use App\Models\Patient;
  *
  * Paper:
  *  - letterhead: header and footer space left blank for the lab's printed paper
- *  - full:       header and footer printed from Lab settings
+ *  - full:       the header and footer the lab designed on its canvas (Frame)
  *  - plain:      neither; the content uses the whole page
  *
  * For letterhead and plain paper the clinic sets where the content starts and
- * ends, by dragging two lines in the print preview.
+ * ends, by dragging two lines in the print preview. Between a printed header
+ * and footer it is their height that decides.
  */
 final class ClinicalReport
 {
@@ -73,7 +75,7 @@ final class ClinicalReport
     /** Left edge of the test pages. */
     private float $left;
 
-    private function __construct(private string $size, private float $top, float $bottomMargin, private string $paper)
+    private function __construct(private string $size, private float $top, float $bottomMargin)
     {
         [$this->width, $this->height] = Layout::size('portrait', $size);
         $this->bottom = $this->height - $bottomMargin;
@@ -94,7 +96,7 @@ final class ClinicalReport
         return collect([$paper, $lab?->setting('reports.paper')])->first(fn ($p) => isset(self::PAPERS[$p])) ?? 'letterhead';
     }
 
-    /** The printed header and footer have their own fixed places. */
+    /** The height of a printed header and footer is set on their canvas. */
     public static function hasMovableMargins(string $paper): bool
     {
         return $paper !== 'full';
@@ -124,7 +126,7 @@ final class ClinicalReport
     public static function margins(Lab $lab, string $paper): array
     {
         return match ($paper) {
-            'full' => [40, 49],
+            'full' => Frame::heights($lab),
             'plain' => [
                 (float) $lab->setting('reports.plain_top', self::PLAIN_MARGIN),
                 (float) $lab->setting('reports.plain_bottom', self::PLAIN_MARGIN),
@@ -140,7 +142,7 @@ final class ClinicalReport
     public static function layout(ReportContext $ctx, string $paper, ?array $margins = null): array
     {
         [$top, $bottom] = $margins ?? self::margins($ctx->lab, $paper);
-        $report = new self(self::size($ctx->lab), $top, $bottom, $paper);
+        $report = new self(self::size($ctx->lab), $top, $bottom);
         $report->patient = $ctx->patient;
         $written = new WrittenReport($ctx);
 
@@ -186,7 +188,7 @@ final class ClinicalReport
     /** Page 1 as shown on the template card. */
     public static function sample(): array
     {
-        return ['orientation' => 'portrait', 'size' => 'letter', 'pages' => [(new self('letter', self::LETTERHEAD_TOP, self::LETTERHEAD_BOTTOM, 'letterhead'))->firstPage()]];
+        return ['orientation' => 'portrait', 'size' => 'letter', 'pages' => [(new self('letter', self::LETTERHEAD_TOP, self::LETTERHEAD_BOTTOM))->firstPage()]];
     }
 
     /** Laid out like the clinic's own Word page. */
@@ -290,15 +292,7 @@ final class ClinicalReport
 
     private function page(array $blocks): array
     {
-        $frame = $this->paper !== 'full' ? [] : [
-            $this->block('clinic', $this->left, 10, 130, 22),
-            $this->block('logo', $this->left + 140, 8, 50, 25),
-            $this->block('line', $this->left, 34, self::TEST_WIDTH, 2),
-            $this->block('signature', $this->left + 130, $this->height - 46, 60, 32),
-            $this->block('page_number', $this->left + 140, $this->height - 10, 50, 5),
-        ];
-
-        return ['blocks' => [...$frame, ...$blocks]];
+        return ['blocks' => $blocks];
     }
 
     private function block(string $type, float $x, float $y, float $w, float $h, array $options = []): array

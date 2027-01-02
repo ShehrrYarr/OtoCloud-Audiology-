@@ -5,6 +5,8 @@ namespace App\Reports;
 use App\Charts\Ink;
 use App\Models\AudiologySession;
 use App\Models\Lab;
+use App\Reports\Frame\Frame;
+use App\Reports\Frame\Renderer;
 use App\Reports\Pdf\PdfRenderer;
 
 /** Renders a session with a template to the HTML document or a PDF. */
@@ -15,19 +17,23 @@ final class ReportBuilder
         private PdfRenderer $pdf,
     ) {}
 
-    public function html(AudiologySession $session, array $template, bool $forPdf = false, array $toolbar = [], ?string $paper = null, ?array $margins = null): string
+    public function html(AudiologySession $session, array $template, bool $forPdf = false, array $toolbar = [], ?string $paper = null, ?array $margins = null, ?array $frame = null): string
     {
         $context = ReportContext::forSession($session, embedAssets: $forPdf);
         $dynamic = $template['dynamic'] ?? false;
         $paper = $dynamic ? ClinicalReport::paper($paper, $context->lab) : null;
-        $margins = $dynamic ? $margins ?? ClinicalReport::margins($context->lab, $paper) : null;
-        $layout = $dynamic ? ClinicalReport::layout($context, $paper, $margins) : $template['layout'];
+        // The lab's own header and footer; $frame is one that is being designed and not saved yet.
+        $frame = ($dynamic ? $paper === 'full' : isset($template['layout']['frame'])) ? $frame ?? Frame::forLab($context->lab) : null;
+        $heights = $frame ? [$frame['header']['h'], $frame['footer']['h']] : null;
+        $margins = $dynamic ? $margins ?? $heights ?? ClinicalReport::margins($context->lab, $paper) : null;
+        $layout = $dynamic ? ClinicalReport::layout($context, $paper, $margins) : ($frame ? Layout::refit($template['layout'], $heights) : $template['layout']);
+        $width = Layout::size($layout['orientation'], $layout['size'] ?? 'a4')[0];
         $context->pageCount = count($layout['pages']);
 
         $pages = [];
         foreach ($layout['pages'] as $i => $page) {
             $context->pageNumber = $i + 1;
-            $pages[] = $this->blocks->page($page, $context);
+            $pages[] = ($frame ? Renderer::page($frame, $context, $width) : '').$this->blocks->page($page, $context);
         }
 
         $patient = $session->patient;
@@ -40,6 +46,7 @@ final class ReportBuilder
             'clinical' => $dynamic,
             'pages' => $pages,
             'forPdf' => $forPdf,
+            'frame' => $frame,
             'templateKey' => $template['key'],
             'templates' => $toolbar['templates'] ?? [],
             'pdfUrl' => $toolbar['pdf_url'] ?? null,
@@ -55,6 +62,20 @@ final class ReportBuilder
                 'room' => Layout::size('portrait', $layout['size'])[1] - ClinicalReport::MIN_CONTENT,
             ] : null,
             'edgesUrl' => $toolbar['edges_url'] ?? null,
+        ])->render();
+    }
+
+    /** A page with only the header and footer, for a lab that has no session to show yet. */
+    public function emptyPage(Lab $lab, array $frame): string
+    {
+        $context = ReportContext::blank($lab);
+        $size = ClinicalReport::size($lab);
+
+        return view('reports.document', [
+            'title' => 'Header and footer', 'subtitle' => '', 'layout' => ['orientation' => 'portrait'], 'size' => $size, 'clinical' => true, 'frame' => $frame,
+            'pages' => [Renderer::page($frame, $context, Layout::size('portrait', $size)[0])],
+            'forPdf' => true, 'templateKey' => '', 'templates' => [], 'pdfUrl' => null, 'papers' => [], 'paper' => 'full', 'flow' => false,
+            'black' => $context->ink() === Ink::Black, 'letterhead' => null, 'edges' => null, 'edgesUrl' => null,
         ])->render();
     }
 

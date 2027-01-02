@@ -30,6 +30,7 @@ export default function reportDesigner(config) {
         snap: 1,
         showGrid: true,
         html: {},
+        frameHtml: '', // the lab's header and footer, drawn behind the blocks
         loading: {},
         dirty: false,
         saving: false,
@@ -509,6 +510,31 @@ export default function reportDesigner(config) {
 
         renderPage() {
             this.render(this.page.blocks);
+            if (this.layout.frame) {
+                this.$wire.renderFrame(this.pageIndex, this.layout.pages.length, this.layout.orientation).then((html) => (this.frameHtml = html));
+            }
+        },
+
+        /** With the header and footer from Lab settings, or without. */
+        async toggleFrame(input) {
+            const on = input.checked;
+            if (on && this.layout.pages.some((p) => p.blocks.length)) {
+                const ok = await window.otoConfirm('Use the header and footer from Lab settings?', 'The logo, clinic details, signature and page numbers of this template are removed, because they are part of your header and footer. The other blocks move between the two. You can undo this.', 'Use them');
+                if (!ok) {
+                    input.checked = false;
+                    return;
+                }
+            }
+            const layout = await this.$wire.useFrame(clone(this.layout), on);
+            this.remember();
+            this.selectedId = null;
+            for (const page of layout.pages) {
+                for (const block of page.blocks) block.options = { ...this.defaults(block.type), ...block.options };
+            }
+            this.layout = layout;
+            this.pageIndex = Math.min(this.pageIndex, layout.pages.length - 1);
+            this.html = {};
+            this.renderPage();
         },
 
         render(blocks, delay = 0) {

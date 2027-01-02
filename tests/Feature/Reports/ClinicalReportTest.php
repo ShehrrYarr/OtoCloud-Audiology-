@@ -333,9 +333,9 @@ it('leaves the letterhead blank, prints it, or uses the whole page', function ()
     $url = fn (?string $paper) => route('lab.reports.preview', [$this->session, 'paper' => $paper]);
 
     // The lab's phone number only appears in the printed header.
-    $this->get(route('lab.reports.preview', $this->session))->assertSee('Left blank for your printed header')->assertDontSee('062-2881234')->assertDontSee('oto-rb-signature', false);
-    $this->get($url('full'))->assertSee('Tel: 062-2881234')->assertSee('oto-rb-signature', false)->assertSee('Page 1 of 2')->assertDontSee('Left blank for your printed header');
-    $this->get($url('plain'))->assertDontSee('062-2881234')->assertDontSee('oto-rb-signature', false)->assertDontSee('Left blank for your printed header');
+    $this->get(route('lab.reports.preview', $this->session))->assertSee('Left blank for your printed header')->assertDontSee('062-2881234')->assertDontSee('class="oto-frame', false);
+    $this->get($url('full'))->assertSee('Tel: 062-2881234')->assertSee('class="oto-frame is-footer', false)->assertSee('Page <span class="r-page">1</span> of <span class="r-pages">2</span>', false)->assertDontSee('Left blank for your printed header');
+    $this->get($url('plain'))->assertDontSee('062-2881234')->assertDontSee('class="oto-frame', false)->assertDontSee('Left blank for your printed header');
     $this->get($url('nonsense'))->assertOk()->assertSee('Left blank for your printed header');
 });
 
@@ -344,14 +344,11 @@ it('keeps every page inside the margins, without overlaps', function (string $pa
     $session = app(SampleClinicData::class)->addSession($this->patient, 'aswad', now()->subDay(), 'ADM');
     [$top, $bottom] = ClinicalReport::margins($this->lab->fresh(), $paper);
     [$width, $height] = App\Reports\Layout::size('portrait', ClinicalReport::size($this->lab->fresh()));
-    $frame = ['clinic', 'logo', 'line', 'signature', 'page_number'];
 
     foreach (ClinicalReport::layout(reportContext($session), $paper)['pages'] as $n => $page) {
         foreach ($page['blocks'] as $i => $a) {
             expect($a['x'] + $a['w'])->toBeLessThanOrEqual($width - 9.9)->and($a['y'] + $a['h'])->toBeLessThanOrEqual($height);
-            if (! in_array($a['type'], $frame, true)) {
-                expect($a['h'])->toBeGreaterThan(4)->and($a['y'])->toBeGreaterThanOrEqual($top)->and($a['y'] + $a['h'])->toBeLessThanOrEqual($height - $bottom + 0.01, "page {$n}: {$a['type']}");
-            }
+            expect($a['h'])->toBeGreaterThan(4)->and($a['y'])->toBeGreaterThanOrEqual($top)->and($a['y'] + $a['h'])->toBeLessThanOrEqual($height - $bottom + 0.01, "page {$n}: {$a['type']}");
             foreach (array_slice($page['blocks'], $i + 1) as $b) {
                 $overlap = $a['x'] < $b['x'] + $b['w'] && $b['x'] < $a['x'] + $a['w'] && $a['y'] < $b['y'] + $b['h'] - 0.01 && $b['y'] < $a['y'] + $a['h'] - 0.01;
                 expect($overlap)->toBeFalse("page {$n}: {$a['type']} overlaps {$b['type']}");
@@ -383,16 +380,17 @@ it('offers the paper choice in the print wizard, for this report only', function
     Volt::test('pages.lab.report-designer', ['templateKey' => 'clinical'])->assertSet('templateKey', 'audiogram')->assertDontSee('Clinical report');
 });
 
-it('lets the lab measure its letterhead', function () {
-    Volt::test('pages.lab.settings')
-        ->assertSet('letterhead_top', '45')->assertSet('letterhead_bottom', '72')->assertSet('paper_size', 'letter')
-        ->set('letterhead_top', '95')->call('save')->assertHasErrors('letterhead_top')
-        ->set('letterhead_top', '70')->set('letterhead_bottom', '80')->call('save')->assertHasErrors('letterhead_bottom')->assertSee('only 129 mm')
+it('chooses the paper size, and keeps enough room for results on smaller paper', function () {
+    $this->lab->update(['settings_json' => ['reports' => ['paper_size' => 'a4', 'letterhead_top' => 70, 'letterhead_bottom' => 90]]]);
+    $page = Volt::test('pages.lab.settings')->assertSet('paper_size', 'a4')->assertSee(route('lab.header-footer'), false)
         ->set('paper_size', 'a3')->call('save')->assertHasErrors('paper_size')
-        ->set('paper_size', 'a4')->set('letterhead_top', '55')->set('letterhead_bottom', '60')->call('save')->assertHasNoErrors();
+        ->set('paper_size', 'a4')->call('save')->assertHasNoErrors();
+    expect(ClinicalReport::margins($this->lab->fresh(), 'letterhead'))->toBe([70.0, 90.0]);
 
-    expect(ClinicalReport::margins($this->lab->fresh(), 'letterhead'))->toBe([55.0, 60.0])
-        ->and(ClinicalReport::size($this->lab->fresh()))->toBe('a4');
+    $page->set('paper_size', 'letter')->call('save')->assertHasNoErrors();
+    [$top, $bottom] = ClinicalReport::margins($this->lab->fresh(), 'letterhead');
+    expect(ClinicalReport::size($this->lab->fresh()))->toBe('letter')->and($top)->toBe(70.0)
+        ->and(279.4 - $top - $bottom)->toBeGreaterThanOrEqual(ClinicalReport::MIN_CONTENT - 0.01);
 });
 
 it('gives patients the same report with the printed header', function () {
@@ -438,9 +436,9 @@ it('prints on Letter paper, or on A4 for labs that use it', function () {
     $this->get(route('lab.reports.pdf', $this->session))->assertOk();
     expect($sent)->toBe(['letter', true]);
 
-    // Other templates stay on A4, in their own font.
+    // Other templates stay on A4. Their header is the same, so its font comes with them.
     $this->get(route('lab.reports.pdf', [$this->session, 'template' => 'audiogram']))->assertOk();
-    expect($sent)->toBe(['a4', false]);
+    expect($sent)->toBe(['a4', true]);
 
     $this->lab->update(['settings_json' => ['reports' => ['paper_size' => 'a4']]]);
     $this->get($url)->assertSee('size: A4 portrait', false)->assertDontSee('oto-page  is-letter', false);

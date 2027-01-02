@@ -5,10 +5,14 @@ use App\Models\ReportTemplate;
 use App\Reports\BlockCatalog;
 use App\Reports\BlockRenderer;
 use App\Reports\BuiltInTemplates;
+use App\Reports\Frame\Fonts;
+use App\Reports\Frame\Frame;
+use App\Reports\Frame\Renderer;
 use App\Reports\Layout;
 use App\Reports\ReportContext;
 use App\Reports\TemplateRepository;
 use App\Services\AuditLogger;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout as PageLayout;
@@ -95,6 +99,40 @@ new #[PageLayout('layouts.app')] class extends Component {
             ->all();
     }
 
+    /** The lab's header and footer behind the blocks. */
+    public function renderFrame(int $pageIndex, int $pageCount, string $orientation): string
+    {
+        $context = ReportContext::blank(auth()->user()->lab);
+        $context->pageNumber = max(1, $pageIndex + 1);
+        $context->pageCount = max(1, min(Layout::MAX_PAGES, $pageCount));
+
+        return Renderer::page(Frame::forLab($context->lab), $context, Layout::size($orientation)[0]);
+    }
+
+    /**
+     * Puts the lab's header and footer on a template, or takes them off. The template's own logo,
+     * clinic details and page numbers go, so that nothing is printed twice, and the rest moves between the two.
+     */
+    public function useFrame(array $layout, bool $on): array
+    {
+        $lab = auth()->user()->lab;
+        $layout = Layout::normalize($layout, $lab->id);
+        if (! $on) {
+            return Arr::except($layout, 'frame');
+        }
+        $frame = Frame::forLab($lab);
+        $double = ['logo', 'clinic', 'page_number', ...(Frame::hasSignature($frame) ? ['signature'] : [])];
+        $from = INF;
+        foreach ($layout['pages'] as &$page) {
+            $page['blocks'] = array_values(array_filter($page['blocks'], fn ($b) => ! in_array($b['type'], $double, true) && ! ($b['type'] === 'line' && $b['y'] < 45)));
+            $from = min($from, collect($page['blocks'])->min('y') ?? INF);
+        }
+        unset($page);
+        $from = $from === INF ? 0 : $from;
+
+        return Layout::normalize(Layout::refit([...$layout, 'frame' => [$from, 0]], Frame::heights($lab)), $lab->id);
+    }
+
     public function save(array $layout, string $name, string $description, bool $asCopy, AuditLogger $audit): array
     {
         $this->resetErrorBag();
@@ -129,7 +167,7 @@ new #[PageLayout('layouts.app')] class extends Component {
 
     public function newTemplate(AuditLogger $audit): void
     {
-        $template = ReportTemplate::create(['name' => 'Untitled template', 'layout_json' => Layout::blank()]);
+        $template = ReportTemplate::create(['name' => 'Untitled template', 'layout_json' => [...Layout::blank(), 'frame' => Frame::heights(auth()->user()->lab)]]);
         $audit->log('report_template.created', $template, 'Blank report template created');
         $this->redirectRoute('lab.report-designer', ['template' => $template->id], navigate: true);
     }
@@ -245,7 +283,7 @@ new #[PageLayout('layouts.app')] class extends Component {
         {{-- Designer (client-side editor) --}}
         <div class="col-xxl-10 col-xl-9" wire:ignore wire:key="designer-{{ $templateKey }}">
             <div x-data="reportDesigner(@js([
-                    'layout' => Layout::normalize($current['layout'], auth()->user()->lab_id),
+                    'layout' => Layout::refit(Layout::normalize($current['layout'], auth()->user()->lab_id), Frame::heights(auth()->user()->lab)),
                     'catalog' => BlockCatalog::all(),
                     'readOnly' => $readOnly,
                     'name' => $current['name'],
@@ -284,6 +322,11 @@ new #[PageLayout('layouts.app')] class extends Component {
                         <button type="button" class="btn btn-sm btn-light" data-edit-only x-on:click="toggleOrientation()" :disabled="readOnly" title="Portrait / landscape">
                             <i class="ri-file-paper-2-line" :class="layout.orientation === 'landscape' && 'rotate-90'"></i>
                         </button>
+
+                        <div class="form-check form-switch mb-0 fs-13" data-edit-only title="Print the header and footer from Lab settings on this template">
+                            <input class="form-check-input" type="checkbox" id="designer-frame" :checked="!!layout.frame" :disabled="readOnly" x-on:change="toggleFrame($event.target)">
+                            <label class="form-check-label" for="designer-frame">Header and footer</label>
+                        </div>
 
                         <div class="ms-auto d-flex align-items-center gap-2">
                             <select class="form-select form-select-sm" style="max-width: 15rem" aria-label="Preview data"
@@ -324,6 +367,7 @@ new #[PageLayout('layouts.app')] class extends Component {
                                      x-on:dragover.prevent="$event.dataTransfer.dropEffect = 'copy'"
                                      x-on:drop.prevent="drop($event)"
                                      x-on:pointerdown.self="selectedId = null">
+                                    <div class="oto-designer-frame" x-show="layout.frame" x-html="frameHtml" aria-hidden="true"></div>
                                     <div class="oto-designer-margin" aria-hidden="true"></div>
                                     <template x-for="block in page.blocks" :key="block.id">
                                         <div class="oto-rb oto-designer-block"
@@ -495,4 +539,7 @@ new #[PageLayout('layouts.app')] class extends Component {
 
     {{-- Report CSS for the canvas (same as print). --}}
     @include('reports.partials.styles')
+    @include('reports.partials.frame-styles')
+    @include('reports.partials.fonts', ['embed' => false])
+    <style>{!! Fonts::faces(Fonts::used(Frame::forLab(auth()->user()->lab))) !!}</style>
 </div>

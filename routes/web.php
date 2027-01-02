@@ -100,6 +100,7 @@ Route::prefix('{lab}')->where(['lab' => Lab::slugRoutePattern()])->middleware('s
         Route::get('/patient-list/excel', [PatientListController::class, 'excel'])->middleware('throttle:20,1')->name('patient-list.excel');
 
         Volt::route('/settings', 'pages.lab.settings')->name('settings');
+        Volt::route('/settings/header-footer', 'pages.lab.header-footer')->name('header-footer');
         Volt::route('/settings/doctors', 'pages.lab.doctors')->name('doctors');
         Volt::route('/settings/history-checks', 'pages.lab.history-checks')->name('history-checks');
 

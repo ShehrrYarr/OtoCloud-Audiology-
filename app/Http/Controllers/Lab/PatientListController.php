@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Lab;
 
 use App\Http\Controllers\Controller;
+use App\Reports\ClinicalReport;
+use App\Reports\Frame\Frame;
+use App\Reports\Layout;
+use App\Reports\ReportContext;
 use App\Services\AuditLogger;
 use App\Support\ClinicClock;
 use App\Support\PatientVisits;
@@ -19,9 +23,18 @@ class PatientListController extends Controller
     public function print(Request $request): View
     {
         $visits = $this->visits($request);
+        $lab = $request->user()->lab;
+        $paper = ClinicalReport::paper(is_string($request->query('paper')) ? $request->query('paper') : null, $lab);
 
         return view('reports.patient-list', [
-            'lab' => $request->user()->lab,
+            'lab' => $lab,
+            // The same paper as for reports: with the clinic's header and footer, or room for printed paper.
+            'paper' => $paper,
+            'size' => ClinicalReport::size($lab),
+            'paper_size' => Layout::size('portrait', ClinicalReport::size($lab)),
+            'margins' => ClinicalReport::margins($lab, $paper),
+            'frame' => $paper === 'full' ? Frame::forLab($lab) : null,
+            'context' => ReportContext::blank($lab),
             'visits' => $visits,
             'rows' => $this->rows($visits),
             'doctors' => $visits->doctorTotals(),

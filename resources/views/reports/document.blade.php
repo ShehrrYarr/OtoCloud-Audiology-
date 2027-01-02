@@ -5,8 +5,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
-    @includeWhen($flow || $clinical, 'reports.partials.fonts', ['embed' => $forPdf])
+    @php($frameFonts = $frame ? \App\Reports\Frame\Fonts::used($frame) : [])
+    @includeWhen($flow || $clinical || in_array('cambria', $frameFonts, true), 'reports.partials.fonts', ['embed' => $forPdf])
     @include('reports.partials.styles')
+    @if ($frame)
+        @include('reports.partials.frame-styles')
+        <style>{!! \App\Reports\Frame\Fonts::faces($frameFonts, $forPdf) !!}</style>
+    @endif
     <style>
         @page { size: {{ $size === 'letter' ? 'letter' : 'A4' }} {{ $layout['orientation'] }}; margin: 0; }
         html, body { margin: 0; padding: 0; }
@@ -143,6 +148,8 @@
                 var pages = document.querySelectorAll('.oto-page');
                 pages.forEach(function (p, i) {
                     p.querySelectorAll('.oto-rb-page_number > *').forEach(function (el) { el.textContent = 'Page ' + (i + 1) + ' of ' + pages.length; });
+                    p.querySelectorAll('.r-page').forEach(function (el) { el.textContent = i + 1; });
+                    p.querySelectorAll('.r-pages').forEach(function (el) { el.textContent = pages.length; });
                 });
             };
             @else

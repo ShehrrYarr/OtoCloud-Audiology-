@@ -2,12 +2,16 @@
 
 namespace App\Reports;
 
+use App\Reports\Frame\Frame;
 use Illuminate\Support\Str;
 
 /**
  * Report layout: pages of absolutely positioned blocks in millimetres.
  *
  *   ['orientation' => 'portrait', 'pages' => [['blocks' => [['id', 'type', 'x', 'y', 'w', 'h', 'options' => []], …]], …]]
+ *
+ * 'frame' => [40, 49] means: with the lab's header and footer, whose heights the blocks were
+ * placed for. refit() moves the blocks when the lab has made them higher or lower since.
  *
  * normalize() is applied to everything the designer sends, so a stored layout
  * only ever contains known blocks, sane geometry and whitelisted option values.
@@ -70,7 +74,41 @@ final class Layout
             ->values()
             ->all();
 
-        return ['orientation' => $orientation, 'pages' => $pages ?: [['blocks' => []]]];
+        $frame = is_array($layout['frame'] ?? null) && count($layout['frame']) === 2 ? array_values($layout['frame']) : null;
+
+        return ['orientation' => $orientation, ...($frame ? ['frame' => [self::clamp($frame[0], ...Frame::HEADER_RANGE), self::clamp($frame[1], ...Frame::FOOTER_RANGE)]] : []),
+            'pages' => $pages ?: [['blocks' => []]]];
+    }
+
+    /**
+     * The layout for a header and footer of other heights. Blocks move with the header, and a page
+     * that no longer fits between the two becomes lower, with smaller text.
+     */
+    public static function refit(array $layout, array $heights): array
+    {
+        if (! isset($layout['frame']) || array_map('floatval', $layout['frame']) == array_map('floatval', $heights)) {
+            return $layout;
+        }
+        [$from, $top] = [(float) $layout['frame'][0], (float) $heights[0]];
+        $room = self::size($layout['orientation'])[1] - $top - $heights[1];
+
+        foreach ($layout['pages'] as &$page) {
+            $needed = collect($page['blocks'])->max(fn ($b) => $b['y'] + $b['h'] - $from);
+            $scale = $needed > $room ? max(0.3, $room / $needed) : 1;
+            foreach ($page['blocks'] as &$block) {
+                $block['y'] = round(max(0, $top + ($block['y'] - $from) * $scale), 1);
+                $block['h'] = round(max(self::MIN_SIZE, $block['h'] * $scale), 1);
+                if ($scale < 1 && isset(BlockCatalog::get($block['type'])['options']['font_size'])) {
+                    $size = BlockCatalog::options($block['type'], $block['options'] ?? [])['font_size'];
+                    $block['options']['font_size'] = round(max(5, $size * $scale), 1);
+                }
+            }
+            unset($block);
+        }
+        unset($page);
+        $layout['frame'] = [$top, (float) $heights[1]];
+
+        return $layout;
     }
 
     /** Keep only known options with values of the right kind. */
