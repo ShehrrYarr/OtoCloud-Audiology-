@@ -45,7 +45,7 @@ final class Renderer
             'text' => self::text($i, $values, $ink),
             'image' => self::image($i, $ctx),
             'rect', 'ellipse' => self::shape($i, $black),
-            'line' => '<div class="fr-line" style="border-top:'.$i['sw'].'mm '.$i['dash'].' '.$ink($i['color']).'"></div>',
+            'line' => '<div class="fr-line" style="border-top:'.$i['sw'].'mm '.$i['dash'].' '.($black ? self::blackLine($i['color']) : $i['color']).'"></div>',
             'icon' => '<svg viewBox="0 0 24 24" fill="'.$ink($i['color']).'" aria-hidden="true"><path d="'.Icons::ALL[$i['icon']][1].'"/></svg>',
             'qr' => self::qr($i, $ink),
         };
@@ -92,7 +92,7 @@ final class Renderer
     private static function shape(array $i, bool $black): string
     {
         $fill = $i['fill'] ? ($black ? self::grey($i['fill']) : $i['fill']) : 'transparent';
-        $border = $i['stroke'] ? "border:{$i['sw']}mm {$i['dash']} ".($black ? self::black($i['stroke']) : $i['stroke']).';' : '';
+        $border = $i['stroke'] ? "border:{$i['sw']}mm {$i['dash']} ".($black ? self::blackLine($i['stroke']) : $i['stroke']).';' : '';
         $radius = $i['type'] === 'ellipse' ? '50%' : $i['radius'].'mm';
 
         return '<div class="fr-shape" style="background:'.$fill.';'.$border.'border-radius:'.$radius.'"></div>';
@@ -116,6 +116,12 @@ final class Renderer
     private static function black(string $color): string
     {
         return self::light($color) > 0.75 ? '#ffffff' : '#000000';
+    }
+
+    /** Lines and borders: a pale one is meant to be seen on white paper, only a white one is for a dark background. */
+    private static function blackLine(string $color): string
+    {
+        return self::light($color) > 0.96 ? '#ffffff' : '#000000';
     }
 
     private static function grey(string $color): string

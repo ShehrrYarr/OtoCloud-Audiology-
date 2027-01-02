@@ -3,7 +3,9 @@
     .oto-frame { position: absolute; left: 0; right: 0; overflow: hidden; }
     .oto-frame.is-header { top: 0; }
     .oto-frame.is-footer { bottom: 0; }
-    .fr-item { position: absolute; box-sizing: border-box; transform-origin: 50% 50%; }
+    /* contain: an item is never split over two pages. Its words are laid out four times larger, so near the
+       bottom of the paper the PDF would otherwise push their second line to a next page, where it is lost. */
+    .fr-item { position: absolute; box-sizing: border-box; transform-origin: 50% 50%; contain: size; }
     .fr-item *, .fr-item *::before { box-sizing: border-box; }
     .fr-item > svg { display: block; width: 100%; height: 100%; }
     /* Four times larger and scaled down: letter widths are then the same on the screen, on paper and in the PDF. */

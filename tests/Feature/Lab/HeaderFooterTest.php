@@ -128,7 +128,13 @@ it('draws pictures, shapes, icons and QR codes, and skips what is hidden', funct
 
     // A clinic without a colour printer gets black and grey.
     $this->lab->update(['settings_json' => ['reports' => ['ink' => 'black']]]);
-    expect(printed($this->lab, design([...words('Red'), 'color' => '#c0392b'])))->not->toContain('#c0392b');
+    expect(printed($this->lab, design([...words('Red'), 'color' => '#c0392b'])))->not->toContain('#c0392b')
+        ->and(printed($this->lab, design(['type' => 'line', 'color' => '#cbd5e1'])))->toContain('solid #000000')
+        ->and(printed($this->lab, design(['type' => 'line', 'color' => '#ffffff'])))->toContain('solid #ffffff');
+});
+
+it('never splits an item over two pages in the PDF', function () {
+    $this->get(route('lab.reports.preview', [$this->session, 'paper' => 'full']))->assertSee('contain: size', false);
 });
 
 it('stores pictures with the clinic, syncs them to laptops and clears unused ones after a day', function () {
